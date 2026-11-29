@@ -125,6 +125,7 @@
     gpu = {
       cuda = true;
       contextLength = 16384;
+      pciPath = "/sys/bus/pci/devices/0000:01:00.0";
     };
   };
 }

@@ -265,6 +265,11 @@ let
             default = 4096;
             description = "OLLAMA_CONTEXT_LENGTH. Raise it only as far as VRAM allows.";
           };
+          pciPath = mkOption {
+            type = types.nullOr types.str;
+            default = null;
+            description = "sysfs path of the dGPU. The powersave modes remove this device, so a service that holds it must stop first. Null means the host has no dGPU.";
+          };
         };
       };
     };

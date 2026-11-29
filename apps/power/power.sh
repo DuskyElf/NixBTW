@@ -18,6 +18,37 @@ run_user_cmd() {
     fi
 }
 
+# voxtype holds a Vulkan context on the dGPU while it runs, so it has to be
+# gone before the PCI device is removed and restarted only after the modules
+# are back. A stop that fails leaves the card powered; that is the safe side of
+# the switch, so report it and do not continue.
+voxtype_stop() {
+    if ! run_user_cmd systemctl --user stop voxtype.service; then
+        run_user_cmd notify-send "Power Mode" "voxtype did not stop; dGPU left on" --expire-time=2000 || true
+        return 1
+    fi
+}
+
+voxtype_start() {
+    if ! run_user_cmd systemctl --user restart voxtype.service; then
+        run_user_cmd notify-send "Power Mode" "voxtype did not start" --expire-time=2000 || true
+    elif ! run_user_cmd systemctl --user is-active --quiet voxtype.service; then
+        # The unit's ConditionPathExists makes a start without the card a
+        # silent success, so check the result instead of trusting the exit.
+        run_user_cmd notify-send "Power Mode" "voxtype did not start" --expire-time=2000 || true
+    fi
+}
+
+# Stopping the unit is part of the switch, not best effort: a root shell has no
+# user manager to stop, and then the dGPU removal would fail under a live
+# Vulkan context while the script still reported success.
+require_session_user() {
+    if [ -z "${SUDO_USER:-}" ]; then
+        echo "${0##*/}: run through sudo from the desktop session so voxtype can be stopped" >&2
+        exit 1
+    fi
+}
+
 if [ "$MODE" = "screenpad" ]; then
     STATE=${2:-}
     # Baked into the root-only copy by apps/power.nix from the host config, so
@@ -44,7 +75,9 @@ if [ "$MODE" = "screenpad" ]; then
     fi
 elif [ "$MODE" = "ultra-powersave" ]; then
     # Switch to ultra-powersave mode (force-remove dGPU)
+    require_session_user
     auto-cpufreq --force powersave
+    voxtype_stop
     # Remove PCI device first, then unload modules. set -e would abort on
     # "nvidia_drm is in use" when zen's RDD holds renderD129/nvidia0
     # (invisible to nvidia-smi), so use || true and retry after killing holders.
@@ -64,7 +97,9 @@ elif [ "$MODE" = "ultra-powersave" ]; then
     run_user_cmd notify-send "Power Mode" "Switched to ultra-powersave mode" --expire-time=500
 elif [ "$MODE" = "powersave" ]; then
     # Switch to powersave mode (reset CPU, force-remove dGPU like ultra)
+    require_session_user
     auto-cpufreq --force reset
+    voxtype_stop
     echo 1 > /sys/bus/pci/devices/0000:01:00.0/remove || true
     modprobe -r nvidia_uvm nvidia_drm nvidia_modeset nvidia || true
     if lsmod | grep -q "^nvidia"; then
@@ -86,6 +121,8 @@ elif [ "$MODE" = "performance" ]; then
     # (999) while nvidia-smi still works, and ollama silently falls back
     # to CPU inference.
     modprobe nvidia nvidia_uvm nvidia_modeset nvidia_drm
+    udevadm settle
+    voxtype_start
     run_user_cmd notify-send "Power Mode" "Switched to performance mode" --expire-time=500
 else
     echo "Error: Invalid mode '$MODE'"

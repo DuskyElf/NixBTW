@@ -1,18 +1,23 @@
-# Voice-to-text on Mod+Space, transcribed on the CPU.
+# Voice-to-text on Mod+Space, transcribed on the NVIDIA card through Vulkan.
 #
-# The binary is nixpkgs-unstable-small's build: cached, and compiled without a
-# GPU feature, so whisper.cpp runs its CPU backend and never touches the
-# NVIDIA card. The upstream flake supplies what that package does not carry:
-# the Home Manager module that writes config.toml and the unit, the model
-# hashes, and the Quickshell OSD tree the HUD renders from.
+# The package is the nixpkgs-unstable-small build with vulkanSupport, which the
+# cache carries; the upstream flake pinned to the same 1.1.1 tag supplies the
+# Home Manager module, model hash and Quickshell HUD tree.
 #
-# Model: base.en. On this laptop at the powersave governor a 4 s streaming
-# window takes roughly 2 s per pass with context_window_optimization, so
-# partials land about four seconds behind speech. Without that flag every pass
-# pads to the full 1500-frame encoder and takes 5-7 s, which both breaks the
-# ticker and lets the sliding trim drop speech. A performance power profile
-# cuts the pass time. small.en is more accurate but slower than speech;
-# tiny.en is faster and rougher. Change model.name, nothing else, to move.
+# The unit starts at login only when the dGPU is present. The powersave modes
+# in power.sh stop it before removing the dGPU and performance restarts it once
+# the modules are back, so the card is never unloaded under a live Vulkan
+# context.
+#
+# Output is the batch path, not streaming: 1.1.1's streaming path folds a
+# leftover partial into the typed text only for file output, so a phrase that
+# never becomes a Final is dropped at the stop press. A GPU batch pass is fast
+# enough that the text lands right after the second press, and the OSD still
+# shows the level meter while recording.
+#
+# Model: base.en. It is the fastest Whisper and the card leaves room to move up
+# to small.en or large-v3-turbo if accuracy matters more. Change model.name,
+# nothing else, to move.
 {
   lib,
   pkgs,
@@ -22,7 +27,7 @@
   ...
 }:
 let
-  package = pkgs-unstable-small.voxtype;
+  package = pkgs-unstable-small.voxtype.override { vulkanSupport = true; };
 
   # The QML reads the daemon's state file and audio socket, so it has to come
   # from the same release as the binary. The input is pinned to the tag nixpkgs
@@ -52,42 +57,26 @@ assert lib.assertMsg (builtins.pathExists (osdQml + "/shell.qml")) (
     service.enable = true;
 
     settings = {
-      # Mod+Space is the only trigger, through the niri bind.
+      # Mod+Space is the only trigger, through the niri bind. niri has no
+      # key-release event, so the bind is a toggle.
       hotkey = {
         enabled = false;
-        # Streaming already forces toggle; say it so the daemon does not warn
-        # about promoting push-to-talk on every start.
         mode = "toggle";
       };
 
       whisper = {
         language = "en";
-        # Without this the engine uses min(num_cpus, 4). At 4 threads the
-        # benchmark takes twice as long, too slow to stream.
+        # The unit exposes only the NVIDIA ICD, so device 0 is the card. With
+        # the card absent there are no Vulkan devices and whisper falls back to
+        # the CPU instead of picking the Intel iGPU.
+        gpu_device = 0;
+        # CPU threads are still used for the non-matmul parts.
         threads = 16;
-        # Defaults to false here even though the field's doc says true. Without
-        # it every pass runs the full 1500-frame encoder: a 4 s window costs
-        # 5-7 s instead of about 2 s.
+        # Short clips otherwise pad to the full 1500-frame encoder.
         context_window_optimization = true;
-        # Text at the cursor while speaking. This forces toggle activation,
-        # which is also the only shape niri can express: niri has no
-        # key-release event.
-        streaming = true;
-        # Keep the model resident. A cold load before the first partial would
-        # add the process start to the lag.
+        # Keep the model resident; a reload on every press is the whole latency
+        # budget on this card.
         on_demand_loading = false;
-      };
-
-      streaming = {
-        # At least one pass. Shorter makes the ticker perpetually overdue and
-        # the audio channel start dropping samples.
-        interval_secs = 2.0;
-        # The whole buffer is re-transcribed each tick. 4 s bounds the pass to
-        # about 2 s; a longer window costs more per pass and pushes the
-        # committed text further behind, while the 29 s default is unusable.
-        max_buffer_secs = 4.0;
-        partial_min_words = 1;
-        type_partials = true;
       };
 
       osd = {
@@ -108,19 +97,34 @@ assert lib.assertMsg (builtins.pathExists (osdQml + "/shell.qml")) (
     };
   };
 
-  # The daemon spawns voxtype-osd -> voxtype-osd-quickshell -> qs. qs comes
-  # from the quickshell package, and the QML tree is not in the nixpkgs
-  # package, so the path and qs on PATH are ours to set. WAYLAND_DISPLAY is
-  # pinned like the other session units: a niri restart can rename the socket,
-  # and without it wtype and the OSD child both fail silently.
-  systemd.user.services.voxtype.Service.Environment = [
-    "WAYLAND_DISPLAY=${hostConfig.waylandDisplay}"
-    "VOXTYPE_OSD_QML_PATH=${osdQml}"
-    "PATH=${
-      lib.makeBinPath [
-        pkgs.quickshell
-        package
-      ]
-    }"
-  ];
+  systemd.user.services.voxtype = {
+    # The PCI device exists at login when the dGPU is bound, and the powersave
+    # modes remove it. Gating on it means a login or niri restart after a
+    # powersave leaves dictation off, and power.sh's performance restart starts
+    # it once the device is back.
+    Unit = lib.optionalAttrs (hostConfig.hardware.gpu.pciPath != null) {
+      ConditionPathExists = hostConfig.hardware.gpu.pciPath;
+    };
+
+    # The daemon spawns voxtype-osd -> voxtype-osd-quickshell -> qs. qs comes
+    # from the quickshell package, and the QML tree is not in the nixpkgs
+    # package, so the path and qs on PATH are ours to set. The system profile
+    # stays on PATH because wl-copy needs cat and the hook runner needs sh; the
+    # wrapper only adds its own runtime deps. WAYLAND_DISPLAY is pinned like
+    # the other session units: a niri restart can rename the socket, and
+    # without it wtype and the OSD child both fail silently. VK_DRIVER_FILES
+    # pins the device index to the NVIDIA ICD, so a reordered Mesa driver list
+    # cannot silently move transcription to the iGPU.
+    Service.Environment = [
+      "WAYLAND_DISPLAY=${hostConfig.waylandDisplay}"
+      "VOXTYPE_OSD_QML_PATH=${osdQml}"
+      "VK_DRIVER_FILES=/run/opengl-driver/share/vulkan/icd.d/nvidia_icd.json"
+      "PATH=${
+        lib.makeBinPath [
+          pkgs.quickshell
+          package
+        ]
+      }:/run/current-system/sw/bin"
+    ];
+  };
 }
