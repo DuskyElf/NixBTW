@@ -160,7 +160,6 @@ in
         );
       };
 
-      # FIXME: tracked in https://github.com/sodiboo/niri-flake/issues/922
       "Print".action.screenshot = [ ];
       "Alt+Print".action.screenshot-screen = [ ];
 
