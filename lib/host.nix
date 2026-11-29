@@ -5,8 +5,8 @@
 # never carry a username, a connector name, or a device path of their own.
 #
 # This is data, not policy. Add a field only when a real host would set it to a
-# different value. Taste (colours, keybinds, timers) stays in the module that
-# uses it.
+# different value. Taste (colours, keybinds) stays in the module that uses it; a
+# clock time is data when it follows when the machine is in use.
 { lib }:
 let
   inherit (lib) mkOption types;
@@ -125,6 +125,15 @@ let
       # the listed devshells alive; a headless box updates nixpkgs alone and
       # still collects.
       dailyUpdate = {
+        time = mkOption {
+          type = types.str;
+          default = "08:30";
+          description = ''
+            Local HH:MM the run starts, before the timer's jitter. A desktop
+            updates in the morning while somebody is there to see it; a headless
+            box updates while nobody is on it.
+          '';
+        };
         t3 = mkOption {
           type = types.bool;
           default = false;
@@ -269,6 +278,7 @@ in
     modules:
     let
       config = (lib.evalModules { modules = [ schema ] ++ modules; }).config;
+      sbinDir = builtins.dirOf config.powerScriptPath;
     in
     config
     // lib.optionalAttrs (config.dotsDir == null) {
@@ -283,6 +293,11 @@ in
       # The daily update's system rebuild. It shares power.sh's directory and
       # the same sudo path shape; deriving its path from powerScriptPath keeps
       # one option, not two, and the homelab has the helper without power.sh.
-      systemSwitchPath = "${builtins.dirOf config.powerScriptPath}/nixos-switch.sh";
+      systemSwitchPath = "${sbinDir}/nixos-switch.sh";
+
+      # The reboot the run's heartbeat asks for, after a switch installed a
+      # kernel the box is not running. Same directory as the switch helper, so
+      # the two root paths the sudo rule names cannot drift onto separate ones.
+      rebootIfNewKernelPath = "${sbinDir}/reboot-if-new-kernel.sh";
     };
 }

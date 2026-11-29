@@ -1,7 +1,7 @@
-# The system half of the daily update: the root helper the user timer calls and
-# the root store collection it asks for with a marker file. A host opts in by
-# importing this module and apps/daily-update/home.nix; lib/host.nix
-# `dailyUpdate` shapes the run.
+# The system half of the daily update: the root switch helper the user timer
+# calls, the reboot the run's heartbeat asks for, and the root store collection
+# a marker file triggers. A host opts in by importing this module and
+# apps/daily-update/home.nix; lib/host.nix `dailyUpdate` shapes the run.
 #
 # The user half is apps/daily-update/home.nix; the run itself is
 # apps/daily-update/daily-update.sh.
@@ -22,8 +22,9 @@ let
   # evaluates the login user's checkout: whoever can write a module can install
   # a system generation as root on the next run. That is the same power a hand
   # rebuild has, only without the password, and the reason a password-free root
-  # path exists here at all. It is the second one, after apps/power/power.sh;
-  # do not add a third without the same reasoning written beside it.
+  # path exists here at all. Three exist now, this one, apps/power/power.sh, and
+  # the reboot below; do not add another without the same reasoning written
+  # beside it.
   #
   # This path is both the timer's own command and the hand-run command: a hand
   # run and the timer's run go through the same body and the same lock. A host
@@ -106,6 +107,33 @@ let
       --override-input my-dotfiles path:${hostConfig.dotsDir} \
       --cores ${toString daily.cores}
   '';
+
+  # Runs as root from the second command in the sudo rule below, so it takes no
+  # arguments and decides everything itself. /run/booted-system is the
+  # generation the running kernel came from, /run/current-system the one the
+  # last switch installed: they differ only after a switch brought a kernel the
+  # box has not booted into. Rebooting there is the end of that update, and the
+  # helper refuses every other case, which is what keeps the grant narrow.
+  rebootIfNewKernel = pkgs.writeShellScript "reboot-if-new-kernel.sh" ''
+    set -euo pipefail
+    # sudo keeps the caller's PATH (no secure_path), and the caller is the login
+    # account. Pin it to the system profile, like the switch helper beside it.
+    export PATH=/run/current-system/sw/bin
+    if ! booted=$(readlink /run/booted-system/kernel); then
+      echo "reboot-if-new-kernel: no /run/booted-system/kernel to compare" >&2
+      exit 1
+    fi
+    if ! current=$(readlink /run/current-system/kernel); then
+      echo "reboot-if-new-kernel: no /run/current-system/kernel to compare" >&2
+      exit 1
+    fi
+    if [ "$booted" = "$current" ]; then
+      echo "reboot-if-new-kernel: the booted kernel is the installed one"
+      exit 0
+    fi
+    echo "reboot-if-new-kernel: rebooting into $current"
+    systemctl reboot
+  '';
 in
 {
   # The user script's last step touches hostConfig.gcRequest, and this path unit
@@ -161,9 +189,10 @@ in
   # stall the daily switch, because flock(2) works on a read-only descriptor.
   systemd.tmpfiles.rules = [ "f /run/nixos-switch.lock 0600 root root -" ];
 
-  system.activationScripts.systemSwitchHelper = ''
+  system.activationScripts.sbinHelpers = ''
     mkdir -p ${builtins.dirOf hostConfig.systemSwitchPath}
     ln -sfn ${systemSwitch} ${hostConfig.systemSwitchPath}
+    ln -sfn ${rebootIfNewKernel} ${hostConfig.rebootIfNewKernelPath}
   '';
 
   security.sudo.extraRules = [
@@ -178,6 +207,16 @@ in
           # needed, because the helper is what fixes the flake and the
           # override.
           command = ''${hostConfig.systemSwitchPath} ""'';
+          options = [ "NOPASSWD" ];
+        }
+        {
+          # Narrow on purpose: the helper exits 0 unless the booted kernel
+          # differs from the installed one, so what this grants is "finish an
+          # update that already happened", not a standing "reboot the box".
+          # While a kernel is pending that finish is a passwordless reboot,
+          # which is the window the grant exists for. The empty argument string
+          # keeps sudo from accepting flags or paths as arguments.
+          command = ''${hostConfig.rebootIfNewKernelPath} ""'';
           options = [ "NOPASSWD" ];
         }
       ];

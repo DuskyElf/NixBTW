@@ -1,11 +1,11 @@
 # The user half of the daily update: one timer that runs
 # apps/daily-update/daily-update.sh as the login account. This module states the
-# schedule; which steps the run takes is host data (lib/host.nix `dailyUpdate`)
-# passed to the script as flags, and the same group decides the unit's shape
-# (PartOf on a desktop, linger on a headless box). The laptop takes every step
-# and ties the timer to its graphical session; the homelab turns off t3 and
-# devshells, and takes the collection with no session and linger so its user
-# manager starts at boot.
+# timer's shape; when it fires and which steps the run takes are host data
+# (lib/host.nix `dailyUpdate`) passed to the script as flags, and the same group
+# decides the unit's shape (PartOf on a desktop, linger on a headless box). The
+# laptop takes every step and ties the timer to its graphical session; the
+# homelab updates overnight, turns off t3 and devshells, and takes the
+# collection with no session and linger so its user manager starts at boot.
 #
 # The system half is apps/daily-update/system.nix.
 {
@@ -96,10 +96,11 @@ in
       PartOf = lib.mkIf daily.graphicalSession [ "graphical-session.target" ];
     };
     Timer = {
-      # Native wall-clock timer: fires daily at 08:30 and, with Persistent=true,
-      # catches up shortly after wake if the machine was asleep at 08:30. The
-      # simple systemd answer to "update once a day even when suspended".
-      OnCalendar = "*-*-* 08:30:00";
+      # Native wall-clock timer: fires daily at dailyUpdate.time and, with
+      # Persistent=true, catches up shortly after wake if the machine was
+      # asleep then. The simple systemd answer to "update once a day even when
+      # suspended".
+      OnCalendar = "*-*-* ${daily.time}:00";
       Persistent = true;
       RandomizedDelaySec = "30min";
     };

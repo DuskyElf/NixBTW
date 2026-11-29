@@ -40,7 +40,8 @@
 # switch never sees a half-written pin and an interrupted run cannot wedge it.
 # A build failure (nixpkgs changed the recipe under us, or the tag is broken)
 # restores the previous lock and exits 0, so the old T3 keeps working and the
-# rest of the update still runs. Run it by hand to skip the wait for 08:30.
+# rest of the update still runs. Run it by hand instead of waiting for the daily
+# run.
 set -euo pipefail
 
 DOTFILES=${DOTFILES:-$(cd -- "$(dirname -- "$(readlink -f -- "$0")")/../.." && pwd)}
