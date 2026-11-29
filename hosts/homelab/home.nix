@@ -19,13 +19,14 @@
       # because the laptop's gh is jailed by apps/git.nix, and pointing a
       # credential helper at the unjailed store gh would walk around that.
       credential."https://github.com".helper = "!${pkgs.gh}/bin/gh auth git-credential";
-      # The clone's push URLs are ssh (github, codeberg, tangled) and this box has
-      # no ssh key and no host keys for any of the three, so a plain `git push`
-      # dies at host key verification. Rewrite the github ones to https, where the
-      # helper above answers. Codeberg and tangled are left alone because they
-      # would need their own keys; the clone's pushurl is pinned to github so a
-      # plain push does not try them and report a half-failure.
-      url."https://github.com".insteadOf = [
+      # A clone with ssh push URLs (github, codeberg, tangled) cannot push from
+      # this box, which has no ssh key and no host keys for any of the three, so
+      # `git push` dies at host key verification before auth. Rewrite the github
+      # shapes to https, where the helper above answers. Codeberg and tangled are
+      # left alone because they would need their own keys; the clone's pushurl is
+      # pinned to github so a plain push does not try them and report a
+      # half-failure.
+      url."https://github.com/".insteadOf = [
         "git@github.com:"
         "ssh://git@github.com/"
       ];
