@@ -49,6 +49,9 @@ assert lib.assertMsg (builtins.pathExists (osdQml + "/shell.qml")) (
 {
   imports = [ inputs.voxtype.homeManagerModules.default ];
 
+  # The live config.toml is a store symlink, so edit this file and run the
+  # home switch rather than `voxtype configure`; a runtime edit would not
+  # survive.
   programs.voxtype = {
     enable = true;
     inherit package;
@@ -77,6 +80,11 @@ assert lib.assertMsg (builtins.pathExists (osdQml + "/shell.qml")) (
         # Keep the model resident; a reload on every press is the whole latency
         # budget on this card.
         on_demand_loading = false;
+        # Whisper treats this as preceding context, so it biases spelling and
+        # vocabulary toward the terms below. The config deliberately keeps no
+        # text.replacements table; a word that still comes out wrong needs a
+        # better prompt term or a larger model.
+        initial_prompt = "Technical dictation about NixOS, nixpkgs, Nix flakes, Home Manager, niri, Quickshell, neovim, opencode, T3 Code, voxtype, Wayland, systemd, and DuskyElf.";
       };
 
       osd = {
