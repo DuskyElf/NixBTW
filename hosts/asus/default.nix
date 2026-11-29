@@ -52,6 +52,7 @@
     ../../apps/niri/home.nix
     ../../apps/wallpaper.nix
     ../../apps/quickshell.nix
+    ../../apps/voxtype.nix
     ../../apps/gammarelay.nix
   ];
 }

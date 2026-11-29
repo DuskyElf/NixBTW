@@ -25,6 +25,7 @@
     neovimBTW.url = "git+file://@ROOT@/apps/nvim/neovimBTW";
     wallpaper-guardian.url = "git+file://@ROOT@/apps/wallpaper/wallpaper-guardian";
     zen-browser.url = "github:0xc000022070/zen-browser-flake/beta";
+    voxtype.url = "github:peteonrails/voxtype/v1.1.1";
 
     # Do not follow-override nixpkgs-fast-release. The kernel cache is built
     # from the rev pinned in the public flake.nix, so overriding it here would
@@ -40,6 +41,7 @@
     my-dotfiles.inputs.neovimBTW.follows = "neovimBTW";
     my-dotfiles.inputs.wallpaper-guardian.follows = "wallpaper-guardian";
     my-dotfiles.inputs.zen-browser.follows = "zen-browser";
+    my-dotfiles.inputs.voxtype.follows = "voxtype";
     disko.inputs.nixpkgs.follows = "nixpkgs";
     home-manager.inputs.nixpkgs.follows = "nixpkgs";
     stylix.inputs.nixpkgs.follows = "nixpkgs";
@@ -48,6 +50,7 @@
     niri.inputs.nixpkgs.follows = "nixpkgs-unstable";
     zen-browser.inputs.nixpkgs.follows = "nixpkgs-unstable";
     zen-browser.inputs.home-manager.follows = "home-manager";
+    voxtype.inputs.nixpkgs.follows = "nixpkgs-unstable-small";
   };
 
   outputs =

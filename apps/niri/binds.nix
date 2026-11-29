@@ -92,6 +92,13 @@ in
       "Mod+T".action = spawn "foot";
       "Mod+O".action = spawn "fuzzel";
 
+      # Streaming needs toggle, and niri has no key-release event, so one press
+      # starts the dictation and the next stops it.
+      "Mod+Space" = {
+        repeat = false;
+        action = spawn "voxtype" "record" "toggle";
+      };
+
       "Mod+N".action = spawn "bash" "-c" "${lib.getExe wallpaperGuardian} next";
 
       "Mod+8".action = spawn "bash" "-c" ("sudo ${hostConfig.powerScriptPath} powersave");

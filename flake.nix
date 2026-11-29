@@ -75,6 +75,14 @@
       inputs.nixpkgs.follows = "nixpkgs-unstable";
       inputs.home-manager.follows = "home-manager";
     };
+
+    # Voxtype's Home Manager module, model hashes and Quickshell OSD tree. The
+    # binary itself comes from nixpkgs-unstable-small; this input is pinned to
+    # the tag nixpkgs packages, so the QML matches the daemon it ships.
+    voxtype = {
+      url = "github:peteonrails/voxtype/v1.1.1";
+      inputs.nixpkgs.follows = "nixpkgs-unstable-small";
+    };
   };
 
   # Declarations and wiring. Everything that computes lives in lib/, the
