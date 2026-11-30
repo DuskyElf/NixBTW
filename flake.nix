@@ -25,7 +25,7 @@
     # channel tip only when that moves no host's kernel backwards.
     # NOTE: deploy-system must NOT follows-override this input, or local
     # builds will use a different rev than CI and miss the cache.
-    nixpkgs-fast-release.url = "github:NixOS/nixpkgs/0fd1e8f4d772064af902762c4a828853e40cafa3";
+    nixpkgs-fast-release.url = "github:NixOS/nixpkgs/628bf189faad4f1c32b266d205f769a483b5fcf1";
 
     nixpkgs-unstable.url = "nixpkgs/nixos-unstable";
 
