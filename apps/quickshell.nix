@@ -1,5 +1,6 @@
-# The wallpaper overlay: clock, photo caption, and a dim timer readout on empty
-# workspaces. Source lives in apps/quickshell/, linked live by this module.
+# The wallpaper overlay (clock, photo caption, dim timer readout) and the
+# dictation vocabulary editor. Source lives in apps/quickshell/, linked live by
+# this module.
 {
   config,
   hostConfig,

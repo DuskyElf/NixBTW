@@ -8,6 +8,10 @@ import QtQuick
 // bottom layer, so it renders above the awww wallpaper (background layer)
 // but below windows, only visible on an empty workspace.
 //
+// The same instance hosts VocabPanel, the dictation vocabulary editor that
+// Mod+Shift+Space toggles over IPC. Keeping it here means the editor is up
+// the moment the keybind fires, with no process start.
+//
 // The window color MUST be transparent or the default opaque white surface
 // covers the wallpaper.
 
@@ -248,6 +252,19 @@ Scope {
     onTriggered: {
       userProc.running = true
       allProc.running = true
+    }
+  }
+
+  // The dictation vocabulary editor, opened by Mod+Shift+Space. Hidden until
+  // the bind calls `quickshell ipc call vocab toggle`.
+  VocabPanel {
+    id: vocab
+  }
+
+  IpcHandler {
+    target: "vocab"
+    function toggle(): string {
+      return vocab.toggle()
     }
   }
 }

@@ -99,6 +99,14 @@ in
         action = spawn "voxtype" "record" "toggle";
       };
 
+      # Edits the Whisper vocabulary list. The Quickshell panel writes
+      # ~/.config/voxtype/vocabulary.txt; voxtype-vocabulary.path re-renders
+      # the daemon config and restarts it, so no switch is needed.
+      "Mod+Shift+Space" = {
+        repeat = false;
+        action = spawn "quickshell" "ipc" "call" "vocab" "toggle";
+      };
+
       "Mod+N".action = spawn "bash" "-c" "${lib.getExe wallpaperGuardian} next";
 
       "Mod+8".action = spawn "bash" "-c" ("sudo ${hostConfig.powerScriptPath} powersave");
