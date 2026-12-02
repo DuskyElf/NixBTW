@@ -1,6 +1,7 @@
 # The niri session: compositor config, binds, and the furniture the session
-# itself needs (notification daemon, polkit agent, launcher). The wallpaper
-# stack, quickshell overlay, and colour temperature daemon are their own apps.
+# itself needs (polkit agent, launcher). The wallpaper stack, quickshell
+# overlay, notification daemon, and colour temperature daemon are their own
+# apps.
 { pkgs, ... }:
 {
   imports = [
@@ -9,9 +10,13 @@
   ];
 
   services = {
-    mako.enable = true;
     polkit-gnome.enable = true;
   };
+
+  # Quickshell owns org.freedesktop.Notifications now (see apps/quickshell).
+  # Two daemons cannot share the name, so mako is off, along with the stylix
+  # target that only wrote its colours.
+  stylix.targets.mako.enable = false;
 
   # Terminal=true entries (btop, vim, nvim) open in foot. fuzzel runs them
   # through `terminal` and otherwise spawns them with no tty, where they die

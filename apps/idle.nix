@@ -62,7 +62,9 @@ let
     exec 200>${tmp}/break-timer.lock
     ${pkgs.util-linux}/bin/flock -n 200 || exit 0
 
-    NOTIFY_ID=$(${pkgs.libnotify}/bin/notify-send -p "Break Time!" "Look away for 20 seconds. Locking in 10s. Press Mod+B to skip." -u critical)
+    # 10s is the warning window itself. The default five seconds would drop
+    # the card halfway to the lock.
+    NOTIFY_ID=$(${pkgs.libnotify}/bin/notify-send -p -t 10000 -h boolean:transient:true "Break Time!" "Look away for 20 seconds. Locking in 10s. Press Mod+B to skip." -u critical)
     echo "$NOTIFY_ID" > /tmp/break_timer_id
     echo "$NOTIFY_ID" > ${tmp}/break-timer-notify-id
 

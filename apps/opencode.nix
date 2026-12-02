@@ -56,7 +56,6 @@
     #    })
     #    (add-pkg-deps [
     #      pkgs.playerctl
-    #      pkgs.mako
     #      pkgs.libnotify
     #      pkgs.sound-theme-freedesktop
     #      pkgs.wl-clipboard

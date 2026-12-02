@@ -1,6 +1,7 @@
-# The wallpaper overlay (clock, photo caption, dim timer readout) and the
-# dictation vocabulary editor. Source lives in apps/quickshell/, linked live by
-# this module.
+# The wallpaper overlay (clock, photo caption, dim timer readout), the
+# dictation vocabulary editor, and the notification daemon with its popup
+# stack and history. Source lives in apps/quickshell/, linked live by this
+# module.
 {
   config,
   hostConfig,
@@ -10,7 +11,7 @@
 {
   systemd.user.services.quickshell = {
     Unit = {
-      Description = "Wallpaper overlay shell";
+      Description = "Quickshell session shell (wallpaper overlay, notifications)";
       PartOf = [ "graphical-session.target" ];
       # Keep the pre-systemd ordering: awww up before the overlay renders.
       After = [ "awww-daemon.service" ];

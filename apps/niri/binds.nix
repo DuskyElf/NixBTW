@@ -46,7 +46,7 @@ in
 
       "Mod+B".action =
         spawn "bash" "-c"
-          "systemctl --user stop break-timer.service || true; systemctl --user restart break-timer.timer; id=$(cat /tmp/break_timer_id 2>/dev/null); [ -n \"$id\" ] && makoctl dismiss -n \"$id\" 2>/dev/null; rm -f /tmp/break_timer_id /tmp/break-timer-notify-id";
+          "systemctl --user stop break-timer.service || true; systemctl --user restart break-timer.timer; id=$(cat /tmp/break_timer_id 2>/dev/null); [ -n \"$id\" ] && quickshell ipc call notifications dismiss \"$id\" 2>/dev/null; rm -f /tmp/break_timer_id /tmp/break-timer-notify-id";
 
       "Mod+P" = {
         repeat = false;
@@ -107,7 +107,17 @@ in
         action = spawn "quickshell" "ipc" "call" "vocab" "toggle";
       };
 
-      "Mod+N".action = spawn "bash" "-c" "${lib.getExe wallpaperGuardian} next";
+      "Mod+N" = {
+        repeat = false;
+        action = spawn "quickshell" "ipc" "call" "notifications" "toggle";
+      };
+
+      # Wallpaper cycling keeps its neighbour: Mod+N belongs to the
+      # notification history now.
+      "Mod+Shift+N" = {
+        repeat = false;
+        action = spawn "bash" "-c" "${lib.getExe wallpaperGuardian} next";
+      };
 
       "Mod+8".action = spawn "bash" "-c" ("sudo ${hostConfig.powerScriptPath} powersave");
       "Mod+9".action = spawn "bash" "-c" ("sudo ${hostConfig.powerScriptPath} performance");
