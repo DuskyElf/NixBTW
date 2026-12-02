@@ -164,10 +164,10 @@ let
           default = 2;
           description = "The --cores count baked into nixos-switch.sh. Keep it low on a machine that stays in use.";
         };
-        wrapperInputs = mkOption {
+        pins = mkOption {
           type = types.listOf types.str;
           default = [ "nixpkgs" ];
-          description = "The deploy-system flake inputs `nix flake update` moves on every run. Only inputs that wrapper declares, or the update fails.";
+          description = "The .tack/pins.toml pins `tack update` re-locks on every run. A pin not named keeps its locked rev, and a path: pin is read from the checkout so it has nothing to move.";
         };
         kernelCache = mkOption {
           type = types.nullOr types.str;

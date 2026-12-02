@@ -112,7 +112,7 @@ in
 # when it carries a new voxtype, this fails the home switch until the input is
 # bumped to the matching tag.
 assert lib.assertMsg (osdVersion == package.version) (
-  "voxtype: the OSD QML input is ${osdVersion} but the package is ${package.version}; bump the voxtype flake input with the package"
+  "voxtype: the OSD QML input is ${osdVersion} but the package is ${package.version}; move the voxtype pin with the package"
 );
 assert lib.assertMsg (builtins.pathExists (osdQml + "/shell.qml")) (
   "voxtype: ${osdQml} has no shell.qml; the upstream flake moved the Quickshell tree"

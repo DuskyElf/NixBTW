@@ -1,7 +1,8 @@
 **/*.swp
-# The deploy wrapper owns the lock. Keeping it out of the public repo keeps the
-# exact nixpkgs/stylix/niri revisions private; see lib/deploy/.
-flake.lock
+# .tack/pins.toml is public and says what we pull. The lock names exact commits,
+# so it stays out of the public repo and is versioned in the private deploy repo
+# instead; see lib/deploy/. A fresh clone runs `tack update` once.
+.tack/pins.lock.json
 .tmp/
 # Private deploy wrapper (lock source of truth, pushed to NixBTW-deploy, never to this repo)
 deploy-system/

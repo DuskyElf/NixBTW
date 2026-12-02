@@ -28,9 +28,11 @@
 # /home/duskyelf/dotfiles there first (clone with --recurse-submodules, or copy
 # the tree) and run lib/deploy/bootstrap.sh once, because the timer later runs
 # the script from that checkout and switches that wrapper; without
-# deploy-system/flake.nix the run skips its update half. Then, with nothing else
-# switching the host, run the helper the installed generation links, or this
-# explicit form when it did not bring one:
+# deploy-system/flake.nix the run skips its update half. bootstrap restores the
+# pin lock from the private wrapper, so a machine that has that repo builds the
+# closure it did before; a checkout without it needs `tack update` first. Then,
+# with nothing else switching the host, run the helper the installed generation
+# links, or this explicit form when it did not bring one:
 #
 #   sudo nixos-rebuild switch --no-write-lock-file \
 #     --flake /home/duskyelf/dotfiles/deploy-system#homelab \
@@ -48,8 +50,8 @@
 # `nix copy` cannot: the installed daemon wants a signature for an untrusted
 # push, so the export below writes the store as root instead, and the one
 # password prompt is the console password. The build is the source flake, so it
-# resolves the checkout's own flake.lock, the file the daily run locks; the
-# wrapper is what the machine runs from then on.
+# resolves the checkout's own `.tack/pins.lock.json`, the lock the daily run
+# moves; the wrapper is what the machine runs from then on.
 #
 #   gen=$(nix build --no-link --print-out-paths \
 #     path:/home/duskyelf/dotfiles#homeConfigurations."duskyelf@homelab".activationPackage)

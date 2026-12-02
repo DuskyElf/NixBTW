@@ -220,7 +220,7 @@ EOF
 # assignments for the script.
 run() {
     env PATH="$work/bin:$PATH" \
-        DOTFILES="$work/dotfiles" DEPLOY="$work/deploy-system" CORES=1 \
+        DOTFILES="$work/dotfiles" CORES=1 \
         T3_TEST_DOTFILES="$work/dotfiles" T3_TEST_LOCK="$lock" \
         T3_TEST_TRUTH="$truth" T3_TEST_REV="$rev" T3_TEST_HEAD="$head" \
         T3_TEST_COMMITS="$commits" T3_TEST_BUILDS="$builds" \

@@ -13,7 +13,8 @@
 # nix invocation at all, and returns in about a second.
 #
 # The key covers every entry under the repo (mode, symlink target and file
-# bytes) except .git, .tmp and result links, deploy-system/flake.lock included.
+# bytes) except .git, .tmp and result links, .tack/pins.lock.json included, so
+# a moved pin is a new key and a rebuild.
 # Nothing in the tree reads git metadata (no self.rev, no dirtyRev), so the
 # generation is a pure function of those bytes and an equal key means an equal
 # generation. A key whose derivation or output the GC collected falls back to a

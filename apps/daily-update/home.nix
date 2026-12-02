@@ -11,6 +11,7 @@
 {
   lib,
   hostConfig,
+  pkgs-unstable,
   ...
 }:
 let
@@ -34,10 +35,10 @@ let
     (flag daily.t3 "t3")
     (flag daily.devshells "devshells")
     (flag daily.collect "collect")
-    # The host's dailyUpdate.wrapperInputs, set in hosts/<name>/config.nix:
-    # only inputs the wrapper declares can be named here.
-    "--wrapper-inputs"
-    (lib.concatStringsSep " " daily.wrapperInputs)
+    # The host's dailyUpdate.pins, set in hosts/<name>/config.nix: only pins
+    # .tack/pins.toml declares can be named here.
+    "--pins"
+    (lib.concatStringsSep " " daily.pins)
   ]
   # A host whose kernel comes from its own CI names the substituter that has to
   # hold it before the switch; the alternative is compiling a kernel on the
@@ -53,10 +54,15 @@ let
   );
 in
 {
-  # One daily run. apps/daily-update/daily-update.sh pulls merged work, locks the
-  # checkout, moves the floating inputs and (where enabled) the T3 Code stable
-  # pin, rebuilds the system and this configuration, commits the wrapper lock,
-  # pins the devshells the collection has to keep, and collects the user store.
+  # tack is the pin mover the unit calls, and every tool there comes from the
+  # user manager's PATH, so it has to be installed rather than cobbled together
+  # from a store path.
+  home.packages = [ pkgs-unstable.tack ];
+
+  # One daily run. apps/daily-update/daily-update.sh pulls merged work, moves the
+  # floating pins and (where enabled) the T3 Code stable pin, rebuilds the system
+  # and this configuration, commits the pin lock to the private wrapper, pins the
+  # devshells the collection has to keep, and collects the user store.
   # The marker it writes on exit wakes the root half of the collection
   # (apps/daily-update/system.nix). The pin had to run before the collection and
   # the collection after the switch; three timers used to encode that with clock

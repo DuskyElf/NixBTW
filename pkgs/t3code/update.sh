@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # Moves pkgs/t3code/lock.nix to upstream's latest stable release tag.
 #
-# Runs from apps/daily-update/daily-update.sh, after `nix flake update` and
+# Runs from apps/daily-update/daily-update.sh, after `tack update` and
 # before the system and home switches:
 #   1. resolve the stable tag through the GitHub releases API, then the tag to
 #      a commit
 #   2. rewrite the lock with the new tag and rev and a placeholder hash for
 #      each of the three fixed outputs
-#   3. build the package through the deploy wrapper's nixpkgs pins, and each
+#   3. build the package through this checkout's pinned nixpkgs, and each
 #      time nix reports a fixed-output hash mismatch, write the hash it reports
 #      and build again
 #   4. commit the lock
@@ -45,7 +45,6 @@
 set -euo pipefail
 
 DOTFILES=${DOTFILES:-$(cd -- "$(dirname -- "$(readlink -f -- "$0")")/../.." && pwd)}
-DEPLOY=${DEPLOY:-$DOTFILES/deploy-system}
 REMOTE=https://github.com/pingdotgg/t3code
 RELEASE_API=https://api.github.com/repos/pingdotgg/t3code/releases/latest
 LOCK=$DOTFILES/pkgs/t3code/lock.nix
@@ -69,27 +68,23 @@ write_lock() {
 set_lock_value() { sed -i "s|^  $1 = \".*\";\$|  $1 = \"$2\";|" "$LOCK"; }
 
 # Builds the package exactly the way the home switch will: the package set comes
-# from lib/pkgs.nix, read through the deploy wrapper's locked inputs, which is
-# the set home-manager evaluates (the wrapper overrides my-dotfiles with the
-# live tree, so the module and this expression resolve the same inputs). Config
-# and overlays therefore live in one place instead of here.
+# from lib/pkgs.nix over the tack pins, which is the set home-manager evaluates.
+# Config and overlays therefore live in one place instead of here.
 #
 # The recipe comes from the unstable-small pin: that tree carries a recipe new
 # enough for a 0.1.x tag. The codex provider is off, so nothing else is taken
 # from it.
 # Building against the stable set is what keeps this cheap: its channel cache
 # carries electron, and unstable-small's does not, so a build from that set
-# would compile Chromium. The wrapper's lock is the one source of truth; a hand
-# `nix flake update` on the checkout alone is the one way these can drift.
+# would compile Chromium. The checkout's pin lock is the one source of truth, so
+# this expression and the switch cannot resolve different package sets.
 build_pkg() {
   nix build --no-link --impure --cores "${CORES:-4}" --expr "
     let
-      deploy = builtins.getFlake \"path:$DEPLOY\";
-      # The wrapper's pins, which my-dotfiles follows, so this is the same set
-      # home-manager evaluates. Reading deploy.inputs.my-dotfiles.inputs instead
-      # would re-resolve the whole dotfiles graph, submodules included, for a
-      # minute of nothing.
-      dotfiles = import $DOTFILES/lib/pkgs.nix { inputs = deploy.inputs; };
+      # The pins, read exactly as flake.nix reads them, so this is the same set
+      # home-manager evaluates.
+      pins = (import $DOTFILES/.tack) { };
+      dotfiles = import $DOTFILES/lib/pkgs.nix { inputs = pins; };
     in
     import $PKG {
       pkgs = dotfiles.stable;

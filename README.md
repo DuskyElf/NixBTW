@@ -8,8 +8,10 @@ compiles it, and the homelab skips its switch.
 
 The laptop mixes nixpkgs channels on purpose (unstable for niri and zen,
 unstable-small for the agents, fast-release for its tuned kernel). The homelab
-is on stable apart from the agents (pi and opencode) and its kernel. Each host
-pins its own inputs through a private `deploy-system/` wrapper flake.
+is on stable apart from the agents (pi and opencode) and its kernel. Pins live
+in `.tack/pins.toml`, which is public; `.tack/pins.lock.json` is not, and a
+clone runs `tack update` once (or restores the copy from the private
+`deploy-system/`).
 
 ## Rebuild
 
@@ -26,7 +28,18 @@ Home:
 ```
 
 A host with no helper yet switches explicitly against `deploy-system`, with the
-live-tree override.
+live-tree override. `deploy-system/` is only a facade that exposes this repo's
+configurations to `nixos-rebuild --flake`; the pins and the lock are here.
+
+## Development shell
+
+```sh
+nix-shell
+```
+
+`shell.nix` reads the same pins and evaluates in place, so entering it copies
+nothing of this tree and a new file needs no `git add`. The `neovimBTW` submodule
+has its own `shell.nix` with the Neovim plugin environment.
 
 ## This is not a template
 

@@ -1,8 +1,8 @@
 name: "Check Kernel Update"
 
 # Daily: if any host's kernel in the channel (CHANNEL below) is newer than the
-# pin, stage the flake.nix bump on the kernel-bump branch and open or update a
-# PR to main.
+# pin, stage the .tack/pins.toml bump on the kernel-bump branch and open or
+# update a PR to main.
 #
 # One pin moves every kernel in the repo, but the hosts do not track the same
 # series: the laptop follows the newest stable series, the homelab names the
@@ -13,11 +13,12 @@ name: "Check Kernel Update"
 # versions, because "the stable kernel went up" is not the whole diff: a
 # homelab-only LTS patch is still a kernel CI has to rebuild.
 #
-# The versions come from the flake's kernelVersions output, which evaluates
-# each host's configuration, so this job needs both machines to evaluate: a tip
-# that will not evaluate fails this run, before the merge, instead of before a
-# switch after it. An unrelated eval break does the same, since the flake's
-# other inputs are unlocked too.
+# The versions come from the flake's kernelVersions output, evaluated after
+# `tack update` has resolved the pin lock this fresh checkout does not carry.
+# It evaluates each host's configuration, so this job needs both machines to
+# evaluate: a tip that will not evaluate fails this run, before the merge,
+# instead of before a switch after it. An unrelated eval break does the same,
+# since every pin, not just the kernel, is resolved by that update.
 #
 # On the laptop, "stable kernel" means the newest series with a stable patch
 # release, as decided by hosts/asus/stable-kernel.nix. Comparing versions
@@ -48,7 +49,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       # The channel the kernel toolchain pin tracks. If this branch ever stops
-      # carrying new stable series, point it (and the flake.nix URL) at
+      # carrying new stable series, point it (and the pins.toml URL) at
       # nixos-unstable; nothing else here assumes a release branch.
       CHANNEL: release-26.05
     steps:
@@ -68,35 +69,54 @@ jobs:
           extra_nix_config: |
             experimental-features = nix-command flakes
 
+      # tack turns .tack/pins.toml into the lock this fresh checkout does not
+      # carry. Profile-installed so every later step can just call `tack`.
+      - name: Install Tack
+        run: nix profile install github:NixOS/nixpkgs/nixos-unstable#tack
+
       - name: Compare Channel Kernels With Pinned Kernels
         id: check
         env:
           # Outside the checkout: the file carries nothing to commit, and a
           # stray `git add -A` cannot pick it up.
           CHANGES: ${{ runner.temp }}/kernel-changes
+          # tack's github: pins need this or an anonymous rate limit fails them.
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          PINNED_REV=$(grep -oP 'nixpkgs-fast-release\.url = "github:NixOS/nixpkgs/\K[0-9a-f]{40}' flake.nix)
-          [ -n "$PINNED_REV" ] || { echo "pin not found in flake.nix" >&2; exit 1; }
+          PINS=.tack/pins.toml
+          # The kernel pin is the only 40-hex nixpkgs rev in the file, but
+          # assert that instead of relying on it: a second match would make the
+          # sed below ambiguous.
+          PINNED_REV=$(grep -oP 'gh:NixOS/nixpkgs/\K[0-9a-f]{40}' "$PINS" || true)
+          [ "$(printf '%s\n' "$PINNED_REV" | grep -c .)" = 1 ] \
+            || { echo "expected exactly one pinned nixpkgs rev in $PINS, found: ${PINNED_REV:-none}" >&2; exit 1; }
           echo "pinned rev: $PINNED_REV"
-          # Handed to the bump step so the regex lives in one place.
-          echo "pinned_rev=$PINNED_REV" >> "$GITHUB_OUTPUT"
 
           PREFETCH=$(nix flake prefetch "github:NixOS/nixpkgs/$CHANNEL" --json)
           LATEST_REV=$(echo "$PREFETCH" | jq -r '.locked.rev // .rev')
           [ -n "$LATEST_REV" ] && [ "$LATEST_REV" != "null" ] || { echo "could not resolve channel rev" >&2; exit 1; }
           echo "latest rev: $LATEST_REV"
 
+          # The checkout has no pin lock (it is gitignored), so resolve one
+          # before anything evaluates. Every eval below uses a path: reference:
+          # a git flake reads tracked files only and cannot see that lock.
+          tack update
+
           # One eval per side, every host at once: the flake answers which
           # kernel each machine runs, so the selection rule is never duplicated
           # here and a new host is compared without an edit. It is not covered
           # end to end until .github/kernel-asserts/<host>.txt exists and
           # compile-kernel.yml's matrix names it, and the step below fails on
-          # the first of those. The pinned side is the flake as committed, which
-          # is also a check that the rev grepped above is the rev that resolves.
-          PINNED=$(nix eval --json .#kernelVersions)
-          LATEST=$(nix eval --json .#kernelVersions \
-            --override-input nixpkgs-fast-release "github:NixOS/nixpkgs/$LATEST_REV")
+          # the first of those. The pinned side is the pin file's rev as the
+          # lock resolved it, which is also a check that the rev grepped above
+          # is the rev that resolves.
+          PINNED=$(nix eval --json "path:$PWD#kernelVersions")
+          # tack 2 has no flake-input override, so a candidate rev is an edit to
+          # the pin: the same edit the bump branch carries.
+          sed -i "s/${PINNED_REV}/${LATEST_REV}/" "$PINS"
+          tack update nixpkgs-fast-release
+          LATEST=$(nix eval --json "path:$PWD#kernelVersions")
           HOSTS=$(echo "$PINNED" | jq -r 'keys|join(" ")')
           # An empty answer is a broken output, not a machine with no kernels:
           # without this, every loop below runs zero times and the job is green
@@ -140,12 +160,17 @@ jobs:
             echo "$host: $old -> $new"
             moved+=("$host $old $new")
           done
+          # A hold or a no-op must leave the tree as it found it: the candidate
+          # rev was only ever a probe, and an un-restored pin would look staged
+          # to the step below.
           if [ -n "$held" ]; then
             echo "pin is ahead of the channel for at least one host, holding"
+            git checkout -- "$PINS"
             exit 0
           fi
           if [ "${#moved[@]}" -eq 0 ]; then
             echo "kernels still current, nothing to do"
+            git checkout -- "$PINS"
             exit 0
           fi
           printf '%s\n' "${moved[@]}" > "$CHANGES"
@@ -164,8 +189,7 @@ jobs:
           set -euo pipefail
           for host in $HOSTS; do
             nix build --out-link "./result-$host" \
-              ".#nixosConfigurations.$host.config.boot.kernelPackages.kernel.configfile" \
-              --override-input nixpkgs-fast-release "github:NixOS/nixpkgs/$NEW_REV"
+              "path:$PWD#nixosConfigurations.$host.config.boot.kernelPackages.kernel.configfile"
             ./.github/check-kernel-config.sh "./result-$host" ".github/kernel-asserts/$host.txt"
           done
 
@@ -173,7 +197,6 @@ jobs:
         if: steps.check.outputs.new_rev != ''
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          PINNED_REV: ${{ steps.check.outputs.pinned_rev }}
           NEW_REV: ${{ steps.check.outputs.new_rev }}
           CHANGES: ${{ runner.temp }}/kernel-changes
         run: |
@@ -182,10 +205,10 @@ jobs:
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git checkout -B kernel-bump
 
-          sed -i "s/${PINNED_REV}/${NEW_REV}/" flake.nix
-          # Caution: the pin must be the ONLY thing sed touched.
-          CHANGED=$(git diff --numstat flake.nix | awk '{print $1 + $2}')
-          [ "$CHANGED" = "2" ] || { echo "pin replacement touched $CHANGED lines, aborting" >&2; git diff flake.nix >&2; exit 1; }
+          # The compare step already moved the pin to NEW_REV; do not sed it
+          # again. Caution: the pin edit must be the ONLY thing it left behind.
+          CHANGED=$(git diff --numstat .tack/pins.toml | awk '{print $1 + $2}')
+          [ "$CHANGED" = "2" ] || { echo "pin replacement touched $CHANGED lines, aborting" >&2; git diff .tack/pins.toml >&2; exit 1; }
 
           # The wording lives in .github/kernel-bump-message.sh, where the
           # test can reach it. The commit subject and the PR title are one
@@ -193,7 +216,7 @@ jobs:
           TITLE=$(.github/kernel-bump-message.sh title "$CHANGES")
           BODY=$(.github/kernel-bump-message.sh body "$CHANGES")
 
-          git add flake.nix
+          git add .tack/pins.toml
           # No fallback on failure: new_rev only exists because the pin line
           # changed, so a commit that cannot happen is a broken run, not a
           # re-bump of the same rev. Pushing anyway would advertise a bump the

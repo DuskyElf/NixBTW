@@ -1,29 +1,58 @@
 #!/usr/bin/env bash
-# Creates deploy-system/ for a public-only checkout and locks it to the current
-# channel tips. The real wrapper is private; lib/deploy/deploy-system.nix is its
-# public recipe.
+# Creates deploy-system/ for a public-only checkout, and keeps the two copies
+# of the pin lock in agreement.
 #
-# A clone has neither deploy-system/ nor its lock, both gitignored: on the
-# laptop the directory is restored from the private repo, and this script is how
-# a public-only checkout gets an equivalent. The wrapper is what the machines
-# switch with, so nothing rebuilds until one exists.
+# The real wrapper is private; lib/deploy/deploy-system.nix is its public
+# recipe. A clone has neither deploy-system/ nor .tack/pins.lock.json, both
+# gitignored: on the laptop the directory is restored from the private repo and
+# this script then installs its pins.lock.json, which is the lock that makes the
+# checkout evaluate. A public-only checkout gets a wrapper from this script and
+# has to run `tack update` once, because the exact revisions are not published.
 #
-# Take the tree with its submodules. The flake reads apps/nvim/neovimBTW and
+# Take the tree with its submodules. The pins read apps/nvim/neovimBTW and
 # apps/wallpaper/wallpaper-guardian as path inputs, so clone
 # https://github.com/DuskyElf/NixBTW with --recurse-submodules. A checkout that
 # predates their move under apps/ needs `git submodule sync --recursive` and
-# then `git submodule update --init` after pulling, or those inputs are empty
-# directories and the lock fails.
+# then `git submodule update --init` after pulling, or those pins are empty
+# directories.
 #
 # Usage: lib/deploy/bootstrap.sh
 set -euo pipefail
 
 root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
 deploy="$root/deploy-system"
+lock="$root/.tack/pins.lock.json"
+
+# The private wrapper carries the only versioned copy of the pin lock. Restoring
+# it before anything evaluates is what makes a fresh machine build the closure
+# it did yesterday instead of today's channel tips, and filing a lock the
+# checkout already has is what keeps the wrapper current on a machine that just
+# ran `tack update`.
+#
+# A wrapper lock that is already tracked is never overwritten from the checkout:
+# on a restored machine the wrapper is the authority, and the daily run is what
+# moves it afterwards.
+sync_lock() {
+  if [ -s "$deploy/pins.lock.json" ] && [ ! -s "$lock" ]; then
+    cp -- "$deploy/pins.lock.json" "$lock"
+    echo "bootstrap-deploy: restored $lock from the private wrapper"
+  elif [ -s "$lock" ] &&
+    ! git -C "$deploy" cat-file -e HEAD:pins.lock.json 2>/dev/null; then
+    cp -- "$lock" "$deploy/pins.lock.json"
+    git -C "$deploy" add pins.lock.json
+    git -C "$deploy" -c user.name="deploy-bootstrap" -c user.email="deploy-bootstrap@localhost" \
+      commit -q -m "deploy pin lock" || true
+    echo "bootstrap-deploy: filed the pin lock with the wrapper"
+  fi
+}
+
+if git -C "$deploy" rev-parse --git-dir >/dev/null 2>&1; then
+  sync_lock
+fi
 
 if [ -e "$deploy/flake.nix" ]; then
   echo "bootstrap-deploy: $deploy/flake.nix already exists, leaving it alone" >&2
-  echo "bootstrap-deploy: run 'nix flake update' there to move the lock" >&2
+  echo "bootstrap-deploy: pins move with 'tack update' in $root; the wrapper has nothing to lock" >&2
   exit 0
 fi
 
@@ -39,15 +68,14 @@ git -C "$deploy" add flake.nix
 git -C "$deploy" -c user.name="deploy-bootstrap" -c user.email="deploy-bootstrap@localhost" \
   commit -q -m "deploy wrapper" || true
 
-echo "bootstrap-deploy: locking $deploy"
-nix flake lock "$deploy" --allow-dirty-locks
-
-git -C "$deploy" add flake.lock
-git -C "$deploy" -c user.name="deploy-bootstrap" -c user.email="deploy-bootstrap@localhost" \
-  commit -q -m "deploy lock" || true
+if [ -s "$lock" ]; then
+  sync_lock
+else
+  echo "bootstrap-deploy: no pin lock yet; run 'tack update' in $root" >&2
+  echo "bootstrap-deploy: then this script again to file the lock with the wrapper" >&2
+fi
 
 echo
-echo "deploy lock written to $deploy/flake.lock"
 echo "rebuild with:"
 echo "  $root/apps/home-switch/hm-switch.sh"
 echo "  sudo nixos-rebuild switch --no-write-lock-file --flake $deploy#<host> --override-input my-dotfiles path:$root --cores <cores>"

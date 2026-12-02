@@ -21,7 +21,7 @@
 # it. Under unstable-small an electron patch bump meant compiling Chromium from
 # source on every daily update.
 #
-# The recipe rides the daily `nix flake update` of the unstable-small pin, while
+# The recipe rides the daily `tack update` of the unstable-small pin, while
 # the packages stay on stable. A recipe that grows an argument or a package
 # stable cannot supply breaks the home configuration's evaluation rather than
 # the tag's hashes, and pkgs/t3code/update.sh reports it as a build

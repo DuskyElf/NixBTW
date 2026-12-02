@@ -7,9 +7,9 @@
 # switch. That directory is a submodule, so a fresh checkout needs it
 # initialized.
 #
-# unstable-small is in the laptop's `wrapperInputs` but not the homelab's
-# (hosts/homelab/config.nix), so the homelab's copy stays at the version
-# deploy-system pins until that input is bumped there by hand. T3's OpenCode
+# unstable-small is in the laptop's `dailyUpdate.pins` but not the homelab's
+# (hosts/homelab/config.nix), so the homelab's copy stays at the version its
+# pin lock names until that pin is moved there by hand. T3's OpenCode
 # provider probes `opencode --version`, so a version it cannot probe shows up
 # as a failed provider health check, not here.
 {

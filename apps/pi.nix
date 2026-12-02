@@ -6,9 +6,10 @@
 #
 # unstable-small rather than stable: pi-acp requires pi 0.81 or newer, and
 # stable 26.05 carries 0.75.4. On this host that input supplies pi and opencode
-# (apps/opencode.nix), and it is not in `wrapperInputs`
-# (hosts/homelab/config.nix), so the daily update leaves both alone: bump it in
-# deploy-system by hand when T3's Pi health check or `pi --version` shows a pi
+# (apps/opencode.nix), and it is not in the homelab's `dailyUpdate.pins`
+# (hosts/homelab/config.nix), so the daily update leaves both alone: move the
+# pin with `tack update nixpkgs-unstable-small` when T3's Pi health check or
+# `pi --version` shows a pi
 # below the adapter's floor, or when the OpenCode provider flags the version it
 # finds. That bump moves both. The assertion is a floor, not a live check:
 # T3 fetches the adapter from the ACP registry at runtime, so an adapter that
@@ -23,7 +24,7 @@
   assertions = [
     {
       assertion = lib.versionAtLeast pkgs-unstable-small.pi-coding-agent.version "0.81";
-      message = "pi-acp needs pi 0.81 or newer, and nixpkgs-unstable-small on this host is older; update that input in deploy-system";
+      message = "pi-acp needs pi 0.81 or newer, and nixpkgs-unstable-small on this host is older; move that pin with `tack update nixpkgs-unstable-small`";
     }
   ];
 

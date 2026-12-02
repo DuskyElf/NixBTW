@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# The one daily run: pull the merged work, lock the checkout, move the floating
-# wrapper inputs and the T3 Code stable pin, rebuild the system and
-# home-manager, commit the wrapper lock, pin the devshells the collection has to
-# keep, and collect the store.
+# The one daily run: pull the merged work, move the floating pins and the T3
+# Code stable pin, rebuild the system and home-manager, copy the pin lock into
+# the private wrapper, pin the devshells the collection has to keep, and collect
+# the store.
 #
 #   daily-update.sh [marker] [system-switch] [options]
 #                   the whole run; the `daily-update` user timer calls it
@@ -20,8 +20,8 @@
 #                                    unit for root's (default: on)
 #   --home-switch <path>             home switch to run after the system one
 #                                    (default: <dots>/apps/home-switch/hm-switch.sh)
-#   --wrapper-inputs "<names>"       the deploy-system inputs `nix flake update`
-#                                    moves (default: the laptop's full list)
+#   --pins "<names>"                 the .tack pins `tack update` moves
+#                                    (default: the laptop's full list)
 #   --kernel-cache <url> / --no-kernel-cache
 #                                    substituter that must already serve this
 #                                    host's kernel (or a store that already has
@@ -56,7 +56,7 @@
 # on a working switch. A failed update, pull, switch, commit or collection exits
 # nonzero and notifies.
 #
-# Every tool comes from the login PATH the user manager hands a unit; nix,
+# Every tool comes from the login PATH the user manager hands a unit; nix, tack,
 # nix-collect-garbage, git, sudo, curl, systemctl and notify-send all live there. The
 # inline unit this replaces relied on the same PATH for its bare nix and git.
 #
@@ -76,13 +76,12 @@ t3=1
 devshells=1
 collect=1
 home_switch=
-# The laptop's list, which is what the old hardcoded call moved. The unit always
-# passes this host's list from lib/host.nix dailyUpdate.wrapperInputs, so
-# production never reads this default. Three of the five float from the network
-# (nixpkgs, nixpkgs-unstable-small, zen-browser) and the two submodule inputs are
-# re-locked from their checkouts. The homelab lists nixpkgs, neovimBTW and
-# wallpaper-guardian only.
-wrapper_inputs="nixpkgs nixpkgs-unstable-small zen-browser neovimBTW wallpaper-guardian"
+# The laptop's list. The unit always passes this host's list from lib/host.nix
+# dailyUpdate.pins, so production never reads this default. A pin not named here
+# keeps its locked rev, and a `path:` pin is read from the checkout so it has
+# nothing to move. The homelab lists nixpkgs and the kernel pin only. The kernel
+# pin is on both lists because that is the only way a merged kernel PR re-locks.
+pins="nixpkgs nixpkgs-unstable-small zen-browser nixpkgs-fast-release"
 marker=
 kernel_cache=
 # apps/daily-update/system.nix links this store copy for the NOPASSWD rule, and
@@ -97,7 +96,7 @@ usage() {
   if [ "$#" -gt 0 ]; then
     echo "${0##*/}: $*" >&2
   fi
-  echo "usage: ${0##*/} [marker] [system-switch] [--t3|--no-t3] [--devshells|--no-devshells] [--collect|--no-collect] [--home-switch PATH] [--wrapper-inputs NAMES] [--kernel-cache URL|--no-kernel-cache]" >&2
+  echo "usage: ${0##*/} [marker] [system-switch] [--t3|--no-t3] [--devshells|--no-devshells] [--collect|--no-collect] [--home-switch PATH] [--pins NAMES] [--kernel-cache URL|--no-kernel-cache]" >&2
   exit 2
 }
 
@@ -115,10 +114,10 @@ while [ "$#" -gt 0 ]; do
       shift
       home_switch=$1
       ;;
-    --wrapper-inputs)
-      [ "$#" -ge 2 ] || usage "--wrapper-inputs needs a list of input names"
+    --pins)
+      [ "$#" -ge 2 ] || usage "--pins needs a list of pin names"
       shift
-      wrapper_inputs=$1
+      pins=$1
       ;;
     --kernel-cache)
       [ "$#" -ge 2 ] || usage "--kernel-cache needs a url"
@@ -142,10 +141,10 @@ while [ "$#" -gt 0 ]; do
   shift
 done
 
-# An empty list must not reach `nix flake update` with no names: that updates
-# every input, which is not what a host with no inputs asked for.
-[ -n "$wrapper_inputs" ] || usage "--wrapper-inputs must name at least one input"
-read -r -a wrapper_names <<<"$wrapper_inputs"
+# An empty list must not reach `tack update` with no names: that updates every
+# pin, which is not what a host with no pins asked for.
+[ -n "$pins" ] || usage "--pins must name at least one pin"
+read -r -a pin_names <<<"$pins"
 
 marker=${marker:-$HOME/.local/state/daily-update/gc-request}
 home_switch=${home_switch:-$dots/apps/home-switch/hm-switch.sh}
@@ -220,15 +219,23 @@ pull_merged() {
 }
 
 # A failed commit must not take the collection with it, and it must not pass
-# silently either: the caller notifies and marks the run failed.
+# silently either: the caller notifies and marks the run failed. The lock lives
+# in the checkout and is gitignored there, so the private wrapper carries the
+# only versioned copy; copying it in is what makes the commit a no-op on a day
+# no pin moved.
 commit_lock() {
-  git -C "$deploy" add flake.lock || return 1
-  if git -C "$deploy" diff --cached --quiet -- flake.lock; then
-    log "flake.lock unchanged, nothing to commit"
+  if [ ! -f "$dots/.tack/pins.lock.json" ]; then
+    log "no .tack/pins.lock.json to copy into the wrapper"
+    return 1
+  fi
+  cp -- "$dots/.tack/pins.lock.json" "$deploy/pins.lock.json" || return 1
+  git -C "$deploy" add pins.lock.json || return 1
+  if git -C "$deploy" diff --cached --quiet -- pins.lock.json; then
+    log "pins.lock.json unchanged, nothing to commit"
     return 0
   fi
-  git -C "$deploy" commit -q -m "chore: private auto-update" --no-gpg-sign -- flake.lock || return 1
-  log "committed flake.lock"
+  git -C "$deploy" commit -q -m "chore: private auto-update" --no-gpg-sign -- pins.lock.json || return 1
+  log "committed pins.lock.json"
 }
 
 # The helper is the hand-run command with the password taken out: fixed flake,
@@ -330,10 +337,10 @@ tree_ok=1
 # skipped, home-manager with it, and the day still pins and collects.
 skip_switch=0
 
-# A wrapper without a flake.nix is not a wrapper: there is nothing to lock,
-# nothing to update and no switch target, so the update half is skipped instead
-# of running nix in a directory that is not a flake. The pin and the collection
-# still run, since neither reads the wrapper.
+# A wrapper without a flake.nix is not a wrapper: there is no switch target and
+# no facade to carry the lock copy, so the update half is skipped instead of
+# evaluating a directory that is not a flake. The pin and the collection still
+# run, since neither reads the wrapper.
 if [ ! -f "$deploy/flake.nix" ]; then
   log "no deploy wrapper flake at $deploy/flake.nix"
   notify -u critical "Update failed" "No deploy wrapper at $deploy"
@@ -400,11 +407,10 @@ else
   esac
 
   # A merged submodule bump moves the gitlink only, so the checkout has to
-  # follow before anything evaluates it or the wrapper pins it. The
-  # `nix flake update` below then re-locks neovimBTW and wallpaper-guardian from
-  # these checkouts rather than from the network, which is what lets a merged
-  # bump reach the switch. A hand bump does the same two steps: `nix flake
-  # update <name>` inside deploy-system/, then a switch.
+  # follow before anything evaluates it. The pins read neovimBTW and
+  # wallpaper-guardian as `path:` pins from this checkout, so the submodule
+  # update alone carries a merged bump into the switch; no lock moves, because
+  # there is no commit to re-resolve.
   if [ "$tree_ok" -eq 1 ] &&
     ! git -C "$dots" submodule update --init --recursive --quiet; then
     log "the submodule checkouts did not follow the pull"
@@ -413,32 +419,29 @@ else
     tree_ok=0
   fi
 
-  # This checkout ships no tracked flake.lock (it is gitignored), and a merged
-  # kernel PR moves the URL in flake.nix without touching it. A `path:` override
-  # reads this file for inputs whose URL did not move, while a standalone
-  # git-flake eval ignores it and resolves from flake.nix. Locking here makes the
-  # file name the revs flake.nix now names, so neither reading can land on a
-  # stale entry, and keeps the write with the login account instead of root. The
-  # wrapper's own lock cannot cover this input: it deliberately does not follow
-  # nixpkgs-fast-release.
-  if [ "$tree_ok" -eq 1 ] && ! nix flake lock "$dots"; then
-    notify -u critical "Update failed" "Could not refresh this checkout's flake.lock"
-    status=1
-    tree_ok=0
-  fi
-
   if [ "$tree_ok" -eq 0 ]; then
-    log "checkout is not ready, skipping the flake update, the pin, and both switches"
+    log "checkout is not ready, skipping the pin move, the T3 Code pin, and both switches"
+  # tack asks GitHub for commit metadata on every github pin it moves, and a
+  # rate-limited answer fails that pin, so hand it the login account's gh token
+  # when there is one. The variable is scoped to this command, not exported to
+  # the switches; a machine with no gh login falls back to unauthenticated
+  # calls, which one run a day does not exhaust.
   elif ! (
-    cd -- "$deploy" && nix flake update "${wrapper_names[@]}"
+    cd -- "$dots" || exit 1
+    token=$(gh auth token 2>/dev/null) || token=
+    if [ -n "$token" ]; then
+      GH_TOKEN=$token tack update "${pin_names[@]}"
+    else
+      tack update "${pin_names[@]}"
+    fi
   ); then
-    notify -u critical "Update failed" "Failed to update flakes"
+    notify -u critical "Update failed" "Failed to update pins"
     status=1
   else
     # A tag that does not build keeps the previous pin and never blocks the day.
     if [ "$t3" -eq 1 ]; then
       log "moving the T3 Code stable pin"
-      DOTFILES=$dots DEPLOY=$deploy "$dots/pkgs/t3code/update.sh" ||
+      DOTFILES=$dots "$dots/pkgs/t3code/update.sh" ||
         log "T3 Code pin update failed, keeping the previous pin"
     fi
 
@@ -466,7 +469,8 @@ else
     if [ "$skip_switch" -eq 1 ]; then
       # The kernel check above already said why, and the wrapper lock stays
       # uncommitted exactly as a failed switch leaves it: the next run's
-      # `nix flake update` rewrites it. The tail below still runs.
+      # `tack update` rewrites the checkout lock and its commit follows the
+      # switch. The tail below still runs.
       :
     elif log "switching the system" && switch_system; then
       # cores = 2 keeps a post-lock-bump rebuild polite while the machine is in
