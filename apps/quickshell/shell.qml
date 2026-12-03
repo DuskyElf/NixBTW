@@ -268,11 +268,9 @@ Scope {
     id: notifications
   }
 
-  // Brightness, volume, screenpad, and colour-temperature bar shown by the
-  // keybinds through `quickshell ipc call osd ...`.
-  Osd {
-    id: osd
-  }
+  // Brightness, volume, screenpad, and colour-temperature bar. The keybind
+  // scripts in apps/niri/osd.nix write its state file.
+  Osd { }
 
   IpcHandler {
     target: "vocab"

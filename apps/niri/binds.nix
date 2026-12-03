@@ -30,9 +30,6 @@ let
   };
 
   wallpaperGuardian = config.services.wallpaper-guardian.package;
-
-  # The panel's command line, e.g. ".../brightnessctl -d intel_backlight".
-  panel = "${brightness.bin}${brightness.shellArgs}";
 in
 {
   # The binary Mod+1 runs, also reachable from a terminal so the panel can be
@@ -124,62 +121,57 @@ in
       "Mod+9".action = spawn "bash" "-c" ("sudo ${hostConfig.powerScriptPath} performance");
       "Mod+0".action = spawn "bash" "-c" ("sudo ${hostConfig.powerScriptPath} ultra-powersave");
 
+      # Each osd script changes the device and reports it in one run, so a
+      # notch costs one process instead of a shell plus a `quickshell ipc`
+      # binary (see osd.nix).
       "XF86AudioMute" = {
         allow-when-locked = true;
-        action = spawn "bash" "-c" ("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle;" + lib.getExe osd.volume);
+        action = spawn (lib.getExe osd.volume) "mute";
       };
       "XF86AudioRaiseVolume" = {
         allow-when-locked = true;
-        action = spawn "bash" "-c" ("wpctl set-volume @DEFAULT_AUDIO_SINK@ 0.1+;" + lib.getExe osd.volume);
+        action = spawn (lib.getExe osd.volume) "0.1+";
       };
       "XF86AudioLowerVolume" = {
         allow-when-locked = true;
-        action = spawn "bash" "-c" ("wpctl set-volume @DEFAULT_AUDIO_SINK@ 0.1-;" + lib.getExe osd.volume);
+        action = spawn (lib.getExe osd.volume) "0.1-";
       };
 
       "XF86MonBrightnessUp" = {
         allow-when-locked = true;
-        action = spawn "bash" "-c" (
-          "${panel} set +10% > /dev/null 2>&1; ${lib.getExe osd.panelBrightness}"
-        );
+        action = spawn (lib.getExe osd.panelBrightness) "+10%";
       };
       "XF86MonBrightnessDown" = {
         allow-when-locked = true;
-        action = spawn "bash" "-c" (
-          "${panel} set 10%- > /dev/null 2>&1; ${lib.getExe osd.panelBrightness}"
-        );
+        action = spawn (lib.getExe osd.panelBrightness) "10%-";
       };
 
       "Mod+TouchpadScrollDown" = {
         allow-when-locked = true;
-        action = spawn "bash" "-c" ("wpctl set-volume @DEFAULT_AUDIO_SINK@ 0.02+;" + lib.getExe osd.volume);
+        action = spawn (lib.getExe osd.volume) "0.02+";
       };
       "Mod+TouchpadScrollUp" = {
         allow-when-locked = true;
-        action = spawn "bash" "-c" ("wpctl set-volume @DEFAULT_AUDIO_SINK@ 0.02-;" + lib.getExe osd.volume);
+        action = spawn (lib.getExe osd.volume) "0.02-";
       };
 
       "Mod+Alt+TouchpadScrollDown" = {
         allow-when-locked = true;
-        action = spawn "bash" "-c" ("${panel} set +1% > /dev/null 2>&1; ${lib.getExe osd.panelBrightness}");
+        action = spawn (lib.getExe osd.panelBrightness) "+1%";
       };
       "Mod+Alt+TouchpadScrollUp" = {
         allow-when-locked = true;
-        action = spawn "bash" "-c" ("${panel} set 1%- > /dev/null 2>&1; ${lib.getExe osd.panelBrightness}");
+        action = spawn (lib.getExe osd.panelBrightness) "1%-";
       };
 
       # Temperature (gamma LUT only, brightness is hardware backlight)
       "Alt+TouchpadScrollDown" = {
         allow-when-locked = true;
-        action = spawn "bash" "-c" (
-          "${pkgs.systemd}/bin/busctl --user -- call rs.wl-gammarelay / rs.wl.gammarelay UpdateTemperature n -200; ${lib.getExe osd.temperature}"
-        );
+        action = spawn (lib.getExe osd.temperature) "200";
       };
       "Alt+TouchpadScrollUp" = {
         allow-when-locked = true;
-        action = spawn "bash" "-c" (
-          "${pkgs.systemd}/bin/busctl --user -- call rs.wl-gammarelay / rs.wl.gammarelay UpdateTemperature n 200; ${lib.getExe osd.temperature}"
-        );
+        action = spawn (lib.getExe osd.temperature) "-200";
       };
 
       "Print".action.screenshot = [ ];
@@ -195,28 +187,20 @@ in
     // lib.optionalAttrs (screenpad != null) {
       "Shift+XF86MonBrightnessUp" = {
         allow-when-locked = true;
-        action = spawn "bash" "-c" (
-          "${brightness.bin} -d ${screenpad.device} set +10% > /dev/null 2>&1; ${lib.getExe osd.screenpad}"
-        );
+        action = spawn (lib.getExe osd.screenpad) "+10%";
       };
       "Shift+XF86MonBrightnessDown" = {
         allow-when-locked = true;
-        action = spawn "bash" "-c" (
-          "${brightness.bin} -d ${screenpad.device} set 10%- > /dev/null 2>&1; ${lib.getExe osd.screenpad}"
-        );
+        action = spawn (lib.getExe osd.screenpad) "10%-";
       };
 
       "Mod+Shift+TouchpadScrollDown" = {
         allow-when-locked = true;
-        action = spawn "bash" "-c" (
-          "${brightness.bin} -d ${screenpad.device} set +1% > /dev/null 2>&1; ${lib.getExe osd.screenpad}"
-        );
+        action = spawn (lib.getExe osd.screenpad) "+1%";
       };
       "Mod+Shift+TouchpadScrollUp" = {
         allow-when-locked = true;
-        action = spawn "bash" "-c" (
-          "${brightness.bin} -d ${screenpad.device} set 1%- > /dev/null 2>&1; ${lib.getExe osd.screenpad}"
-        );
+        action = spawn (lib.getExe osd.screenpad) "1%-";
       };
 
       "Mod+1" = {
