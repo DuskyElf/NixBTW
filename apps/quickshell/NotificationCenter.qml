@@ -5,7 +5,7 @@
 // This replaces mako, so Quickshell is the only notification daemon. A
 // notification is tracked the moment it arrives: tracked is what keeps the
 // object alive, and the popup reads its fields live so a client that replaces
-// its bubble (the volume and brightness keys) updates the text in place.
+// its bubble updates the text in place.
 //
 // The server destroys the object on expire(), so history stores plain copies
 // of the fields taken on arrival. A progress-style readout that sets its own
@@ -102,13 +102,13 @@ Scope {
         note.closed.connect(function() { root.forget(note) })
         // A replace updates the same object without re-emitting the
         // notification signal, so restart the countdown here. This is what
-        // keeps a held volume or brightness key from expiring mid-repeat.
+        // keeps a held key from expiring mid-repeat.
         note.summaryChanged.connect(function() { root.rearm(note) })
         note.bodyChanged.connect(function() { root.rearm(note) })
         note.expireTimeoutChanged.connect(function() { root.rearm(note) })
     }
 
-    // A 500ms notification is the volume or brightness bubble, not a message.
+    // A sub-second timeout marks a live indicator, not a message.
     function isLiveReadout(note): bool {
         return note.expireTimeout > 0 && note.expireTimeout <= 1000
     }

@@ -9,9 +9,10 @@ import QtQuick
 // but below windows, only visible on an empty workspace.
 //
 // The same instance hosts VocabPanel, the dictation vocabulary editor that
-// Mod+Shift+Space toggles over IPC, and NotificationCenter, the notification
-// daemon, popup stack, and Mod+N history. Keeping them here means a panel is
-// up the moment its keybind fires, with no process start.
+// Mod+Shift+Space toggles over IPC, NotificationCenter, the notification
+// daemon, popup stack, and Mod+N history, and Osd, the bars the brightness,
+// volume, screenpad, and colour-temperature keys show. Keeping them here means
+// a panel is up the moment its keybind fires, with no process start.
 //
 // The window color MUST be transparent or the default opaque white surface
 // covers the wallpaper.
@@ -265,6 +266,12 @@ Scope {
   // Notification daemon, top-right popup stack, and the Mod+N history window.
   NotificationCenter {
     id: notifications
+  }
+
+  // Brightness, volume, screenpad, and colour-temperature bar shown by the
+  // keybinds through `quickshell ipc call osd ...`.
+  Osd {
+    id: osd
   }
 
   IpcHandler {
