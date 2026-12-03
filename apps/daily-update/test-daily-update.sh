@@ -8,13 +8,12 @@
 # network loop is free, and the collection shim refuses to run once the marker
 # exists, which is what proves the collection comes first. The sudo shim checks
 # that only the helper path the unit passes is ever asked for, and never runs a
-# real rebuild. Nothing here touches the real wrapper, store, network, sudo, or
+# real rebuild. Nothing here touches the real store, network, sudo, or
 # notification daemon.
 #
 # Cases:
 #   1. happy path      pull, submodules, tack update, T3 pin, system switch,
-#                      home switch, lock copy and commit, devshell pin,
-#                      collection
+#                      home switch, devshell pin, collection
 #   2. network wait    two failed probes, then an answer: the run proceeds
 #   3. no network      sixty failed probes: critical notify, no pull, no tack
 #                      call, the collection still runs, exit 1
@@ -28,38 +27,33 @@
 #   8. autostash       the pull exits 0 but leaves unmerged paths: no submodule
 #                      update, no switch, critical notify, exit 1
 #   9. submodules      fail to follow: no update, no switch, exit 1
-#  10. no lock written  tack succeeds but leaves no lock: the copy fails, the
-#                      run reports it, the collection still runs, exit 1
-#  11. pin update fails tack update fails: no T3 pin, no switch, collection
+#  10. pin update fails tack update fails: no T3 pin, no switch, collection
 #                      still runs, exit 1
-#  12. T3 pin          fails: the run carries on to the system switch
-#  13. system switch   fails: critical notify, no home switch, no commit,
-#                      collection still runs, exit 1
-#  14. home switch     fails: critical notify, no commit, collection still runs,
-#                      exit 1
-#  15. lock unchanged  the copy still happens, nothing is committed
-#  16. collection      fails: critical notify, marker still written, exit 1
-#  17. devshell pin    fails: the collection still runs
-#  18. commit fails    critical notify, collection still runs, exit 1
-#  19. arguments       the marker and helper paths the unit passes are the two
+#  11. T3 pin          fails: the run carries on to the system switch
+#  12. system switch   fails: critical notify, no home switch, collection still
+#                      runs, exit 1
+#  13. home switch     fails: critical notify, collection still runs, exit 1
+#  14. collection      fails: critical notify, marker still written, exit 1
+#  15. devshell pin    fails: the collection still runs
+#  16. arguments       the marker and helper paths the unit passes are the two
 #                      that get used
-#  20. no wrapper      no deploy-system/flake.nix: the update half is skipped,
-#                      the pin and the collection still run, exit 1
-#  21. earlier conflicts unmerged paths survive into a later run: the pre-pull
+#  17. earlier conflicts unmerged paths survive into a later run: the pre-pull
 #                      probe stops the update half, the collection still runs
-#  22. killed mid-run  SIGTERM during the pull: the exit trap asks for the root
+#  18. killed mid-run  SIGTERM during the pull: the exit trap asks for the root
 #                      collection anyway
-#  23. flags off       --no-t3/--no-devshells/--no-collect: the pin, the devshell
+#  19. flags off       --no-t3/--no-devshells/--no-collect: the pin, the devshell
 #                      pin, the collection and the marker are all skipped
-#  24. full flags      the unit's whole command line, including a custom home
+#  20. full flags      the unit's whole command line, including a custom home
 #                      switch path and a shorter pin list
-#  25. bad option      an unknown option exits 2 before touching anything
-#  26. empty pins      --pins "" exits 2 instead of updating every pin
-#  27. switch collides the system switch fails with the generation already
+#  21. bad option      an unknown option exits 2 before touching anything
+#  22. empty pins      --pins "" exits 2 instead of updating every pin
+#  23. switch collides the system switch fails with the generation already
 #                      moved (a hand run won the race): the run switches again
 #                      and carries on to home instead of reporting a failure
-#  28. switch fails twice the retry runs and fails too: reported, home skipped
-#  29. self update     the pull rewrites this script: the run hands over to the
+#  24. switch fails twice the retry runs and fails too: reported, home skipped
+#  25. gh token        tack sees the logged-in account's token, and none when
+#                      gh is logged out
+#  26. self update     the pull rewrites this script: the run hands over to the
 #                      new copy as a child, whose new line runs, and finishes
 #                      there. Last, because it rewrites the copy under test.
 set -euo pipefail
@@ -87,12 +81,9 @@ tree=$work/dotfiles
 bin=$work/bin
 home=$work/home
 mkdir -p "$tree/apps/daily-update" "$tree/apps/home-switch" "$tree/pkgs/t3code" \
-  "$tree/deploy-system" "$bin" "$home"
+  "$bin" "$home"
 cp -- "$script" "$tree/apps/daily-update/daily-update.sh"
 under_test=$tree/apps/daily-update/daily-update.sh
-# The wrapper has to look like a flake, or the script treats the update half as
-# unavailable; case 20 removes this file.
-: >"$tree/deploy-system/flake.nix"
 marker=$home/.local/state/daily-update/gc-request
 switch_helper=$work/nixos-switch.sh
 gitdir=$work/gitdir
@@ -125,8 +116,7 @@ set -euo pipefail
 [ "${1:-}" = update ] || { echo "bad tack arguments: $*" >&2; exit 4; }
 shift
 [ "$#" -gt 0 ] || { echo "tack update with no pins" >&2; exit 4; }
-# The pins are the checkout's, so the update has to run there; the lock it
-# writes is what the wrapper copy comes from.
+# The pins are the checkout's, so the update has to run there.
 [ "$PWD" = "$T_TREE" ] || {
   echo "tack update ran in $PWD, wanted $T_TREE" >&2
   exit 4
@@ -141,10 +131,6 @@ shift
   exit 4
 }
 printf 'tack update %s\n' "$*" >> "$T_CALLS"
-if [ "${T_TACK_NO_LOCK:-0}" = 0 ]; then
-  mkdir -p -- "$T_TREE/.tack"
-  printf '{"rev": "%s"}\n' "${T_TACK_REV:-moving}" >"$T_TREE/.tack/pins.lock.json"
-fi
 exit "${T_TACK:-0}"
 SHIM
 # A gh that answers like a logged-out account unless the case sets a token, so
@@ -314,44 +300,7 @@ case "$repo" in
       *) echo "unexpected git call on the tree: $*" >&2; exit 4 ;;
     esac
     ;;
-  "$T_DEPLOY")
-    case "${args[0]}" in
-      add)
-        [ "${args[1]:-}" = pins.lock.json ] || { echo "bad add: $*" >&2; exit 4; }
-        printf 'git add\n' >> "$T_CALLS"
-        ;;
-      diff)
-        case " ${args[*]} " in
-          *" --cached "*" pins.lock.json "*) ;;
-          *) echo "bad diff: $*" >&2; exit 4 ;;
-        esac
-        printf 'git diff\n' >> "$T_CALLS"
-        if [ "${T_LOCK_CHANGED:-0}" = 1 ]; then exit 1; else exit 0; fi
-        ;;
-      commit)
-        case " ${args[*]} " in
-          *" --no-gpg-sign "*) ;;
-          *) echo "commit without --no-gpg-sign: $*" >&2; exit 4 ;;
-        esac
-        case " ${args[*]} " in
-          *" -- pins.lock.json "*) ;;
-          *) echo "commit without the pins.lock.json pathspec: $*" >&2; exit 4 ;;
-        esac
-        msg=
-        for ((i = 0; i < ${#args[@]}; i++)); do
-          [ "${args[i]}" = "-m" ] && msg=${args[i + 1]}
-        done
-        [ "$msg" = "chore: private auto-update" ] || {
-          echo "bad commit message: ${msg:-none}" >&2
-          exit 4
-        }
-        printf 'git commit\n' >> "$T_CALLS"
-        exit "${T_COMMIT:-0}"
-        ;;
-      *) echo "unexpected git call on the wrapper: $*" >&2; exit 4 ;;
-    esac
-    ;;
-  *) echo "git -C $repo, neither tree nor wrapper" >&2; exit 4 ;;
+  *) echo "git -C $repo, not the tree" >&2; exit 4 ;;
 esac
 SHIM
 cat >"$bin/curl" <<'SHIM'
@@ -410,7 +359,7 @@ export PATH="$bin:$PATH"
 # The unit passes the marker path; a hand run falls back to $HOME, so the fake
 # home keeps the real state dir and the real marker untouched.
 export HOME="$home"
-export T_TREE="$tree" T_DEPLOY="$tree/deploy-system" T_MARKER="$marker"
+export T_TREE="$tree" T_MARKER="$marker"
 export T_SCRIPT="$under_test" T_PULL_APPLIED="$work/pull-applied"
 export T_UNMERGED="$work/unmerged" T_GITDIR="$gitdir" T_HEAD=$'abc1234\n'
 export T_SWITCH_HELPER="$switch_helper" T_CALLS="$work/calls" T_NOTIFY="$work/notify"
@@ -424,12 +373,11 @@ reset() {
   : >"$T_CALLS"
   : >"$T_NOTIFY"
   rm -f "$T_CURL_COUNT" "$T_PULL_APPLIED" "$T_UNMERGED"
-  rm -rf "$home/.local/state" "$gitdir" "$tree/.tack"
-  rm -f "$tree/deploy-system/pins.lock.json"
+  rm -rf "$home/.local/state" "$gitdir"
   mkdir -p "$home" "$gitdir"
   export T_TACK=0 T_T3CODE=0 T_SWITCH=0 T_SYSTEM_SWITCH=0 T_PIN=0 T_GC=0
-  export T_COMMIT=0 T_FETCH=0 T_SUBMODULE=0 T_TACK_NO_LOCK=0 T_PULL=1 T_SELF_UPDATE=0
-  export T_CURL_FAILS=0 T_LOCK_CHANGED=1 T_CURRENT_SYSTEM="$work/current-system"
+  export T_FETCH=0 T_SUBMODULE=0 T_PULL=1 T_SELF_UPDATE=0
+  export T_CURL_FAILS=0 T_CURRENT_SYSTEM="$work/current-system"
   # A fake generation, so a case never reads the real one and a real switch
   # happening next to a test run cannot make a failure case take the retry.
   printf 'gen-current\n' >"$T_CURRENT_SYSTEM"
@@ -503,10 +451,7 @@ up_to_system="$settled
 tack update $laptop_pins
 t3code
 sudo switch"
-home_calls="switch
-git add
-git diff
-git commit"
+home_calls="switch"
 tail_calls="projects pin
 nix-collect-garbage"
 
@@ -519,9 +464,7 @@ $home_calls
 $tail_calls"
 expect_notified "Update successful"
 expect_marker
-cmp -s -- "$tree/.tack/pins.lock.json" "$tree/deploy-system/pins.lock.json" ||
-  fail "the wrapper copy does not match the checkout lock"
-ok "pull, submodules, tack update, pin, both switches, lock copy and commit, collection, marker"
+ok "pull, submodules, tack update, pin, both switches, devshell pin, collection, marker"
 
 case="2 network wait"
 reset
@@ -630,21 +573,7 @@ expect_notified "Could not update the submodule checkouts"
 expect_marker
 ok "no update, no switch"
 
-case="10 no lock written"
-reset
-export T_TACK_NO_LOCK=1
-run
-expect_status 1
-expect_calls "$up_to_system
-switch
-$tail_calls"
-expect_output "no .tack/pins.lock.json to copy into the wrapper"
-expect_notified "did not commit"
-[ ! -e "$tree/deploy-system/pins.lock.json" ] || fail "copied a lock that was not there"
-expect_marker
-ok "failed the copy instead of copying garbage, still collected"
-
-case="11 pin update fails"
+case="10 pin update fails"
 reset
 export T_TACK=1
 run
@@ -657,7 +586,7 @@ expect_not_notified "Update successful"
 expect_marker
 ok "skipped the T3 pin and both switches, still collected"
 
-case="12 T3 pin fails"
+case="11 T3 pin fails"
 reset
 export T_T3CODE=1
 run
@@ -668,7 +597,7 @@ $tail_calls"
 expect_notified "Update successful"
 ok "carried on to the system switch with the previous pin"
 
-case="13 system switch fails"
+case="12 system switch fails"
 reset
 export T_SYSTEM_SWITCH=1
 run
@@ -678,9 +607,9 @@ $tail_calls"
 expect_notified "Failed to switch the system"
 expect_not_notified "Update successful"
 expect_marker
-ok "skipped home-manager and the commit, still pinned and collected"
+ok "skipped home-manager, still pinned and collected"
 
-case="14 home switch fails"
+case="13 home switch fails"
 reset
 export T_SWITCH=1
 run
@@ -691,24 +620,9 @@ $tail_calls"
 expect_notified "Failed to switch configuration"
 expect_not_notified "Update successful"
 expect_marker
-ok "skipped the commit but still pinned and collected"
+ok "reported the home switch failure, still pinned and collected"
 
-case="15 lock unchanged"
-reset
-export T_LOCK_CHANGED=0
-run
-expect_status 0
-expect_calls "$up_to_system
-switch
-git add
-git diff
-$tail_calls"
-expect_notified "Update successful"
-cmp -s -- "$tree/.tack/pins.lock.json" "$tree/deploy-system/pins.lock.json" ||
-  fail "an unchanged lock was not copied into the wrapper"
-ok "copied the lock but left the commit out"
-
-case="16 collection fails"
+case="14 collection fails"
 reset
 export T_GC=1
 run
@@ -720,7 +634,7 @@ expect_notified "Store collection failed"
 expect_marker
 ok "reported the failure and still asked for the root half"
 
-case="17 devshell pin fails"
+case="15 devshell pin fails"
 reset
 export T_PIN=1
 run
@@ -731,20 +645,7 @@ $tail_calls"
 expect_notified "Update successful"
 ok "collected anyway"
 
-case="18 commit fails"
-reset
-export T_COMMIT=1
-run
-expect_status 1
-expect_calls "$up_to_system
-$home_calls
-$tail_calls"
-expect_notified "did not commit"
-expect_not_notified "Update successful"
-expect_marker
-ok "reported the lock and still collected"
-
-case="19 marker argument"
+case="16 marker argument"
 reset
 alt=$work/alt-marker
 alt_switch=$work/alt-switch.sh
@@ -756,19 +657,7 @@ expect_status 0
 [ ! -e "$marker" ] || fail "the fallback was used despite the argument"
 ok "honoured the marker and helper paths the unit passes"
 
-case="20 no deploy wrapper flake"
-reset
-mv "$tree/deploy-system/flake.nix" "$work/flake.nix.gone"
-run
-mv "$work/flake.nix.gone" "$tree/deploy-system/flake.nix"
-expect_status 1
-expect_calls "$tail_calls"
-expect_notified "No deploy wrapper"
-expect_not_notified "Failed to update pins"
-expect_marker
-ok "skipped the update half, still pinned and collected"
-
-case="21 earlier conflicts"
+case="17 earlier conflicts"
 reset
 export T_PULL=0
 : >"$T_UNMERGED"
@@ -779,7 +668,7 @@ expect_notified "Unmerged paths from an earlier pull"
 expect_marker
 ok "stopped before the pull and the switches, still collected"
 
-case="22 killed mid-run"
+case="18 killed mid-run"
 reset
 export T_PULL=term
 run
@@ -790,7 +679,7 @@ git pull"
 expect_marker
 ok "the exit trap asked for the root collection anyway"
 
-case="23 flags off"
+case="19 flags off"
 reset
 run_with "$marker" "$switch_helper" --no-t3 --no-devshells --no-collect
 expect_status 0
@@ -802,7 +691,7 @@ expect_notified "Update successful"
 expect_no_marker
 ok "skipped the T3 pin, the devshell pin, the collection and the marker"
 
-case="24 full flags"
+case="20 full flags"
 reset
 other_switch=$work/other-switch.sh
 cat >"$other_switch" <<'STUB'
@@ -823,16 +712,13 @@ tack update nixpkgs neovimBTW
 t3code
 sudo switch
 other switch
-git add
-git diff
-git commit
 projects pin
 nix-collect-garbage"
 expect_notified "Update successful"
 expect_marker
 ok "ran the unit's whole command line, with its own switch and pin list"
 
-case="25 bad option"
+case="21 bad option"
 reset
 run_with --bogus
 expect_status 2
@@ -841,7 +727,7 @@ expect_no_marker
 expect_output "unknown option"
 ok "refused the option before touching anything"
 
-case="26 empty pins"
+case="22 empty pins"
 reset
 run_with "$marker" "$switch_helper" --pins ""
 expect_status 2
@@ -850,9 +736,7 @@ expect_no_marker
 expect_output "at least one pin"
 ok "refused an empty pin list instead of updating every pin"
 
-# Last on purpose: the pull rewrites the copy of the script under test, so every
-# case after this one would run the modified file.
-case="27 system switch collides"
+case="23 system switch collides"
 reset
 export T_SYSTEM_SWITCH=collide
 printf 'gen-before\n' >"$work/current-system"
@@ -875,7 +759,7 @@ expect_marker
 ) unit states, wanted 3"
 ok "waited out the foreign activation, then switched again and switched home"
 
-case="28 system switch collides and fails again"
+case="24 system switch collides and fails again"
 reset
 export T_SYSTEM_SWITCH=collide-fail
 printf 'gen-before\n' >"$work/current-system"
@@ -891,7 +775,19 @@ expect_not_notified "Update successful"
 expect_marker
 ok "reported the second failure and skipped home, still pinned and collected"
 
-case="29 self update"
+case="25 gh token"
+reset
+export T_GH_TOKEN=ghs_testtoken
+run
+expect_status 0
+grep -qx 'tack update '"$laptop_pins" "$T_CALLS" ||
+  fail "the token case never reached tack"
+unset T_GH_TOKEN
+ok "handed the gh token to tack, and nothing when gh was logged out"
+
+# Last on purpose: the pull rewrites the copy of the script under test, so every
+# case after this one would run the modified file.
+case="26 self update"
 reset
 export T_SELF_UPDATE=1
 run
@@ -909,15 +805,5 @@ new copy"
 expect_output "handing over to the new copy"
 expect_marker
 ok "reran the copy the pull wrote, whose new line ran, and finished there"
-
-case="30 gh token"
-reset
-export T_GH_TOKEN=ghs_testtoken
-run
-expect_status 0
-grep -qx 'tack update '"$laptop_pins" "$T_CALLS" ||
-  fail "the token case never reached tack"
-unset T_GH_TOKEN
-ok "handed the gh token to tack, and nothing when gh was logged out"
 
 echo "all cases passed"

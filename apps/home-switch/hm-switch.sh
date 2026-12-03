@@ -26,27 +26,23 @@
 # disk full, killed unit) is retried by the next run instead of skipped. Pass
 # --force after `home-manager test`, which activates without moving the profile.
 #
-# The tree is passed as `path:`, not `git+file:`, so untracked files count: a
-# new module works before `git add`. `path:` copies the whole repo into the
-# store, .git included, which is why this hashes the tree itself instead of
-# relying on the flake's fingerprint.
+# Evaluation reads nix/entry.nix, a plain Nix file, so no flake is involved and
+# nothing is copied to the store: the working tree, untracked files and the
+# gitignored pin lock are read in place. nixos-rebuild does the same for the
+# system half. Because nothing else fingerprints the tree, the key below is
+# what tells this script a generation is current.
 #
-# The plain `home-manager` CLI still works and is what runs `home-manager
-# news`, `generations`, and `switch --rollback`; this script wraps only the
-# switch itself:
+# The plain `home-manager` CLI still runs `home-manager news`, `generations`,
+# and `switch --rollback`, because those read the profile; it cannot switch
+# this configuration, which is an evaluated result rather than a module file.
 #
-#   home-manager switch \
-#     --flake "$HOME/dotfiles/deploy-system" \
-#     --override-input my-dotfiles "path:$HOME/dotfiles" \
-#     --cores <dailyUpdate.cores>
+# The cores count is the host's dailyUpdate.cores from lib/host.nix, the same
+# value the system helper bakes in. The daily run does not set it: it hands this
+# script NIX_CONFIG='cores = 2', so a rebuild after a pin move stays polite
+# while the machine is in use.
 #
-# The count is the host's dailyUpdate.cores from lib/host.nix, the same value
-# the system helper bakes in. The daily run does not use this form: it hands
-# this script NIX_CONFIG='cores = 2', so a rebuild after a lock bump stays
-# polite while the machine is in use.
-#
-# `home-manager build` with the same flags builds the generation without
-# activating it, which is how to inspect a change before it lands.
+# `nix build --no-link <drv>^*` builds the generation without activating it,
+# which is how to inspect a change before it lands.
 #
 # State is ~/.local/state/hm-switch (drv-cache, activated, generation, lock):
 # that is where to look when a change seems not to apply, and a second run
@@ -58,7 +54,6 @@
 set -euo pipefail
 
 dots=$(cd -- "$(dirname -- "$(readlink -f -- "$0")")/../.." && pwd)
-deploy=$dots/deploy-system
 state=${XDG_STATE_HOME:-$HOME/.local/state}
 cache_dir=$state/hm-switch
 cache=$cache_dir/drv-cache
@@ -95,10 +90,6 @@ case $# in
   *) usage ;;
 esac
 
-[ -d "$deploy" ] || {
-  echo "${0##*/}: no deploy wrapper at $deploy" >&2
-  exit 1
-}
 mkdir -p "$cache_dir"
 
 # The timer and a hand-run switch must not interleave profile moves or the
@@ -123,20 +114,12 @@ tree_key() {
   ) | cut -d' ' -f1
 }
 
-# Nix explains the modified lock file it declines to write while an input is
-# overridden. Every override prints it, and it says nothing about the build.
-drop_lock_warning() {
-  awk '
-    /^warning: not writing modified lock file/ { skip = 1; next }
-    skip && (/^[[:space:]]/ || /^•/) { next }
-    { skip = 0; print }
-  '
-}
-
 evaluate() {
   echo "${0##*/}: evaluating configuration" >&2
-  nix eval --raw "$deploy#homeConfigurations.\"$attr\".activationPackage.drvPath" \
-    --override-input my-dotfiles "path:$dots" 2> >(drop_lock_warning >&2)
+  # nix-instantiate warns about a result with no GC root; the generation is
+  # rooted later by nix build --out-link. Drop that line, keep real errors.
+  nix-instantiate "$dots/nix/entry.nix" -A "home.\"$attr\".activationPackage" \
+    2> >(grep -v -- "did not specify '--add-root'" >&2)
 }
 
 # True when this generation is both the one the profile points at and the one

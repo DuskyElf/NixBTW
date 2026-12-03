@@ -37,7 +37,6 @@
     #    (readonly "/nix/store")
     #    (readonly "/run/current-system/sw/bin")
     #    (readonly "/home/duskyelf/.nix-profile/bin")
-    #    (readonly "/home/duskyelf/dotfiles/deploy-system/")
     #    (set-env "PATH" "/run/current-system/sw/bin:/home/duskyelf/.nix-profile/bin")
 
     #    (set-env "EDITOR" "vim")

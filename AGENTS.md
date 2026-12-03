@@ -7,11 +7,11 @@ Control rules:
 
 Both the machines auto update daily (`apps/daily-update/`), which moves each host's `dailyUpdate.pins` with `tack update`. A pin named there moves every run; one that is not keeps its locked rev, so a hand-edited pin URL reaches a machine only after `tack update <pin>` or a new entry in that list. Dependencies are tack pins: `.tack/pins.toml` is public and states intent, `.tack/pins.lock.json` names exact commits and is gitignored, so a fresh clone must run `tack update` once before anything evaluates.
 
-This repo is NOT the deploy flake. `deploy-system/` is a private, gitignored facade with its own nested git repo pushed to `NixBTW-deploy`; it declares one input and passes this repo's configurations through to `nixos-rebuild --flake`. It holds no flake.lock: the only versioned lock is `deploy-system/pins.lock.json`, a copy of the checkout's pin lock, which `lib/deploy/bootstrap.sh` restores on a fresh machine. A git flake input sees tracked files only, so it cannot see the untracked pin lock; every switch therefore passes `--override-input my-dotfiles path:<checkout>`, and the daily run copies the checkout's lock into the wrapper so the two stay in agreement.
+There is no deploy wrapper and no second repo. The switch helpers evaluate `nix/entry.nix`, a plain Nix file, so the system and home configurations are built from the working tree: uncommitted edits and the gitignored pin lock are read in place, with no store copy and no lock override. `flake.nix` stays as the compatibility entry point for `nixos-rebuild --flake "path:$PWD#host"` and any other flake consumer.
 
 The layout is the first thing to read:
-* `flake.nix` declares outputs, nothing else: it gets its inputs from `import ./.tack`, so it is still a normal flake. Every directory under `hosts/` becomes a host.
-* `lib/` is the plumbing: nixpkgs instances, the jail wrapper, the kernel call, `mkHost`, and `lib/deploy/`. `lib/host.nix` is the option schema, evaluated once by `lib/mkHost.nix` and passed to `base/` and `apps/` as `hostConfig`, so never hardcode a username, connector name, or device path in a shared module; add an option instead.
+* `flake.nix` and `nix/entry.nix` are the two entry points and both only wire outputs from `lib/`: the flake serves `--flake` consumers, the plain file is what the switch helpers use. Both get their inputs from `import ./.tack`. Every directory under `hosts/` becomes a host.
+* `lib/` is the plumbing: nixpkgs instances, the jail wrapper, the kernel call, `mkHost`, and the host list. `lib/host.nix` is the option schema, evaluated once by `lib/mkHost.nix` and passed to `base/` and `apps/` as `hostConfig`, so never hardcode a username, connector name, or device path in a shared module; add an option instead.
 * `base/` is machine-wide config split by machine type: `core.nix` and `workstation.nix` on the system side, `home.nix` and `home-workstation.nix` on the home side. A host lists the half it wants, and the bootloader stays in the host's `system.nix` because it is hardware.
 * `apps/` is one app's config per file, with split apps in a subdirectory that also holds their own assets. There is no registry: a host imports the module it wants, one import per half for a split app, and the list the import sits in decides which rebuild applies.
 * `hosts/<name>/` is one machine: `config.nix` holds its identity and hardware as data, `default.nix` the imports, `system.nix` the drivers, kernel, and bootloader, `disk.nix` and `disko.nix` the disk layout.
@@ -27,19 +27,19 @@ Subrepos own their domains. Read their docs when you work inside them and do not
 
 Submodule bumps (e.g. `neovimBTW`) reach a switch by themselves: the pins read a submodule as a `path:` pin straight from the checkout, so `git submodule update --init --recursive` is the whole step and no lock moves. `apps/opencode/opencodeBTW` is not a pin at all, `apps/opencode.nix` links it from the checkout.
 
-All rebuilds go through the wrapper with the live-tree override, so uncommitted edits apply immediately:
+All rebuilds go through the helpers, which evaluate `nix/entry.nix` from the working tree, so uncommitted edits apply immediately:
 * System `sudo /usr/local/sbin/nixos-switch.sh`.
 * Home `~/.config/scripts/hm-switch.sh`.
 
 Dev shells are `nix-shell` reading `shell.nix`, never `nix develop .`: the flake form copies the checkout, submodules included, on every entry and hides a new file until `git add`. Both this repo and `neovimBTW` carry a `shell.nix` for that reason.
 
-An ad-hoc eval needs an explicit `path:` reference, because a git flake eval cannot see the untracked pin lock: `nix eval "path:$PWD#kernelVersions"`, not `nix eval .#kernelVersions`. That is the same reason the switch helpers pass the `path:` override. `nix fmt` always evaluates `.` whatever you pass it, so format with `nix-shell --run treefmt`.
+An ad-hoc eval of the flake needs an explicit `path:` reference, because a git flake eval cannot see the untracked pin lock: `nix eval "path:$PWD#kernelVersions"`, not `nix eval .#kernelVersions`. The helpers avoid the question by evaluating `nix/entry.nix` instead. `nix fmt` always evaluates `.` whatever you pass it, so format with `nix-shell --run treefmt`.
 
 A few paths are not obvious from the import list: `apps/niri/system.nix` needs the system helper while the rest of `apps/niri/` is a home module, `apps/tailscale.nix` is system because the tailnet service runs on both hosts, and a change to `flake.nix` or `lib/` reaches both configurations, so run both and let the system half go first.
 
 Both the hosts currently have custom kernel config that's heavily fine-tuned for the hardware. It's built on Github actions and released on github & gh-pages and then used as cache. There's Github CI for checking for kernel update daily independent of the hosts. The CI creates a PR, when merged starts to build the kernel on github. Nothing is built locally on either host in normal use; the code documents two exceptions, a kernel no cache holds yet (the laptop compiles it, the homelab skips) and the NVIDIA driver's userspace closure, which builds once on the laptop.
 
-A host with no helper yet runs the explicit `nixos-rebuild switch` or `home-manager switch` against `deploy-system` with the live-tree override; the plain `home-manager` CLI is also what runs `news` and `generations`, and `home-manager switch --rollback`.
+A host with no helper yet switches with `sudo nixos-rebuild switch --no-flake -f <dots>/nix/entry.nix -A nixos.<host>`, and activates home with `hm-switch.sh`; the plain `home-manager` CLI is also what runs `news` and `generations`, and `home-manager switch --rollback`.
 
 Edits to a live-linked asset go live at once, no rebuild: `apps/quickshell/` is linked to `~/.config/quickshell`, `apps/tmux/tmux.conf` and `apps/opencode/opencodeBTW` the same way, and `apps/daily-update/active-projects` is read at run time. Exception: `apps/power/power.sh` is store-pinned and symlinked into `/usr/local/sbin`, so it needs a nixos-rebuild, and any root action from a keybind must route through it or sudo hangs the keybind.
 

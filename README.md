@@ -10,8 +10,7 @@ The laptop mixes nixpkgs channels on purpose (unstable for niri and zen,
 unstable-small for the agents, fast-release for its tuned kernel). The homelab
 is on stable apart from the agents (pi and opencode) and its kernel. Pins live
 in `.tack/pins.toml`, which is public; `.tack/pins.lock.json` is not, and a
-clone runs `tack update` once (or restores the copy from the private
-`deploy-system/`).
+clone runs `tack update` once.
 
 ## Rebuild
 
@@ -27,9 +26,13 @@ Home:
 ~/.config/scripts/hm-switch.sh
 ```
 
-A host with no helper yet switches explicitly against `deploy-system`, with the
-live-tree override. `deploy-system/` is only a facade that exposes this repo's
-configurations to `nixos-rebuild --flake`; the pins and the lock are here.
+A host with no helper yet switches explicitly. There is no wrapper flake: the
+helpers evaluate `nix/entry.nix` straight from the checkout, so the flake is only
+there for anything that asks for `--flake "path:$PWD#host"`.
+
+```sh
+sudo nixos-rebuild switch --no-flake -f ~/dotfiles/nix/entry.nix -A nixos.asus
+```
 
 ## Development shell
 

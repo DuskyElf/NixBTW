@@ -1,4 +1,4 @@
-# The source tree for the laptop and the homelab, not the deploy unit.
+# The source tree for the laptop and the homelab.
 #
 # Dependencies are tack pins: .tack/pins.toml states intent and is public,
 # .tack/pins.lock.json names the exact commits and is not. `import ./.tack`
@@ -6,13 +6,13 @@
 # dependencies, so everything that reads the tree as a flake still works.
 #
 # One catch comes from that privacy: a git flake eval sees tracked files only,
-# so it cannot see the ignored lock and cannot evaluate this tree. Every
-# consumer therefore evaluates it through a path: reference, which is why the
-# switch helpers pass --override-input my-dotfiles path:<checkout>.
+# so it cannot see the ignored lock and cannot evaluate this tree. Anything
+# using this flake must reference it as `path:<checkout>`, for example
+# `nixos-rebuild switch --flake "path:$PWD#asus"`. The switch helpers do not use
+# this file at all; they evaluate nix/entry.nix, which needs no flake.
 #
-# The lock is untracked, so a fresh clone must run `tack update` once. That is
-# also why a git-flake eval of this repo cannot see it and a `path:` eval can;
-# see lib/deploy/.
+# The lock is untracked, so a fresh clone must run `tack update` once before
+# either form can resolve.
 {
   description = "DuskyElf's dotfiles";
 
@@ -29,33 +29,17 @@
             .tack/pins.lock.json is not in this flake's source.
             The lock is deliberately untracked here, so a git flake eval cannot see
             it and `tack update` alone will not fix this form. Evaluate with a path:
-            reference instead:
+            reference instead, which is what the switch helpers do:
 
-                nix eval "path:$PWD#..."  (or the deploy wrapper's override)
+                nixos-rebuild switch --flake "path:$PWD#asus"
+                nix eval "path:$PWD#kernelVersions"
 
-            A fresh clone also needs `tack update` once, or the lock restored from
-            the private deploy repo, before the path: form can resolve.
+            A fresh clone also needs `tack update` once before the path: form can
+            resolve. nix/entry.nix is the flake-free entry point and needs neither.
           '';
 
-      lib = inputs.nixpkgs.lib;
       dotfiles = import ./lib { inherit inputs; };
-
-      # Every directory under hosts/ is one machine, so a new host is a
-      # hosts/<name>/ directory and nothing else. readDir skips the files there
-      # (READMEs, patches) and attrNames sorts, so the output set is stable.
-      # `hosts/<name>/default.nix` is what mkHost imports.
-      hostNames = builtins.attrNames (
-        lib.filterAttrs (name: type: type == "directory" && !(lib.hasPrefix "." name)) (
-          builtins.readDir ./hosts
-        )
-      );
-
-      hosts = map (
-        name:
-        dotfiles.mkHost {
-          host = import (./hosts + "/${name}");
-        }
-      ) hostNames;
+      hosts = dotfiles.hosts;
     in
     {
       # The kernel each host runs, keyed by host name. One question to a

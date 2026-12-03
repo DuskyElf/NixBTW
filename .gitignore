@@ -1,10 +1,12 @@
 **/*.swp
 # .tack/pins.toml is public and says what we pull. The lock names exact commits,
-# so it stays out of the public repo and is versioned in the private deploy repo
-# instead; see lib/deploy/. A fresh clone runs `tack update` once.
+# so it stays out of the public repo. Nothing versions it; the daily run rewrites
+# it in place, and a fresh clone runs `tack update` once.
 .tack/pins.lock.json
 .tmp/
-# Private deploy wrapper (lock source of truth, pushed to NixBTW-deploy, never to this repo)
+# A leftover private repo from the flake era. Delete it only after a switch has
+# installed the entry-point nixos-switch.sh: before that the running helper
+# still reads it. Nothing else reads or writes it.
 deploy-system/
 
 # Python bytecode from a module beside its test

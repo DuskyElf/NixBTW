@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 # The one daily run: pull the merged work, move the floating pins and the T3
-# Code stable pin, rebuild the system and home-manager, copy the pin lock into
-# the private wrapper, pin the devshells the collection has to keep, and collect
-# the store.
+# Code stable pin, rebuild the system and home-manager, pin the devshells the
+# collection has to keep, and collect the store.
 #
 #   daily-update.sh [marker] [system-switch] [options]
 #                   the whole run; the `daily-update` user timer calls it
@@ -53,7 +52,7 @@
 #
 # The collection runs even when the update did not: generations age whether or
 # not a lock moved, so the day's collection must not depend on the network or
-# on a working switch. A failed update, pull, switch, commit or collection exits
+# on a working switch. A failed update, pull, switch or collection exits
 # nonzero and notifies.
 #
 # Every tool comes from the login PATH the user manager hands a unit; nix, tack,
@@ -70,7 +69,6 @@ set -euo pipefail
 orig_args=("$@")
 
 dots=$(cd -- "$(dirname -- "$(readlink -f -- "$0")")/../.." && pwd)
-deploy=$dots/deploy-system
 
 t3=1
 devshells=1
@@ -87,9 +85,9 @@ kernel_cache=
 # apps/daily-update/system.nix links this store copy for the NOPASSWD rule, and
 # lib/host.nix derives its path from powerScriptPath; the fallback is that
 # derivation with its default, kept here only so a hand run works. The helper
-# takes no arguments and holds the flake, the override and the core count.
-# Passing the path in is what lets the test run a stub instead of the real
-# thing.
+# takes no arguments and holds the entry point, the attribute and the core
+# count. Passing the path in is what lets the test run a stub instead of the
+# real thing.
 system_switch=/usr/local/sbin/nixos-switch.sh
 
 usage() {
@@ -218,28 +216,8 @@ pull_merged() {
   return 0
 }
 
-# A failed commit must not take the collection with it, and it must not pass
-# silently either: the caller notifies and marks the run failed. The lock lives
-# in the checkout and is gitignored there, so the private wrapper carries the
-# only versioned copy; copying it in is what makes the commit a no-op on a day
-# no pin moved.
-commit_lock() {
-  if [ ! -f "$dots/.tack/pins.lock.json" ]; then
-    log "no .tack/pins.lock.json to copy into the wrapper"
-    return 1
-  fi
-  cp -- "$dots/.tack/pins.lock.json" "$deploy/pins.lock.json" || return 1
-  git -C "$deploy" add pins.lock.json || return 1
-  if git -C "$deploy" diff --cached --quiet -- pins.lock.json; then
-    log "pins.lock.json unchanged, nothing to commit"
-    return 0
-  fi
-  git -C "$deploy" commit -q -m "chore: private auto-update" --no-gpg-sign -- pins.lock.json || return 1
-  log "committed pins.lock.json"
-}
-
-# The helper is the hand-run command with the password taken out: fixed flake,
-# fixed live-tree override, hostConfig.dailyUpdate.cores. A cache hit costs a
+# The helper is the hand-run command with the password taken out: fixed entry
+# point, fixed attribute, hostConfig.dailyUpdate.cores. A cache hit costs a
 # minute, and a kernel that has to compile is the one case where the count
 # matters.
 #
@@ -297,9 +275,9 @@ switch_system() {
 # nowhere; the caller treats both as "do not switch".
 kernel_substitutable() {
   local out
-  out=$(nix eval --raw \
-    "$deploy#nixosConfigurations.$(hostname -s).config.boot.kernelPackages.kernel.outPath" \
-    --override-input my-dotfiles "path:$dots" 2>/dev/null) || return 2
+  out=$(nix-instantiate --eval --strict --raw \
+    -A "nixos.$(hostname -s).config.boot.kernelPackages.kernel.outPath" \
+    "$dots/nix/entry.nix" 2>/dev/null) || return 2
   nix path-info "$out" >/dev/null 2>&1 ||
     nix path-info --store "$kernel_cache" "$out" >/dev/null 2>&1
 }
@@ -328,31 +306,15 @@ self_hash=$(sha256sum -- "$self" | cut -d' ' -f1)
 
 log "daily update starting"
 status=0
-# Cleared when the checkout is not in a state a rebuild may read: a conflict, an
-# unfinished operation, or a lock that would not settle. The update half is then
-# skipped whole, the checkout is left for a person to finish, and the day still
-# pins and collects.
+# Cleared when the checkout is not in a state a rebuild may read: a conflict or
+# an unfinished operation. The update half is then skipped whole, the checkout is
+# left for a person to finish, and the day still pins and collects.
 tree_ok=1
 # Set when this host's own kernel is not in its substituter yet: the switch is
 # skipped, home-manager with it, and the day still pins and collects.
 skip_switch=0
 
-# A wrapper without a flake.nix is not a wrapper: there is no switch target and
-# no facade to carry the lock copy, so the update half is skipped instead of
-# evaluating a directory that is not a flake. The pin and the collection still
-# run, since neither reads the wrapper.
-if [ ! -f "$deploy/flake.nix" ]; then
-  log "no deploy wrapper flake at $deploy/flake.nix"
-  notify -u critical "Update failed" "No deploy wrapper at $deploy"
-  status=1
-  tree_ok=0
-fi
-
-if [ "$tree_ok" -eq 0 ]; then
-  # Already logged and notified above: nothing in the update half can run to a
-  # working switch without a wrapper, so the run goes straight to the tail.
-  :
-elif ! wait_for_network; then
+if ! wait_for_network; then
   notify -u critical "Update failed" "No network after 10 minutes"
   status=1
 else
@@ -467,21 +429,13 @@ else
     fi
 
     if [ "$skip_switch" -eq 1 ]; then
-      # The kernel check above already said why, and the wrapper lock stays
-      # uncommitted exactly as a failed switch leaves it: the next run's
-      # `tack update` rewrites the checkout lock and its commit follows the
-      # switch. The tail below still runs.
+      # The kernel check above already said why. The tail below still runs.
       :
     elif log "switching the system" && switch_system; then
-      # cores = 2 keeps a post-lock-bump rebuild polite while the machine is in
+      # cores = 2 keeps a post-pin-move rebuild polite while the machine is in
       # use.
       if NIX_CONFIG="cores = 2" "$home_switch"; then
-        if commit_lock; then
-          notify "Update successful" "Updated, system and home switched"
-        else
-          notify -u critical "Update failed" "Switched, but the wrapper lock did not commit"
-          status=1
-        fi
+        notify "Update successful" "Updated, system and home switched"
       else
         notify -u critical "Update failed" "Failed to switch configuration"
         status=1

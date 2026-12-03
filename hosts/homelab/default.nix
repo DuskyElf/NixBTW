@@ -26,17 +26,14 @@
 # The first system switch is by hand: the daily timer comes with the home
 # generation, and the install does not create one. Put this checkout at
 # /home/duskyelf/dotfiles there first (clone with --recurse-submodules, or copy
-# the tree) and run lib/deploy/bootstrap.sh once, because the timer later runs
-# the script from that checkout and switches that wrapper; without
-# deploy-system/flake.nix the run skips its update half. bootstrap restores the
-# pin lock from the private wrapper, so a machine that has that repo builds the
-# closure it did before; a checkout without it needs `tack update` first. Then,
-# with nothing else switching the host, run the helper the installed generation
-# links, or this explicit form when it did not bring one:
+# the tree) and run `tack update` once, because the checkout carries no lock and
+# the helpers evaluate nix/entry.nix from the working tree. Then, with nothing
+# else switching the host, run the helper the installed generation links, or
+# this explicit form when it did not bring one:
 #
-#   sudo nixos-rebuild switch --no-write-lock-file \
-#     --flake /home/duskyelf/dotfiles/deploy-system#homelab \
-#     --override-input my-dotfiles path:/home/duskyelf/dotfiles --cores 2
+#   sudo nixos-rebuild switch --no-flake \
+#     -f /home/duskyelf/dotfiles/nix/entry.nix \
+#     -A nixos.homelab --cores 2
 #
 # Linger, the sudo rule and the helper come from the system half, so after this
 # switch the daily run has everything it calls. The CI-built kernel is the one
@@ -49,12 +46,12 @@
 # the first timer, so the first one is pushed by hand after that system switch.
 # `nix copy` cannot: the installed daemon wants a signature for an untrusted
 # push, so the export below writes the store as root instead, and the one
-# password prompt is the console password. The build is the source flake, so it
-# resolves the checkout's own `.tack/pins.lock.json`, the lock the daily run
-# moves; the wrapper is what the machine runs from then on.
+# password prompt is the console password. The build evaluates nix/entry.nix,
+# so it resolves the checkout's own `.tack/pins.lock.json`, the lock the daily
+# run moves.
 #
-#   gen=$(nix build --no-link --print-out-paths \
-#     path:/home/duskyelf/dotfiles#homeConfigurations."duskyelf@homelab".activationPackage)
+#   gen=$(nix-build /home/duskyelf/dotfiles/nix/entry.nix --no-out-link \
+#     -A 'home."duskyelf@homelab".activationPackage')
 #   mkdir -p .tmp
 #   nix-store --export $(nix-store -qR "$gen") > .tmp/home.nar
 #   ssh homelab 'sudo nix-store --import' < .tmp/home.nar

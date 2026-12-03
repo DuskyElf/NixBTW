@@ -40,7 +40,7 @@ if [ ! -x "$script" ]; then
     fail "$script is missing or not executable"
 fi
 
-mkdir -p "$work/bin" "$work/dotfiles/pkgs/t3code" "$work/deploy-system"
+mkdir -p "$work/bin" "$work/dotfiles/pkgs/t3code"
 lock=$work/dotfiles/pkgs/t3code/lock.nix
 truth=$work/truth.nix
 head=$work/head.nix

@@ -61,8 +61,8 @@ in
 
   # One daily run. apps/daily-update/daily-update.sh pulls merged work, moves the
   # floating pins and (where enabled) the T3 Code stable pin, rebuilds the system
-  # and this configuration, commits the pin lock to the private wrapper, pins the
-  # devshells the collection has to keep, and collects the user store.
+  # and this configuration, pins the devshells the collection has to keep, and
+  # collects the user store.
   # The marker it writes on exit wakes the root half of the collection
   # (apps/daily-update/system.nix). The pin had to run before the collection and
   # the collection after the switch; three timers used to encode that with clock

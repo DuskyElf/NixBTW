@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # test-hm-switch: deterministic checks for apps/home-switch/hm-switch.sh.
 #
-# The script runs against shims placed first in PATH: `nix eval` reports a
-# derivation named after the tree's content, `nix build` materialises a fake
+# The script runs against shims placed first in PATH: `nix-instantiate` reports
+# a derivation named after the tree's content, `nix build` materialises a fake
 # generation (or fails on demand), `nix-env` moves the profile link. The fake
 # tree, store and state live in one temp dir, so nothing here touches the real
 # /nix/store, the real profile or the real ~/.local/state/hm-switch.
@@ -22,7 +22,8 @@
 #  10. activation fails     marker is not written, next run retries activation
 #  11. legacy generation    refuses instead of moving the profile
 #  12. bad argument         exits 2
-#  13. lock notice          the overridden-lock notice is filtered out
+#  13. eval warning         nix-instantiate's GC warning is filtered out
+#  13b. eval fails          the error reaches the user and nothing is built
 #  14. edit mid-build       nothing is cached, the next run evaluates
 #  15. symlink retargeted   the link target is part of the key
 #
@@ -54,7 +55,8 @@ repo=$work/dotfiles
 store=$work/store
 state=$work/state
 bin=$work/bin
-mkdir -p "$repo/apps/home-switch" "$repo/deploy-system" "$store" "$state/nix/profiles" "$bin" "$work/home"
+mkdir -p "$repo/apps/home-switch" "$repo/nix" "$store" "$state/nix/profiles" "$bin" "$work/home"
+printf '{ }\n' > "$repo/nix/entry.nix"
 cp -- "$script" "$repo/apps/home-switch/hm-switch.sh"
 under_test=$repo/apps/home-switch/hm-switch.sh
 # Dotted names sort before letters under C and after them under en_US.
@@ -66,37 +68,6 @@ cat > "$bin/nix" <<'SHIM'
 # after the tree's content, so an edit produces a different generation and a
 # revert reproduces the earlier one.
 set -euo pipefail
-
-if [ "${1:-}" = eval ]; then
-    case " $* " in
-        *' --override-input my-dotfiles path:'"$HM_TEST_REPO"' '*) ;;
-        *)
-            echo "shim nix: unexpected eval arguments: $*" >&2
-            exit 2
-            ;;
-    esac
-    case " $* " in
-        *'#homeConfigurations."'*'".activationPackage.drvPath '*) ;;
-        *)
-            echo "shim nix: unexpected attribute: $*" >&2
-            exit 2
-            ;;
-    esac
-    # The notice every overridden input prints; the script filters it.
-    printf "warning: not writing modified lock file of flake 'git+file:///nonexistent/deploy-system':\n" >&2
-    printf "• Updated input 'my-dotfiles':\n" >&2
-    printf "    'git+file:///nonexistent?rev=1111' (2026-11-16)\n" >&2
-    printf "  → 'path:%s?lastModified=1' (2026-11-17)\n" "$HM_TEST_REPO" >&2
-    if [ -n "${HM_TEST_EVAL_EDIT:-}" ]; then
-        printf 'edited by the shim\n' > "$HM_TEST_REPO/edited-by-nix"
-    fi
-    hash=$( (cd -- "$HM_TEST_REPO" && find . -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum) | cut -c1-32)
-    drv=$HM_TEST_STORE/$hash-home-manager-generation.drv
-    printf 'built from %s\n' "$HM_TEST_REPO" > "$drv"
-    printf 'eval\n' >> "$HM_TEST_EVALS"
-    printf '%s' "$drv"
-    exit 0
-fi
 
 if [ "${1:-}" = build ]; then
     printf 'build\n' >> "$HM_TEST_BUILDS"
@@ -141,6 +112,39 @@ echo "shim nix: unsupported invocation: $*" >&2
 exit 2
 SHIM
 
+cat > "$bin/nix-instantiate" <<'SHIM'
+#!/usr/bin/env bash
+# Stand-in for the one instantiate call the switch makes. The derivation is
+# named after the tree content, and the GC warning the real tool prints when no
+# root is given is reproduced so the script's filter is exercised.
+set -euo pipefail
+[ "${1:-}" = "$HM_TEST_REPO/nix/entry.nix" ] || {
+    echo "shim nix-instantiate: unexpected file: ${1:-}" >&2
+    exit 2
+}
+[ "${2:-}" = -A ] || {
+    echo "shim nix-instantiate: unexpected arguments: $*" >&2
+    exit 2
+}
+case "${3:-}" in
+    'home."duskyelf@'*'".activationPackage') ;;
+    *) echo "shim nix-instantiate: unexpected attribute: ${3:-}" >&2; exit 2 ;;
+esac
+if [ -n "${HM_TEST_EVAL_FAIL:-}" ]; then
+    echo "shim nix-instantiate: error: cannot evaluate the entry point" >&2
+    exit 1
+fi
+printf "warning: you did not specify '--add-root'; the result might be removed by the garbage collector\n" >&2
+if [ -n "${HM_TEST_EVAL_EDIT:-}" ]; then
+    printf 'edited by the shim\n' > "$HM_TEST_REPO/edited-by-nix"
+fi
+hash=$( (cd -- "$HM_TEST_REPO" && find . -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum) | cut -c1-32)
+drv=$HM_TEST_STORE/$hash-home-manager-generation.drv
+printf 'built from %s\n' "$HM_TEST_REPO" > "$drv"
+printf 'eval\n' >> "$HM_TEST_EVALS"
+printf '%s' "$drv"
+SHIM
+
 cat > "$bin/nix-env" <<'SHIM'
 #!/usr/bin/env bash
 # Stand-in for `nix-env --profile <link> --set <generation>`.
@@ -152,7 +156,7 @@ set -euo pipefail
 ln -sfn "$4" "$2"
 SHIM
 
-chmod +x "$bin/nix" "$bin/nix-env"
+chmod +x "$bin/nix" "$bin/nix-env" "$bin/nix-instantiate"
 
 # Script arguments for the next run, so an env assignment can come first.
 ARGS=
@@ -360,19 +364,25 @@ set -e
 ok "case 12: a bad argument exits 2"
 
 # --------------------------------------------------------------- case 13 ----
-# Every eval prints the override notice; none of it may reach the user. Only
-# the absence is asserted: the filter runs in a process substitution, so its
-# output can land just after the script exits.
+# nix-instantiate warns about an unrooted result on every eval; it must not
+# reach the user. The real error in 13b must.
 reset
-printf 'fourth\n' > "$repo/apps.nix"
+printf 'warning case\n' > "$repo/case13.nix"
 out=$(run 2>&1)
-if grep -Fq 'not writing modified lock file' <<<"$out"; then
-    fail "case 13: the lock notice leaked"
+if grep -Fq "did not specify '--add-root'" <<<"$out"; then
+    fail "case 13: the GC warning leaked"
 fi
-if grep -Fq 'Updated input' <<<"$out"; then
-    fail "case 13: the lock notice leaked"
-fi
-ok "case 13: the overridden-lock notice is filtered"
+ok "case 13: the instantiate GC warning is filtered"
+
+reset
+printf 'failing case\n' > "$repo/case13b.nix"
+status=0
+out=$(run HM_TEST_EVAL_FAIL=1 2>&1) || status=$?
+[ "$status" -ne 0 ] || fail "case 13b: a failed eval exited 0"
+grep -Fq 'cannot evaluate the entry point' <<<"$out" ||
+    fail "case 13b: the eval error did not reach the user; got: $out"
+[ ! -s "$work/evals" ] || fail "case 13b: a failed eval recorded a derivation"
+ok "case 13b: a failed eval is reported and builds nothing"
 
 # --------------------------------------------------------------- case 14 ----
 # The shim edits the tree before nix copies it, so the generation comes from

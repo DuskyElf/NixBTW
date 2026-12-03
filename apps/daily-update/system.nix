@@ -17,7 +17,7 @@ let
   # The user script (apps/daily-update/daily-update.sh) runs this through sudo.
   # The sudo rule below names this path, so the body has to be immutable and
   # every argument fixed: the account can ask for this rebuild and cannot point
-  # nixos-rebuild at another flake, attribute, or bootloader operation. What the
+  # nixos-rebuild at another file, attribute, or bootloader operation. What the
   # rule does not do is make the tree trustworthy, because nixos-rebuild
   # evaluates the login user's checkout: whoever can write a module can install
   # a system generation as root on the next run. That is the same power a hand
@@ -31,9 +31,9 @@ let
   # that has no helper yet runs that body by hand, with the password in front:
   #
   #   sudo nixos-rebuild switch \
-  #     --no-write-lock-file \
-  #     --flake "$HOME/dotfiles/deploy-system" \
-  #     --override-input my-dotfiles "path:$HOME/dotfiles" \
+  #     --no-flake \
+  #     -f "$HOME/dotfiles/nix/entry.nix" \
+  #     -A nixos.<host> \
   #     --cores <dailyUpdate.cores>
   #
   # The count is the host's dailyUpdate.cores: 16 on the laptop, 2 on the
@@ -44,7 +44,7 @@ let
   # daily run: ssh in and run this helper there instead.
   #
   # The homelab rebuilds on the box, in its own checkout, because that switches
-  # the pins that box's wrapper locked:
+  # the pins that box's checkout holds:
   #
   #   ssh homelab
   #   cd "$HOME/dotfiles" && git pull --rebase --autostash
@@ -54,17 +54,16 @@ let
   # Building the attribute on the laptop first catches an evaluation error
   # against the laptop's pin rather than after the pull:
   #
-  #   nix build --no-link \
-  #     "path:$dots/deploy-system#nixosConfigurations.homelab.config.system.build.toplevel" \
-  #     --override-input my-dotfiles "path:$dots"
+  #   nix-build "$dots/nix/entry.nix" --no-out-link \
+  #     -A nixos.homelab.config.system.build.toplevel
   #
   # with dots=$HOME/dotfiles.
   #
   # /run/current-system/sw/bin/nixos-rebuild is the copy PATH resolves for a
   # hand run, and the running generation's copy is the one that exists while the
-  # next one is being built. --no-write-lock-file keeps root from writing a
-  # lock file the login account cannot write: apps/daily-update/daily-update.sh
-  # locks as the login user before this runs.
+  # next one is being built. The file and attribute are fixed here, so root
+  # never writes anything into the checkout: the pin lock it reads is the one
+  # the login user's daily run wrote.
   systemSwitch = pkgs.writeShellScript "nixos-switch.sh" ''
     set -euo pipefail
     # sudo keeps the caller's PATH on this system (no secure_path), and the
@@ -97,14 +96,13 @@ let
         exit 1
       }
     fi
-    # The live-tree override is what applies uncommitted edits and the pull's
-    # work. Without it the wrapper evaluates its pinned my-dotfiles rev, which
-    # can be older than this checkout and can point at a different
-    # nixpkgs-fast-release, so the kernel build misses the signed cache.
+    # nix/entry.nix is a plain Nix file, so this reads the working tree
+    # directly: uncommitted edits and the pull apply, and the gitignored pin
+    # lock is visible. No flake, no store copy, no lock override.
     exec /run/current-system/sw/bin/nixos-rebuild switch \
-      --no-write-lock-file \
-      --flake ${hostConfig.dotsDir}/deploy-system \
-      --override-input my-dotfiles path:${hostConfig.dotsDir} \
+      --no-flake \
+      --file ${hostConfig.dotsDir}/nix/entry.nix \
+      --attr nixos.${hostConfig.hostName} \
       --cores ${toString daily.cores}
   '';
 
@@ -204,8 +202,8 @@ in
           # and the empty argument string is what makes sudo enforce that: a
           # rule with a bare path lets any arguments through (sudoers(5)),
           # while "" allows the command only with none. Both halves are
-          # needed, because the helper is what fixes the flake and the
-          # override.
+          # needed, because the helper is what fixes the file and the
+          # attribute.
           command = ''${hostConfig.systemSwitchPath} ""'';
           options = [ "NOPASSWD" ];
         }
