@@ -5,11 +5,12 @@
 # `tack update` resolves the floating pins and writes the lock.
 # `import ./.tack` returns these as flake-shaped inputs: nix/entry.nix hands them to the switch helpers, flake.nix to anything that asks with --flake.
 #
-# Three tracks. Daily pins float every run: nixpkgs-stable,
-# nixpkgs-unstable-small-daily, zen-browser. The T3 tag moves by its own
-# updater on hosts with t3 enabled. Gated is nixpkgs-kernel-update, moved by
-# kernel CI only. Frozen moves by hand: nixpkgs-unstable-frozen, niri,
-# stylix, home-manager, disko, voxtype, jail-nix.
+# Two tracks. Daily pins float every run: nixpkgs-stable and zen-browser.
+# The T3 tag moves by its own updater on hosts with t3 enabled. Gated is
+# nixpkgs-kernel-update, moved by kernel CI only. Frozen moves by hand:
+# nixpkgs-unstable-frozen (tack plus the zen-browser build base), niri,
+# jail-nix. home-manager, stylix and disko track their 26.11 refs, voxtype
+# its tag, the flakes following stable nixpkgs.
 
 [tack]
 # Set so a tack project that consumes the dotfiles can override these pins.
@@ -24,21 +25,19 @@ gh = "github:{path}"
 nixpkgs = "nixpkgs-stable"
 
 [inputs.nixpkgs-stable]
-url = "gh:NixOS/nixpkgs/nixos-26.05"
+url = "gh:NixOS/nixpkgs/nixos-26.11"
 
 # Frozen nixos-unstable tools missing in stable. Moves by hand, never in daily pins.
+# Only tack and the zen-browser build base still read this; every machine
+# package moved to stable 26.11.
 [inputs.nixpkgs-unstable-frozen]
 url = "gh:NixOS/nixpkgs/nixos-unstable"
-
-# Unstable-small daily tools. Moves daily on asus and homelab.
-[inputs.nixpkgs-unstable-small-daily]
-url = "gh:NixOS/nixpkgs/nixos-unstable-small"
 
 # Pinned by rev, not branch, so GitHub Actions builds the exact same kernel closures as both machines. CI has no lock of its own, so a floating ref would drift and every signed cache lookup would miss. One pin covers both kernels: the laptop series from hosts/asus/stable-kernel.nix and the homelab LTS from hosts/homelab/kernel.nix both come out of this rev. The kernel check compares it with the channel tip and moves the pin only when that moves no host kernel backwards. Because the URL names a commit, naming this pin in a host dailyUpdate.pins only ever re-locks it to that commit, which is how a merged kernel PR reaches a machine. It cannot float.
 #
 # Only the kernel PR moves this pin. A hand move makes local builds miss the signed cache, because CI built the closure from the rev in main.
 [inputs.nixpkgs-kernel-update]
-url = "gh:NixOS/nixpkgs/628bf189faad4f1c32b266d205f769a483b5fcf1"
+url = "gh:NixOS/nixpkgs/571868cfaf50a40e39169b31513eecb03080b1fa"
 
 [inputs.jail-nix]
 url = "git+https://git.sr.ht/~alexdavid/jail.nix"
@@ -51,25 +50,41 @@ url = "path:./apps/nvim/neovimBTW"
 url = "path:./apps/wallpaper/wallpaper-guardian"
 
 [inputs.home-manager]
-url = "gh:nix-community/home-manager/release-26.05"
+url = "gh:nix-community/home-manager/release-26.11"
 
 # Only a host that carries hosts/<name>/disko.nix uses this: it is the module and CLI nixos-anywhere formats that host disk with.
 [inputs.disko]
 url = "gh:nix-community/disko"
 
 [inputs.stylix]
-url = "gh:nix-community/stylix/release-26.05"
+url = "gh:nix-community/stylix/release-26.11"
 
-# niri and zen-browser build against frozen, and the two follows here override all_follow for these pins only. zen-browser home-manager input follows ours, which in turn takes stable nixpkgs through all_follow.
+# The compositor package comes from nixpkgs-stable (26.11 carries niri 26.04);
+# this flake stays for the HM programs.niri DSL (settings, finalConfig,
+# validation) and the stylix target, which home-manager 26.11 does not ship.
+# Rev-pinned, not floating: main still references libdisplay-info_0_2, which
+# current nixpkgs removed, so evaluating the flake's packages fails. This rev
+# sits on the very-refactor branch, whose package set builds against
+# libdisplay-info_0_3 and whose stable input is niri v25.11. The package set is
+# unused here (settings.nix overrides programs.niri.package with stable's), but
+# the modules have to evaluate against 26.11. Move back to main once upstream
+# merges the 0.3 support there.
 [inputs.niri]
-url = "gh:sodiboo/niri-flake"
-follows = { nixpkgs = "nixpkgs-unstable-frozen" }
+url = "gh:sodiboo/niri-flake/2f184805c7168872d1cf345f84b020d145fb47da"
+follows = { nixpkgs = "nixpkgs-stable" }
 
+# zen-browser builds against frozen, and the follows here overrides all_follow
+# for this pin only. Its home-manager input follows ours, which in turn takes
+# stable nixpkgs through all_follow.
 [inputs.zen-browser]
 url = "gh:0xc000022070/zen-browser-flake/beta"
 follows = { home-manager = "home-manager", nixpkgs = "nixpkgs-unstable-frozen" }
 
-# The QML has to match the daemon that nixpkgs-unstable-small-daily actually ships, so this stays at the tag that channel packages rather than following upstream releases.
+# The daemon package comes from nixpkgs-stable (26.11 carries 1.1.1, the tagged
+# release); the flake stays for its homeManagerModules and the Quickshell OSD
+# tree, which the nixpkgs package does not ship. The tag stays at what stable
+# packages rather than following upstream releases, and the assert in
+# apps/voxtype.nix fails the switch if the two drift apart.
 [inputs.voxtype]
 url = "gh:peteonrails/voxtype/v1.1.1"
-follows = { nixpkgs = "nixpkgs-unstable-small-daily" }
+follows = { nixpkgs = "nixpkgs-stable" }

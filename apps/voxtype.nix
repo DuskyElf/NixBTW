@@ -1,8 +1,8 @@
 # Voice-to-text on Mod+Space, transcribed on the NVIDIA card through Vulkan.
 #
-# The package is the nixpkgs-unstable-small-daily build with vulkanSupport, which the
-# cache carries; the upstream flake pinned to the same 1.1.1 tag supplies the
-# Home Manager module, model hash and Quickshell HUD tree.
+# The package is the stable 26.11 build with vulkanSupport; the upstream flake
+# pinned to the same 1.1.1 tag supplies the Home Manager module, model hash
+# and Quickshell HUD tree.
 #
 # The unit starts at login only when the dGPU is present. The powersave modes
 # in power.sh stop it before removing the dGPU and performance restarts it once
@@ -32,13 +32,12 @@
   config,
   lib,
   pkgs,
-  pkgs-unstable-small-daily,
   hostConfig,
   inputs,
   ...
 }:
 let
-  package = pkgs-unstable-small-daily.voxtype.override { vulkanSupport = true; };
+  package = pkgs.voxtype.override { vulkanSupport = true; };
 
   # The QML reads the daemon's state file and audio socket, so it has to come
   # from the same release as the binary. The input is pinned to the tag nixpkgs
@@ -108,9 +107,9 @@ let
   };
 in
 # The package hash in nixpkgs and this input's narHash are the same, so a bump
-# on either side is a real version move. nixpkgs-unstable-small-daily updates daily;
-# when it carries a new voxtype, this fails the home switch until the input is
-# bumped to the matching tag.
+# on either side is a real version move. Stable moves daily, so when it carries
+# a new voxtype this fails the home switch until the input is bumped to the
+# matching tag.
 assert lib.assertMsg (osdVersion == package.version) (
   "voxtype: the OSD QML input is ${osdVersion} but the package is ${package.version}; move the voxtype pin with the package"
 );

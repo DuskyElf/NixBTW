@@ -71,13 +71,14 @@ set_lock_value() { sed -i "s|^  $1 = \".*\";\$|  $1 = \"$2\";|" "$LOCK"; }
 # from lib/pkgs.nix over the tack pins, which is the set home-manager evaluates.
 # Config and overlays therefore live in one place instead of here.
 #
-# The recipe comes from the nixpkgs-unstable-small-daily pin: that tree carries a recipe new
+# The recipe comes from the nixpkgs-stable pin: 26.11 carries a recipe new
 # enough for a 0.1.x tag. The codex provider is off, so nothing else is taken
 # from it.
 # Building against the stable set is what keeps this cheap: its channel cache
-# carries electron, and nixpkgs-unstable-small-daily does not, so a build from that set
-# would compile Chromium. The checkout's pin lock is the one source of truth, so
-# this expression and the switch cannot resolve different package sets.
+# carries electron, and an unstable-channel recipe would not, so a build from
+# that set would compile Chromium. The checkout's pin lock is the one source
+# of truth, so this expression and the switch cannot resolve different package
+# sets.
 build_pkg() {
   nix build --no-link --impure --cores "${CORES:-4}" --expr "
     let
@@ -88,7 +89,7 @@ build_pkg() {
     in
     import $PKG {
       pkgs = dotfiles.stable;
-      recipeSrc = dotfiles.unstable-small-daily.path;
+      recipeSrc = dotfiles.stable.path;
     }
   "
 }
@@ -290,7 +291,7 @@ if [ "$built" -ne 1 ]; then
     notify -u normal "T3 Code update skipped" "stable $tag does not build; still on ${old_tag:-none}"
   else
     echo "t3code: $tag (${rev:0:7}) did not build; the pin did not move, so the recipe or its package set is at fault"
-    notify -u normal "T3 Code build failed" "$tag did not build; the pin did not move, so the nixpkgs-unstable-small-daily recipe or stable's packages are at fault"
+    notify -u normal "T3 Code build failed" "$tag did not build; the pin did not move, so the stable recipe or its package set is at fault"
   fi
   printf '%s\n' "$log" | tail -40
   exit 0

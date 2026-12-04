@@ -2,7 +2,6 @@
   config,
   hostConfig,
   pkgs,
-  pkgs-unstable-frozen,
   jail,
   lib,
   ...
@@ -75,7 +74,7 @@ in
         ]
       )
     )
-    (jail "worktrunk" pkgs-unstable-frozen.worktrunk (
+    (jail "worktrunk" pkgs.worktrunk (
       c: with c; [
         (readwrite "${home}/Projects")
         (add-pkg-deps [ pkgs.git ])

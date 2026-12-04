@@ -40,15 +40,13 @@
 # through the dashboard persist in CONFIG_DIR beside the env file; the
 # dashboard opens straight onto client status with no login (probed on 0.19.2).
 #
-# Versions: the package comes from nixpkgs-unstable-small-daily, which moves daily in this
-# host's dailyUpdate.pins, so the daily run moves it by itself. The assertion
-# below is the floor that fails the switch if the pin ever drifts older than
-# the teal.fm client.
+# Versions: the package comes from stable 26.11, which carries 0.19.2. The
+# assertion below is the floor that fails the switch if the pin ever drifts
+# older than the teal.fm client.
 {
   config,
   lib,
   pkgs,
-  pkgs-unstable-small-daily,
   hostConfig,
   ...
 }:
@@ -56,7 +54,7 @@ let
   # Listened to on every interface; the firewall (system.nix) lets only the
   # tailnet reach it, the same policy as this host's sshd on the laptop.
   port = 9078;
-  package = pkgs-unstable-small-daily.multi-scrobbler;
+  package = pkgs.multi-scrobbler;
   configDir = "${config.xdg.configHome}/multi-scrobbler";
   secretsFile = "${configDir}/secrets.env";
 in
@@ -64,7 +62,7 @@ in
   assertions = [
     {
       assertion = lib.versionAtLeast package.version "0.19.2";
-      message = "multi-scrobbler predates the teal.fm client; move nixpkgs-unstable-small-daily with `tack update nixpkgs-unstable-small-daily`";
+      message = "multi-scrobbler predates the teal.fm client; move nixpkgs-stable with `tack update nixpkgs-stable`";
     }
   ];
 
