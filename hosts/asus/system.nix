@@ -197,26 +197,14 @@ in
       open = true;
 
       # The driver tracks the kernel: every kernel jump needs a driver release
-      # that knows it. 26.05's 595.x predates Linux 7.2 (7.2 removed
-      # include/linux/platform/, the header nv-ipc-soc.c probes for, and NVIDIA
-      # added 7.2 support in 610.57.04). 615.71.09 then broke on 7.3.1: 7.3
-      # changed dmem_cgroup_register_region to take a struct dmem_cgroup_init
-      # pointer, while os-interface.c still called it as (size, name).
-      # So the driver is 615.78.08, built against our kernel via mkDriver.
-      # Hashes copied from linuxPackages.nvidiaPackages.new_feature in
-      # nixos-unstable; bump by hand. Cost: this exact driver closure is not in
-      # any binary cache, so the userspace build happens locally once, then
-      # stays in the store. The kernel module is the half that moves with every
-      # kernel, so CI builds and publishes that one together with the kernel
-      # (.github/workflows/compile-kernel.yml).
-      package = config.boot.kernelPackages.nvidiaPackages.mkDriver {
-        version = "615.78.08";
-        sha256_64bit = "sha256-Pj9t3cLudnoIGFMAr3vjyyhuznZpjS3eNSRZl4LQf/4=";
-        sha256_aarch64 = "sha256-UHYBE1AYHoGgMfD9AS/jX+S+N8eCDWUft6qolK9Eejc=";
-        openSha256 = "sha256-HBINiOjL0ZJLIAJeNIBYHBnwgUXtNwPPtnFpAI1YwF4=";
-        settingsSha256 = "sha256-inDRpG02sdDgHmlqgu/DsgK8OFdOt1fZIYyXdhlGC/c=";
-        persistencedSha256 = "sha256-RzeR6Ldct6MUxjnXRyThdh5Y3jjMehTVg85MtwuWNX4=";
-      };
+      # that knows it. The 26.05 pin (595.x) predated Linux 7.2 and needed a
+      # hand-pinned 615.78.08 via mkDriver, whose userspace closure no cache
+      # holds. 26.11 ships 620.73.04, which postdates that fix, so the stock
+      # driver is back: userspace substitutes from cache.nixos.org and only
+      # the kernel module (built against our tuned kernel) still comes from
+      # our cache (.github/workflows/compile-kernel.yml). If a future kernel
+      # jump outruns the stock driver again, CI goes red on the module at
+      # merge time and the mkDriver pin comes back here.
 
       modesetting.enable = true;
       powerManagement.enable = true;
@@ -247,8 +235,8 @@ in
 
   environment.sessionVariables = {
     CUDA_PATH = "${pkgs.cudatoolkit}";
-    # The driver we actually built, not nvidiaPackages.stable: kernel module and
-    # userspace libs must be the same version or CUDA refuses to load.
+    # The stock production driver: kernel module and userspace libs must be
+    # the same version or CUDA refuses to load.
     LD_LIBRARY_PATH = "${config.hardware.nvidia.package}/lib";
     EXTRA_LDFLAGS = "-L/lib -L${config.hardware.nvidia.package}/lib";
 
