@@ -56,6 +56,12 @@
   time.timeZone = hostConfig.timeZone;
   i18n.defaultLocale = hostConfig.locale.default;
 
+  # No channels on any host: nixpkgs comes from tack pins and the flake
+  # registry (`nixpkgs=flake:nixpkgs`). Leaving the channel stub enabled
+  # adds a dead `/nix/var/nix/profiles/per-user/root/channels` entry to
+  # NIX_PATH, which warns on every `nix-shell` run.
+  nix.channel.enable = false;
+
   nix.settings = {
     # Trusted users can make the daemon run a post-build hook as root and
     # disable the sandbox, so trust belongs to root only.
