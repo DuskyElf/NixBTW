@@ -366,7 +366,7 @@ export T_SWITCH_HELPER="$switch_helper" T_CALLS="$work/calls" T_NOTIFY="$work/no
 export T_ACTIVE_STATES="$work/active-states" T_ACTIVE_CALLS="$work/active-calls"
 export T_CURL_COUNT="$work/curl-count"
 # The laptop's dailyUpdate.pins, which is what a hand run's default has to be.
-laptop_pins="nixpkgs-stable zen-browser nixpkgs-kernel-update"
+laptop_pins="nixpkgs-stable nixpkgs-unstable-small-daily zen-browser nixpkgs-kernel-update"
 export T_PINS="$laptop_pins"
 
 reset() {

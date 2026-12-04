@@ -79,8 +79,8 @@ home_switch=
 # every run. The kernel pin only re-locks to the rev pins.toml names, which
 # is how a merged kernel PR reaches the machine. A pin not named here
 # keeps its locked rev, and a `path:` pin is read from the checkout so it has
-# nothing to move. The homelab lists nixpkgs-stable plus the kernel pin.
-pins="nixpkgs-stable zen-browser nixpkgs-kernel-update"
+# nothing to move. The homelab lists nixpkgs-stable plus nixpkgs-unstable-small-daily plus the kernel pin.
+pins="nixpkgs-stable nixpkgs-unstable-small-daily zen-browser nixpkgs-kernel-update"
 marker=
 kernel_cache=
 # apps/daily-update/system.nix links this store copy for the NOPASSWD rule, and

@@ -7,10 +7,11 @@ substitute from. A kernel that is not in that cache is the exception: the laptop
 compiles it, and the homelab skips its switch.
 
 The laptop mixes nixpkgs channels on purpose (nixpkgs-unstable-frozen for the
-zen-browser build base, nixpkgs-kernel-update for its tuned kernel); everything
-else is stable 26.11, agents included; the niri and voxtype flakes stay for
-their Home Manager modules, with packages from stable. The homelab is on stable apart from its
-kernel. Pins live
+zen-browser build base, nixpkgs-unstable-small-daily for pi, opencode, t3 and
+the other daily tools, nixpkgs-kernel-update for its tuned kernel); the rest
+is stable 26.11. The niri and voxtype flakes stay for their Home Manager
+modules. The homelab is on stable apart from pi, multi-scrobbler (both from
+nixpkgs-unstable-small-daily) and its kernel. Pins live
 in `.tack/pins.toml`, which is public; `.tack/pins.lock.json` is not, and a
 clone runs `tack update` once.
 

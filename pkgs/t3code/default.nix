@@ -5,16 +5,16 @@
 #
 # Two nixpkgs instances meet here on purpose. The recipe is read from the
 # nixpkgs tree passed as `recipeSrc`: the 0.1.x tags need the newer layout
-# (pnpm, electron_44, the codex and resource monitor split), and 26.11 carries
-# the 0.1.8 recipe, so both the recipe and the packages now come from the
-# stable set. That split is what keeps the daily build cheap: cache.nixos.org
-# carries electron for the stable channel, while an unstable-channel recipe
-# would not be in that cache, and under one an electron patch bump meant
-# compiling Chromium from source on every daily update.
+# (pnpm, electron_44, the codex and resource monitor split), which the daily
+# nixpkgs-unstable-small-daily tree carries. The packages come from the stable
+# set: cache.nixos.org carries electron for the stable channel, while a build
+# from the unstable set would compile Chromium from source on every daily
+# update.
 #
-# The recipe rides the daily `tack update` of the nixpkgs-stable pin, and so do
-# the packages. A recipe that grows an argument or a package stable cannot
-# supply breaks the home configuration's evaluation rather than the tag's
+# The recipe rides the daily `tack update` of the
+# nixpkgs-unstable-small-daily pin, and the packages ride stable's. A recipe
+# that grows an argument or a package stable cannot supply breaks the home
+# configuration's evaluation rather than the tag's
 # hashes, and pkgs/t3code/update.sh reports it as a build failure
 # with the pin in place, not as a bad tag. Revert the pin or vendor the
 # recipe when that happens. Do not swap it back to the nixpkgs `t3code`
@@ -28,7 +28,8 @@
   # The package set every dependency is taken from. Callers pass the stable
   # instance, the same one home-manager builds the app with.
   pkgs,
-  # The nixpkgs tree carrying the t3code recipe, e.g. `pkgs.path`.
+  # The nixpkgs tree carrying the t3code recipe, e.g.
+  # `pkgs-unstable-small-daily.path`.
   # Only the recipe files are read from it; nothing it packages is used.
   recipeSrc,
   lockPath ? ./lock.nix,

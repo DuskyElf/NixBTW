@@ -58,6 +58,7 @@
     # The kernel pin is here so a merged kernel PR re-locks on the next run.
     pins = [
       "nixpkgs-stable"
+      "nixpkgs-unstable-small-daily"
       "zen-browser"
       "nixpkgs-kernel-update"
     ];

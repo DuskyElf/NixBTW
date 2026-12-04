@@ -65,6 +65,7 @@
     # The kernel pin is here so a merged kernel PR re-locks on the next run.
     pins = [
       "nixpkgs-stable"
+      "nixpkgs-unstable-small-daily"
       "nixpkgs-kernel-update"
     ];
     # This box runs a kernel CI builds (hosts/homelab/kernel.nix), and a
