@@ -3,9 +3,11 @@
 # configuration is base/home.nix plus the shared shell, editor, language,
 # daily-update, and agent modules; the git identity stays in home.nix, and the
 # apps this box does not need (tmux, zsh) are left off. What it does run beyond
-# ssh is the T3 Code server with its pi and opencode agents, plus the fetch and
-# search tools pi owns in ~/.pi/agent there. opencode reads the same
-# checkout-linked config as the laptop (apps/opencode.nix), and fetch starts one
+# ssh is the T3 Code server with its pi provider, plus the fetch and
+# search tools pi owns in ~/.pi/agent there. There is no opencode on this box
+# at all: no CLI and no ~/.config/opencode. The laptop keeps its own
+# interactive setup in apps/opencode.nix, which is not imported here.
+# Fetch starts one
 # browser per call and exits. A 2012 AMD A10 laptop: UEFI, one 500 GB HDD, no
 # desktop.
 #
@@ -82,7 +84,6 @@
     ../../apps/daily-update/home.nix
     ../../apps/nvim.nix
     ../../apps/languages.nix
-    ../../apps/opencode.nix
     ../../apps/pi.nix
     ../../apps/t3code/server.nix
   ];
