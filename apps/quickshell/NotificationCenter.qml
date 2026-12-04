@@ -517,18 +517,52 @@ Scope {
         fadeOut.restart()
     }
 
-    // Left click runs the client's default action, as mako does. The server
-    // closes the notification for us unless the client marked it resident.
+    // Left click runs the client's default action, as mako does, then jumps
+    // to the app. Quickshell's invoke() only emits ActionInvoked with no
+    // xdg-activation token (mako mints one from the click), so without the
+    // explicit focus the target opens in the background under niri.
+    // The click always dismisses its own card, even when no default action
+    // exists. invoke() already closes non-resident notifications itself; the
+    // closeKey on the captured key is then a harmless no-op, and the card
+    // that slid up behind it is left alone.
     function activateTop() {
-        if (!root.shownNote)
+        if (!root.shownNote || root.closing)
             return
-        const actions = root.shownNote.actions
+        const note = root.shownNote
+        const key = root.shownKey
+        const entry = note.desktopEntry || ""
+        const app = note.appName || ""
+        let invoked = false
+        const actions = note.actions
         for (let i = 0; i < actions.length; ++i) {
             if (actions[i].identifier === "default") {
                 actions[i].invoke()
-                return
+                invoked = true
+                break
             }
         }
+        // Only jump when the click ran something: a plain dismiss click on
+        // an FYI notification stays a dismiss, as mako does.
+        if (invoked)
+            root.focusApp(entry, app)
+        if (key === root.shownKey)
+            root.closeTop(false)
+        else
+            root.closeKey(key, false)
+    }
+
+    // Ask niri to focus the notification's app. Urgent first: a link that
+    // re-targets an existing window (browser on another workspace) shows up
+    // as urgent, even when it is not the sender. Then the sender itself.
+    // exec() restarts the helper when clicks come back to back; assigning
+    // command + running would drop the second one while the first sleeps.
+    function focusApp(entry, app) {
+        focusRunner.exec(["sh", "-c", "exec \"$HOME\"/.config/quickshell/focus-notify.sh \"$1\" \"$2\"", "quickshell-notify-focus", entry, app])
+    }
+
+    Process {
+        id: focusRunner
+        command: ["true"]
     }
 
     // The Notification object has to stay alive while the remove transition

@@ -26,8 +26,9 @@
     Install.WantedBy = [ "graphical-session.target" ];
   };
 
-  # The shell, the status scripts it runs, and timers.mjs. Linked live so an
-  # edit reaches the running shell without a rebuild.
+  # The shell, the status scripts and focus-notify.sh it runs, and
+  # timers.mjs. Linked live so an edit reaches the running shell without
+  # a rebuild.
   xdg.configFile."quickshell" = {
     recursive = true;
     source = config.lib.file.mkOutOfStoreSymlink "${hostConfig.dotsDir}/apps/quickshell";
