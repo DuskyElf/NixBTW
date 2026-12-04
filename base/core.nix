@@ -34,7 +34,15 @@
 
   # The bootloader is per host (hosts/<name>/system.nix): it is hardware.
 
-  boot.initrd.systemd.enable = true;
+  # 26.11 removed scripted initrd entirely, so boot.initrd.systemd.enable
+  # no longer exists (setting it is an eval error). Systemd initrd is the
+  # only kind now.
+
+  # Both hosts are x86_64 with no device tree. 26.11 defaults this from
+  # config.boot.kernelPackages.kernel.buildDTBs, which our tuned kernels
+  # (linuxPackagesFor over an override) do not carry, so the default fails
+  # eval. Pin it off instead of teaching every kernel the attr.
+  hardware.deviceTree.enable = false;
 
   networking = {
     hostName = hostConfig.hostName;

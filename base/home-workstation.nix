@@ -41,7 +41,7 @@
   dconf.settings."org/gnome/desktop/interface".color-scheme = "prefer-dark";
 
   # Hyprland is not used here, but home-manager imports every module and its
-  # 26.05 default (lua) warns whenever the option itself is forced: the news
+  # 26.11 default (lua) warns whenever the option itself is forced: the news
   # feed `home-manager switch` and `build` evaluate, or an `nix eval` that asks
   # for it. The activationPackage path does not force it, so hm-switch.sh never
   # warned. Pin the legacy value it asks for until stateVersion reaches 26.05.
