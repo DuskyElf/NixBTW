@@ -9,8 +9,8 @@ let
       pkgs = pkgs.stable;
       jail-nix = inputs.jail-nix;
     }).jail;
-  kernel = import ./kernel.nix { pkgs-fast-release = pkgs.fast-release; };
-  lib = inputs.nixpkgs.lib;
+  kernel = import ./kernel.nix { pkgs-kernel-update = pkgs.kernel-update; };
+  lib = inputs.nixpkgs-stable.lib;
 
   # Every directory under hosts/ is one machine. The directory name is what is
   # read from the host file, hostConfig.hostName is what the outputs are keyed

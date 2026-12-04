@@ -75,7 +75,7 @@ name: "Compile Optimized Kernel"
 #
 # Two things make the artifacts identical on the runner and on the machine, so
 # the store paths match and the cache hits: a fixed -march in a patch (never
-# X86_NATIVE_CPU, which sniffs the build host) and nixpkgs-fast-release pinned by
+# X86_NATIVE_CPU, which sniffs the build host) and nixpkgs-kernel-update pinned by
 # rev in .tack/pins.toml. The driver module inherits both: it is a fixed-output
 # fetch of an upstream tag compiled by the kernel's own build system, and its output
 # references nothing but itself.

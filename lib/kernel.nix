@@ -3,8 +3,8 @@
 # release channel. hosts/asus/system.nix gets the drv through specialArgs. The
 # flake's `kernelVersions` output reports it next to the homelab's own choice
 # (hosts/homelab/kernel.nix), so CI can ask one question of a candidate pin.
-{ pkgs-fast-release }:
+{ pkgs-kernel-update }:
 import ../hosts/asus/stable-kernel.nix {
-  inherit (pkgs-fast-release) lib;
-  kernels = pkgs-fast-release.linuxKernel.kernels;
+  inherit (pkgs-kernel-update) lib;
+  kernels = pkgs-kernel-update.linuxKernel.kernels;
 }

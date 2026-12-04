@@ -1,13 +1,15 @@
 # Dependency pins for the dotfiles.
 #
-# pins.toml is public: it states what we pull and how it is wired. The lock it
-# produces, .tack/pins.lock.json, names exact commits and stays out of this
-# repo. Nothing versions it: the daily run rewrites it in place, and `tack undo`
-# is the local rollback.
+# pins.toml states what we pull and how it is wired. The lock it produces, .tack/pins.lock.json, names exact commits and stays out of this repo. Nothing versions it: the daily run rewrites it in place, and `tack undo` is the local rollback.
 #
 # `tack update` resolves the floating pins and writes the lock.
-# `import ./.tack` returns these as flake-shaped inputs: nix/entry.nix hands
-# them to the switch helpers, flake.nix to anything that asks with --flake.
+# `import ./.tack` returns these as flake-shaped inputs: nix/entry.nix hands them to the switch helpers, flake.nix to anything that asks with --flake.
+#
+# Three tracks. Daily pins float every run: nixpkgs-stable,
+# nixpkgs-unstable-small-daily, zen-browser. The T3 tag moves by its own
+# updater on hosts with t3 enabled. Gated is nixpkgs-kernel-update, moved by
+# kernel CI only. Frozen moves by hand: nixpkgs-unstable-frozen, niri,
+# stylix, home-manager, disko, voxtype, jail-nix.
 
 [tack]
 # Set so a tack project that consumes the dotfiles can override these pins.
@@ -18,43 +20,30 @@ recomposable = true
 gh = "github:{path}"
 
 [all_follow]
-# Every dependency's `nixpkgs` input points at our stable pin, so one stable
-# nixpkgs reaches the whole tree instead of each dependency dragging its own.
-# This is recursive: it reaches inputs of inputs, so e.g. stylix's flake-parts
-# and NUR take our nixpkgs too, which the old per-edge follows did not do. A pin
-# that needs a different channel says so in its own follows below, and a
-# pin-level follows wins over this rule.
-nixpkgs = "nixpkgs"
+# Every dependency takes stable nixpkgs, recursively into inputs of inputs, unless its own follows below says otherwise. A pin-level follows wins over this rule.
+nixpkgs = "nixpkgs-stable"
 
-[inputs.nixpkgs]
+[inputs.nixpkgs-stable]
 url = "gh:NixOS/nixpkgs/nixos-26.05"
 
-[inputs.nixpkgs-unstable]
+# Frozen nixos-unstable tools missing in stable. Moves by hand, never in daily pins.
+[inputs.nixpkgs-unstable-frozen]
 url = "gh:NixOS/nixpkgs/nixos-unstable"
 
-[inputs.nixpkgs-unstable-small]
+# Unstable-small daily tools. Moves daily on asus and homelab.
+[inputs.nixpkgs-unstable-small-daily]
 url = "gh:NixOS/nixpkgs/nixos-unstable-small"
 
-# Pinned by rev, not branch, so GitHub Actions builds the exact same kernel
-# closures as both machines. CI has no lock of its own, so a floating ref would
-# drift and every signed-cache lookup would miss. One pin covers both kernels:
-# the laptop's series (hosts/asus/stable-kernel.nix) and the homelab's LTS
-# (hosts/homelab/kernel.nix) both come out of this rev. The kernel check
-# compares it with the channel tip and moves the pin only when that moves no
-# host's kernel backwards. Because the URL names a commit, naming this pin in a
-# host's dailyUpdate.pins only ever re-locks it to that commit, which is how a
-# merged kernel PR reaches a machine; it cannot float.
+# Pinned by rev, not branch, so GitHub Actions builds the exact same kernel closures as both machines. CI has no lock of its own, so a floating ref would drift and every signed cache lookup would miss. One pin covers both kernels: the laptop series from hosts/asus/stable-kernel.nix and the homelab LTS from hosts/homelab/kernel.nix both come out of this rev. The kernel check compares it with the channel tip and moves the pin only when that moves no host kernel backwards. Because the URL names a commit, naming this pin in a host dailyUpdate.pins only ever re-locks it to that commit, which is how a merged kernel PR reaches a machine. It cannot float.
 #
-# Only the kernel PR moves this pin. A hand move makes local builds miss the
-# signed cache, because CI built the closure from the rev in main.
-[inputs.nixpkgs-fast-release]
+# Only the kernel PR moves this pin. A hand move makes local builds miss the signed cache, because CI built the closure from the rev in main.
+[inputs.nixpkgs-kernel-update]
 url = "gh:NixOS/nixpkgs/628bf189faad4f1c32b266d205f769a483b5fcf1"
 
 [inputs.jail-nix]
 url = "git+https://git.sr.ht/~alexdavid/jail.nix"
 
-# path: pins resolve inside this tree, so a local edit is visible without a
-# commit and a switch reads the submodule's working tree, not its last commit.
+# path: pins resolve inside this tree, so a local edit is visible without a commit and a switch reads the submodule working tree, not its last commit.
 [inputs.neovimBTW]
 url = "path:./apps/nvim/neovimBTW"
 
@@ -64,28 +53,23 @@ url = "path:./apps/wallpaper/wallpaper-guardian"
 [inputs.home-manager]
 url = "gh:nix-community/home-manager/release-26.05"
 
-# Only a host that carries a hosts/<name>/disko.nix uses this: it is the
-# module and CLI nixos-anywhere formats that host's disk with.
+# Only a host that carries hosts/<name>/disko.nix uses this: it is the module and CLI nixos-anywhere formats that host disk with.
 [inputs.disko]
 url = "gh:nix-community/disko"
 
 [inputs.stylix]
 url = "gh:nix-community/stylix/release-26.05"
 
-# niri and zen-browser are built against unstable, and the two follows here
-# override all_follow for these pins only. zen-browser's own home-manager input
-# follows ours, which in turn takes stable nixpkgs through all_follow.
+# niri and zen-browser build against frozen, and the two follows here override all_follow for these pins only. zen-browser home-manager input follows ours, which in turn takes stable nixpkgs through all_follow.
 [inputs.niri]
 url = "gh:sodiboo/niri-flake"
-follows = { nixpkgs = "nixpkgs-unstable" }
+follows = { nixpkgs = "nixpkgs-unstable-frozen" }
 
 [inputs.zen-browser]
 url = "gh:0xc000022070/zen-browser-flake/beta"
-follows = { home-manager = "home-manager", nixpkgs = "nixpkgs-unstable" }
+follows = { home-manager = "home-manager", nixpkgs = "nixpkgs-unstable-frozen" }
 
-# The QML has to match the daemon that nixpkgs-unstable-small actually ships,
-# so this stays at the tag that channel packages rather than following
-# upstream releases.
+# The QML has to match the daemon that nixpkgs-unstable-small-daily actually ships, so this stays at the tag that channel packages rather than following upstream releases.
 [inputs.voxtype]
 url = "gh:peteonrails/voxtype/v1.1.1"
-follows = { nixpkgs = "nixpkgs-unstable-small" }
+follows = { nixpkgs = "nixpkgs-unstable-small-daily" }

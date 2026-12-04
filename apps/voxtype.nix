@@ -1,6 +1,6 @@
 # Voice-to-text on Mod+Space, transcribed on the NVIDIA card through Vulkan.
 #
-# The package is the nixpkgs-unstable-small build with vulkanSupport, which the
+# The package is the nixpkgs-unstable-small-daily build with vulkanSupport, which the
 # cache carries; the upstream flake pinned to the same 1.1.1 tag supplies the
 # Home Manager module, model hash and Quickshell HUD tree.
 #
@@ -32,13 +32,13 @@
   config,
   lib,
   pkgs,
-  pkgs-unstable-small,
+  pkgs-unstable-small-daily,
   hostConfig,
   inputs,
   ...
 }:
 let
-  package = pkgs-unstable-small.voxtype.override { vulkanSupport = true; };
+  package = pkgs-unstable-small-daily.voxtype.override { vulkanSupport = true; };
 
   # The QML reads the daemon's state file and audio socket, so it has to come
   # from the same release as the binary. The input is pinned to the tag nixpkgs
@@ -108,7 +108,7 @@ let
   };
 in
 # The package hash in nixpkgs and this input's narHash are the same, so a bump
-# on either side is a real version move. nixpkgs-unstable-small updates daily;
+# on either side is a real version move. nixpkgs-unstable-small-daily updates daily;
 # when it carries a new voxtype, this fails the home switch until the input is
 # bumped to the matching tag.
 assert lib.assertMsg (osdVersion == package.version) (

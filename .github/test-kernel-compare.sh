@@ -206,8 +206,8 @@ check_case() {
   esac
   grep -qx 'update all' "$dir/tack.log" \
     || { echo "FAIL $name: tack update (all) did not run"; ok=0; }
-  grep -qx 'update nixpkgs-fast-release' "$dir/tack.log" \
-    || { echo "FAIL $name: tack update nixpkgs-fast-release did not run"; ok=0; }
+  grep -qx 'update nixpkgs-kernel-update' "$dir/tack.log" \
+    || { echo "FAIL $name: tack update nixpkgs-kernel-update did not run"; ok=0; }
   if [ "$ok" = 1 ]; then echo "ok   $name"; else
     echo "--- log"; awk '{print "    " $0}' "$dir/log"; fail=1
   fi

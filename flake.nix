@@ -46,8 +46,8 @@
       # candidate pin returns every machine's answer, so CI never re-derives a
       # selection that lives in the host files:
       #   nix eval --json "path:$PWD#kernelVersions"
-      # after moving nixpkgs-fast-release in .tack/pins.toml and running
-      # `tack update nixpkgs-fast-release`. The laptop's value is
+      # after moving nixpkgs-kernel-update in .tack/pins.toml and running
+      # `tack update nixpkgs-kernel-update`. The laptop's value is
       # hosts/asus/stable-kernel.nix; the homelab names its LTS series in
       # hosts/homelab/kernel.nix. Both read the same pin, so one rev moves both
       # kernels, and either can move alone.

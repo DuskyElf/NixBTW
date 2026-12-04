@@ -5,17 +5,17 @@
 {
   config,
   pkgs,
-  pkgs-unstable-small,
+  pkgs-unstable-small-daily,
   ...
 }:
 let
   # The tag and the fixed-output hashes live in pkgs/t3code/lock.nix and move
   # with the daily update (pkgs/t3code/update.sh). Every dependency comes from
   # the stable set, whose cache carries electron. The recipe comes from
-  # unstable-small: stable only has a 0.0.x recipe.
+  # nixpkgs-unstable-small-daily: stable only has a 0.0.x recipe.
   t3code = import ../../pkgs/t3code {
     inherit pkgs;
-    recipeSrc = pkgs-unstable-small.path;
+    recipeSrc = pkgs-unstable-small-daily.path;
   };
 in
 {

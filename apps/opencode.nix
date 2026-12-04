@@ -1,29 +1,28 @@
 # OpenCode, the coding agent, plus the config it reads from ~/.config/opencode.
-# The laptop runs it as its own CLI; the homelab's T3 Code server runs it as a
-# provider, so the binary has to stay on the profile PATH.
+# This is the laptop's interactive setup: the CLI plus the checkout-linked
+# config. It is not imported on hosts without opencode; those get neither the
+# binary nor the link.
 #
 # The config is a live symlink into the checkout, not a store copy, so an edit
 # to apps/opencode/opencodeBTW applies on the next opencode start with no
 # switch. That directory is a submodule, so a fresh checkout needs it
 # initialized.
 #
-# unstable-small is in the laptop's `dailyUpdate.pins` but not the homelab's
-# (hosts/homelab/config.nix), so the homelab's copy stays at the version its
-# pin lock names until that pin is moved there by hand. T3's OpenCode
-# provider probes `opencode --version`, so a version it cannot probe shows up
-# as a failed provider health check, not here.
+# nixpkgs-unstable-small-daily is in the laptop's `dailyUpdate.pins`, so the CLI moves with
+# the daily run. T3's OpenCode provider probes `opencode --version`, so a
+# version it cannot probe shows up as a failed provider health check, not here.
 {
   config,
   hostConfig,
   jail,
   pkgs,
-  pkgs-unstable-small,
+  pkgs-unstable-small-daily,
   ...
 }:
 {
   home.packages = [
-    pkgs-unstable-small.opencode
-    #(jail "opencode" pkgs-unstable-small.opencode (
+    pkgs-unstable-small-daily.opencode
+    #(jail "opencode" pkgs-unstable-small-daily.opencode (
     #  c: with c; [
     #    network
     #    mount-cwd

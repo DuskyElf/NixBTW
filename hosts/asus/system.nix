@@ -2,7 +2,7 @@
   config,
   hostConfig,
   pkgs,
-  pkgs-fast-release,
+  pkgs-kernel-update,
   stableKernel,
   lib,
   modulesPath,
@@ -285,7 +285,7 @@ in
     # The kernel drv comes from flake.nix (hosts/asus/stable-kernel.nix picks
     # the newest series with a stable patch release). This file only decides
     # how it is configured, so a new series never needs an edit here.
-    kernelPackages = pkgs-fast-release.linuxPackagesFor (
+    kernelPackages = pkgs-kernel-update.linuxPackagesFor (
       stableKernel.override {
         ignoreConfigErrors = true;
 

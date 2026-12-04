@@ -17,11 +17,11 @@
 # health check fails on both hosts, which is the expected state.
 #
 # That split is what keeps the daily build cheap: cache.nixos.org carries
-# electron for the stable channel, while nixos-unstable-small does not build
-# it. Under unstable-small an electron patch bump meant compiling Chromium from
+# electron for the stable channel, while nixpkgs-unstable-small-daily does not build
+# it. Under nixpkgs-unstable-small-daily an electron patch bump meant compiling Chromium from
 # source on every daily update.
 #
-# The recipe rides the daily `tack update` of the unstable-small pin, while
+# The recipe rides the daily `tack update` of the nixpkgs-unstable-small-daily pin, while
 # the packages stay on stable. A recipe that grows an argument or a package
 # stable cannot supply breaks the home configuration's evaluation rather than
 # the tag's hashes, and pkgs/t3code/update.sh reports it as a build
@@ -37,7 +37,7 @@
   # The package set every dependency is taken from. Callers pass the stable
   # instance, the same one home-manager builds the app with.
   pkgs,
-  # The nixpkgs tree carrying the t3code recipe, e.g. `pkgs-unstable-small.path`.
+  # The nixpkgs tree carrying the t3code recipe, e.g. `pkgs-unstable-small-daily.path`.
   # Only the recipe files are read from it; nothing it packages is used.
   recipeSrc,
   lockPath ? ./lock.nix,

@@ -45,8 +45,10 @@
   ssh.aliases.homelab = "192.168.1.200";
 
   # The laptop runs the whole daily update: the T3 Code pin, the devshell pin
-  # and the store collection, tied to the desktop session. The list below is
-  # what the run re-locks; a pin left out keeps its locked rev.
+  # and the store collection, tied to the desktop session. Daily pins float
+  # every run. The kernel pin only re-locks to the rev pins.toml names, which
+  # is how a merged kernel PR reaches the machine. A pin left out keeps its
+  # locked rev.
   dailyUpdate = {
     t3 = true;
     devshells = true;
@@ -55,10 +57,10 @@
     # Submodule pins are path: pins, so a bumped submodule needs no pin move.
     # The kernel pin is here so a merged kernel PR re-locks on the next run.
     pins = [
-      "nixpkgs"
-      "nixpkgs-unstable-small"
+      "nixpkgs-stable"
+      "nixpkgs-unstable-small-daily"
       "zen-browser"
-      "nixpkgs-fast-release"
+      "nixpkgs-kernel-update"
     ];
   };
 

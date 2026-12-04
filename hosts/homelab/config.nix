@@ -46,8 +46,10 @@
   # as this user inherits it.
   tailscale.operator = true;
 
-  # The box updates itself once a day like the laptop, but only the stable
-  # track: nixpkgs and the kernel pin. The submodule pins are read from the
+  # The box updates itself once a day like the laptop. Daily pins float every
+  # run, so pi moves daily again. The kernel pin only re-locks to the rev
+  # pins.toml names, which is how a merged kernel PR reaches the machine.
+  # The submodule pins are read from the
   # checkout, so a bump needs no pin move. No T3 Code pin and no devshell pin. It has no graphical session, so the timer needs
   # linger to start at boot, and two cores keep a rebuild polite on the A10. The
   # store caches stay in the home directory (the default cacheRoot): there is no
@@ -62,8 +64,9 @@
     cores = 2;
     # The kernel pin is here so a merged kernel PR re-locks on the next run.
     pins = [
-      "nixpkgs"
-      "nixpkgs-fast-release"
+      "nixpkgs-stable"
+      "nixpkgs-unstable-small-daily"
+      "nixpkgs-kernel-update"
     ];
     # This box runs a kernel CI builds (hosts/homelab/kernel.nix), and a
     # kernel that has not been published yet is hours of compile on two

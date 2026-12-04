@@ -6,8 +6,8 @@ included, and GitHub Actions builds those kernels into a cache both machines
 substitute from. A kernel that is not in that cache is the exception: the laptop
 compiles it, and the homelab skips its switch.
 
-The laptop mixes nixpkgs channels on purpose (unstable for niri and zen,
-unstable-small for the agents, fast-release for its tuned kernel). The homelab
+The laptop mixes nixpkgs channels on purpose (nixpkgs-unstable-frozen for niri and zen,
+nixpkgs-unstable-small-daily for the agents, nixpkgs-kernel-update for its tuned kernel). The homelab
 is on stable apart from the agents (pi and opencode) and its kernel. Pins live
 in `.tack/pins.toml`, which is public; `.tack/pins.lock.json` is not, and a
 clone runs `tack update` once.

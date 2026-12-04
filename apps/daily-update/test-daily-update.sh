@@ -366,7 +366,7 @@ export T_SWITCH_HELPER="$switch_helper" T_CALLS="$work/calls" T_NOTIFY="$work/no
 export T_ACTIVE_STATES="$work/active-states" T_ACTIVE_CALLS="$work/active-calls"
 export T_CURL_COUNT="$work/curl-count"
 # The laptop's dailyUpdate.pins, which is what a hand run's default has to be.
-laptop_pins="nixpkgs nixpkgs-unstable-small zen-browser nixpkgs-fast-release"
+laptop_pins="nixpkgs-stable nixpkgs-unstable-small-daily zen-browser nixpkgs-kernel-update"
 export T_PINS="$laptop_pins"
 
 reset() {
@@ -700,15 +700,15 @@ cat >"$other_switch" <<'STUB'
 printf 'other switch\n' >> "$T_CALLS"
 STUB
 chmod +x "$other_switch"
-export T_PINS="nixpkgs neovimBTW"
+export T_PINS="nixpkgs-stable neovimBTW"
 run_with "$marker" "$switch_helper" \
   --home-switch "$other_switch" \
   --t3 --devshells --collect \
-  --pins "nixpkgs neovimBTW"
+  --pins "nixpkgs-stable neovimBTW"
 export T_PINS="$laptop_pins"
 expect_status 0
 expect_calls "$settled
-tack update nixpkgs neovimBTW
+tack update nixpkgs-stable neovimBTW
 t3code
 sudo switch
 other switch

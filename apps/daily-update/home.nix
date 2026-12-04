@@ -11,7 +11,7 @@
 {
   lib,
   hostConfig,
-  pkgs-unstable,
+  pkgs-unstable-frozen,
   ...
 }:
 let
@@ -57,7 +57,7 @@ in
   # tack is the pin mover the unit calls, and every tool there comes from the
   # user manager's PATH, so it has to be installed rather than cobbled together
   # from a store path.
-  home.packages = [ pkgs-unstable.tack ];
+  home.packages = [ pkgs-unstable-frozen.tack ];
 
   # One daily run. apps/daily-update/daily-update.sh pulls merged work, moves the
   # floating pins and (where enabled) the T3 Code stable pin, rebuilds the system

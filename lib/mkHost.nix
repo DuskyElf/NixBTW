@@ -36,7 +36,7 @@
 }:
 assert host ? config && host ? system && host ? home;
 let
-  lib = inputs.nixpkgs.lib;
+  lib = inputs.nixpkgs-stable.lib;
   hostConfig = (import ./host.nix { inherit lib; }).load host.config;
   brightness = import ./brightness.nix {
     pkgs = pkgs.stable;
@@ -102,8 +102,8 @@ in
         jail
         hostConfig
         ;
-      pkgs-unstable = pkgs.unstable;
-      pkgs-fast-release = pkgs.fast-release;
+      pkgs-unstable-frozen = pkgs.unstable-frozen;
+      pkgs-kernel-update = pkgs.kernel-update;
       stableKernel = kernel;
     };
     modules = [
@@ -136,8 +136,8 @@ in
         hostConfig
         brightness
         ;
-      pkgs-unstable = pkgs.unstable;
-      pkgs-unstable-small = pkgs.unstable-small;
+      pkgs-unstable-frozen = pkgs.unstable-frozen;
+      pkgs-unstable-small-daily = pkgs.unstable-small-daily;
     };
   };
 }

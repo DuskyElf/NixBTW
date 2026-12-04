@@ -115,7 +115,7 @@ jobs:
           # tack 2 has no flake-input override, so a candidate rev is an edit to
           # the pin: the same edit the bump branch carries.
           sed -i "s/${PINNED_REV}/${LATEST_REV}/" "$PINS"
-          tack update nixpkgs-fast-release
+          tack update nixpkgs-kernel-update
           LATEST=$(nix eval --json "path:$PWD#kernelVersions")
           HOSTS=$(echo "$PINNED" | jq -r 'keys|join(" ")')
           # An empty answer is a broken output, not a machine with no kernels:

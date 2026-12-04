@@ -4,7 +4,7 @@
 # machine actually has and states the tuning that matters for a 24/7 headless
 # server, in the same shape as hosts/asus/system.nix.
 #
-# The kernel comes from the rev-pinned `nixpkgs-fast-release` input, not the
+# The kernel comes from the rev-pinned `nixpkgs-kernel-update` input, not the
 # floating stable channel: CI builds this derivation and the box substitutes it
 # (.github/workflows/compile-kernel.yml), and only a rev-pinned input makes both
 # evaluate to the same store path. The laptop's kernel comes out of that same
@@ -18,12 +18,12 @@
 # two hours, so `ignoreConfigErrors` cannot hide a rename.
 {
   lib,
-  pkgs-fast-release,
+  pkgs-kernel-update,
   ...
 }:
 {
-  boot.kernelPackages = pkgs-fast-release.linuxPackagesFor (
-    pkgs-fast-release.linux_6_18.override {
+  boot.kernelPackages = pkgs-kernel-update.linuxPackagesFor (
+    pkgs-kernel-update.linux_6_18.override {
       # Silences both of generate-config.pl's failure channels: a symbol that no
       # longer exists, and a value a `select` or an unmet dependency rewrote.
       # Neither prints anything, which is why the assertion list exists.

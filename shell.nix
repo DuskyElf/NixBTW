@@ -9,8 +9,8 @@
 let
   pins = import ./.tack { };
   system = builtins.currentSystem;
-  stable = pins.nixpkgs.legacyPackages.${system};
-  unstable = pins.nixpkgs-unstable.legacyPackages.${system};
+  stable = pins.nixpkgs-stable.legacyPackages.${system};
+  frozen = pins.nixpkgs-unstable-frozen.legacyPackages.${system};
 in
 stable.mkShellNoCC {
   name = "dotfiles";
@@ -18,7 +18,7 @@ stable.mkShellNoCC {
   packages = [
     # tack comes from the channel that packages it, which is also the pin that
     # writes the lock this shell reads.
-    unstable.tack
+    frozen.tack
     stable.nixfmt-tree
     stable.nixd
     # The test scripts beside each app and the switch helpers are bash.

@@ -1,5 +1,4 @@
-# The nixpkgs instances this flake needs, one per role. The mix is deliberate:
-# each one follows the nixpkgs its packages are built against.
+# The nixpkgs instances this flake needs, one per role.
 { inputs }:
 let
   system = "x86_64-linux";
@@ -23,17 +22,19 @@ in
 {
   inherit system;
 
-  stable = import inputs.nixpkgs {
+  # Stable base for machine packages, moves daily.
+  stable = import inputs.nixpkgs-stable {
     inherit system overlays config;
   };
 
-  fast-release = import inputs.nixpkgs-fast-release {
+  # Kernel source only, moves by kernel CI.
+  kernel-update = import inputs.nixpkgs-kernel-update {
     inherit system;
     config = kernelConfig;
   };
 
-  # niri and zen-browser build against unstable. legacyPackages is their own
-  # flake output, so it carries nixpkgs' flake defaults instead of `config`.
-  unstable = inputs.nixpkgs-unstable.legacyPackages.${system};
-  unstable-small = inputs.nixpkgs-unstable-small.legacyPackages.${system};
+  # Frozen newer tools missing in stable, moves by hand.
+  unstable-frozen = inputs.nixpkgs-unstable-frozen.legacyPackages.${system};
+  # Fast daily tools, moves daily on asus and homelab.
+  unstable-small-daily = inputs.nixpkgs-unstable-small-daily.legacyPackages.${system};
 }
