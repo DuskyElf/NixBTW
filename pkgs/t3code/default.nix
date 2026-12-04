@@ -4,28 +4,19 @@
 # its update script lives beside it.
 #
 # Two nixpkgs instances meet here on purpose. The recipe is read from the
-# nixpkgs tree passed as `recipeSrc`, because stable 26.05 still ships a t3code
-# recipe for a 0.0.x tag (bun, electron_40) and 0.1.x needs the newer layout
-# (pnpm, electron_44, the codex and resource monitor split). Every package the
-# recipe calls for comes from `pkgs`, which callers set to the stable set.
+# nixpkgs tree passed as `recipeSrc`: the 0.1.x tags need the newer layout
+# (pnpm, electron_44, the codex and resource monitor split), and 26.11 carries
+# the 0.1.8 recipe, so both the recipe and the packages now come from the
+# stable set. That split is what keeps the daily build cheap: cache.nixos.org
+# carries electron for the stable channel, while an unstable-channel recipe
+# would not be in that cache, and under one an electron patch bump meant
+# compiling Chromium from source on every daily update.
 #
-# The recipe's `enableCodex` defaults on and wires the codex CLI into T3's
-# PATH, where it only exists for the Codex provider. This repo never uses that
-# provider on either host, so it is turned off: the wrapper carries no second
-# agent, and codex's version stops constraining the pin. The recipe still takes
-# a codex argument, so it gets null; with codex off T3's PATH, that provider's
-# health check fails on both hosts, which is the expected state.
-#
-# That split is what keeps the daily build cheap: cache.nixos.org carries
-# electron for the stable channel, while nixpkgs-unstable-small-daily does not build
-# it. Under nixpkgs-unstable-small-daily an electron patch bump meant compiling Chromium from
-# source on every daily update.
-#
-# The recipe rides the daily `tack update` of the nixpkgs-unstable-small-daily pin, while
-# the packages stay on stable. A recipe that grows an argument or a package
-# stable cannot supply breaks the home configuration's evaluation rather than
-# the tag's hashes, and pkgs/t3code/update.sh reports it as a build
-# failure with the pin in place, not as a bad tag. Revert the pin or vendor the
+# The recipe rides the daily `tack update` of the nixpkgs-stable pin, and so do
+# the packages. A recipe that grows an argument or a package stable cannot
+# supply breaks the home configuration's evaluation rather than the tag's
+# hashes, and pkgs/t3code/update.sh reports it as a build failure
+# with the pin in place, not as a bad tag. Revert the pin or vendor the
 # recipe when that happens. Do not swap it back to the nixpkgs `t3code`
 # attribute, which is the older 0.0.x recipe, and do not edit the hashes by
 # hand: only the updater can make them follow a tag.
@@ -37,7 +28,7 @@
   # The package set every dependency is taken from. Callers pass the stable
   # instance, the same one home-manager builds the app with.
   pkgs,
-  # The nixpkgs tree carrying the t3code recipe, e.g. `pkgs-unstable-small-daily.path`.
+  # The nixpkgs tree carrying the t3code recipe, e.g. `pkgs.path`.
   # Only the recipe files are read from it; nothing it packages is used.
   recipeSrc,
   lockPath ? ./lock.nix,
@@ -65,27 +56,22 @@ let
     };
   });
 
-  # Built from the same src, so its version and vendor hash track the stable tag too.
-  #
-  # The hash goes on `cargoDeps.vendorStaging`, not on `cargoHash`.
-  # buildRustPackage reads `cargoHash` once, when the recipe is called, and
-  # builds the vendor staging fixed-output derivation from it into `cargoDeps`;
-  # overriding the attribute afterwards leaves that derivation on the recipe's
-  # hash, so the build fails on a hash the lock cannot change. The staging
-  # derivation takes its src and version from the overridden attributes, so the
-  # vendor tree still follows the tag and only the hash needed replacing.
+  # Built from the same src, so its version and vendor hash track the locked tag
+  # too. The 26.11 recipe takes a plain `cargoHash` (buildRustPackage arg), so
+  # the lock's hash overrides directly; the old vendorStaging override below
+  # belonged to the recipe shape before 26.11.
   resourceMonitor = base.resourceMonitor.overrideAttrs (old: {
     inherit version src;
-    cargoDeps = old.cargoDeps.overrideAttrs (vendor: {
-      vendorStaging = vendor.vendorStaging.overrideAttrs (_: {
-        outputHash = lock.cargoHash;
-      });
-    });
+    cargoHash = lock.cargoHash;
   });
 in
 base.override {
-  # The Codex provider is not used here; see the header. The recipe still takes
-  # the argument, and nothing evaluates it while the provider is off.
+  # The Codex provider is not used here: the recipe's `enableCodex` defaults on
+  # and wires the codex CLI into T3's PATH, where it only exists for that
+  # provider. Turned off, the wrapper carries no second agent, and codex's
+  # version stops constraining the pin. The recipe still takes the argument, so
+  # it gets null; with codex off T3's PATH, that provider's health check fails
+  # on both hosts, which is the expected state.
   enableCodex = false;
   codex = null;
   t3code-unwrapped = unwrapped;

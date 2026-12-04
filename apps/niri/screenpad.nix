@@ -32,11 +32,10 @@ pkgs.writeShellApplication {
   ];
   text = ''
     # niri isn't a runtimeInput: the session gets the compositor from
-    # programs.niri.enable in apps/niri/system.nix, so PATH resolves the binary
-    # actually running. Pinning it here would force the home module's
-    # programs.niri.package, which under the current lock fails to evaluate
-    # (niri-flake's libdisplay-info_0_2 assert), while PATH already has the
-    # running compositor. sudo is not a runtimeInput either: the store sudo is
+    # programs.niri.enable in apps/niri/system.nix (package from nixpkgs-stable
+    # via apps/niri/settings.nix), so PATH resolves the binary actually
+    # running. Pinning it here would duplicate that package reference for no
+    # reason, while PATH already has the running compositor. sudo is not a runtimeInput either: the store sudo is
     # not setuid and sits ahead of /run/wrappers/bin, so it fails with
     # "effective uid is not 0". Keep inheritPath at its default.
     output='${screenpad.output}'

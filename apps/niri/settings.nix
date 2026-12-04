@@ -10,7 +10,6 @@
   brightness,
   pkgs,
   lib,
-  inputs,
   ...
 }:
 let
@@ -28,7 +27,11 @@ let
 in
 {
   programs.niri = {
-    package = inputs.niri.packages.${pkgs.system}.niri-unstable;
+    # The compositor comes from stable 26.11 (niri 26.04). The programs.niri
+    # DSL itself (settings, finalConfig, validation) and the stylix target come
+    # from the niri flake's homeModules, imported in base/home-workstation.nix;
+    # home-manager 26.11 ships no niri module.
+    package = pkgs.niri;
 
     settings = {
       input = {
