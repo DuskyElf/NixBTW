@@ -1,0 +1,10 @@
+StorePath: /nix/store/m98b18w7vh8w4fynxysh86c1qfyyjza2-linux-6.18.66-dev
+URL: https://github.com/DuskyElf/NixBTW/releases/download/kernel-homelab-6.18.66/0a6ib7dxx4ar926zxc65m9h6v87bi2i0z8mjacgx7x0gyhl3mmdp.nar.xz
+Compression: xz
+FileHash: sha256:0a6ib7dxx4ar926zxc65m9h6v87bi2i0z8mjacgx7x0gyhl3mmdp
+FileSize: 142277752
+NarHash: sha256:1m82zv00x17x7gq04g3sjdy8c3x3q69ryr7ip2w6a6vqfjrjgjml
+NarSize: 647957768
+References: 0pyz2yqh3dicxn8sgiqgbvp052rxm42h-bash-5.3p20 1c6ddrqs4hkih37pgcxfsr8a47gm4fpv-python3-minimal-3.14.10 2kc8y3acq22x2s36q52haxkagvvkj8ag-gcc-wrapper-16.2.0 2l3v5hxlckyisq7q10mjyn8sm1wyn5aj-perl-5.42.3 3r57nrabqka34f0rscv7i167sivz3fly-gcc-16.2.0-lib 5jnhyl7nrwv6jscqjbkygw5c68395yak-gnumake-4.4.1 8znaafghfjkhixmnbvmc8f1lnziha4i1-openssl-3.5.9 9ccy67zcp87mb9gjrwip5vpylb1169gq-rust-lib-src a355iqyh4f55dya7p99dvh8bxhp9haph-zlib-1.4 dq6g7c4js4914pngiy51mj19jj1fnd27-coreutils-9.12 fnbham638axrrfpkmkhrmkhs50d76cyh-glibc-2.44-79 iii7kfaszyigq4df062cai17w6bns5rx-gnused-4.10 lnxc2yjlv3fpj7fb9qwfmkpy119h3qbi-linux-config-6.18.66 lydlb1xmzp5ynj83zw51vih2385qhx8p-linux-6.18.66 m98b18w7vh8w4fynxysh86c1qfyyjza2-linux-6.18.66-dev s416crz0daqjbma8bmcb0rwadzvdq0vk-binutils-2.46 v2f9mrs8baibvg1fq799gp77balrn8hi-gawk-5.4.1 vcl03wprz13z197xl5bjsyi575bglqxg-gcc-16.2.0 y9h6fxrvng2xia7a6pj77svk51zh6hh7-elfutils-0.195
+Deriver: h6zbbbw5rb0q97jbilqp45jba1f8sywv-linux-6.18.66.drv
+Sig: i9-kernel-cache:OSQksB7YCG6SYi9C8bA9qDJqT/pSZtX9rSf3/KuGgEH7KVfCDwCSa4vgoI3jiSmunL4f6xLDCBZCUwpyAR3BBw==
