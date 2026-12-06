@@ -17,7 +17,9 @@
 # configuration's evaluation rather than the tag's
 # hashes, and pkgs/t3code/update.sh reports it as a build failure
 # with the pin in place, not as a bad tag. Revert the pin or vendor the
-# recipe when that happens. Do not swap it back to the nixpkgs `t3code`
+# recipe when that happens. A one-line postPatch shim in `unwrapped` is
+# acceptable for a pattern upstream fixed and nixpkgs has not yet followed;
+# remove it when the recipe matches upstream again. Do not swap it back to the nixpkgs `t3code`
 # attribute, which is the older 0.0.x recipe, and do not edit the hashes by
 # hand: only the updater can make them follow a tag.
 #
@@ -55,6 +57,17 @@ let
       inherit src version;
       hash = lock.pnpmDepsHash;
     };
+    # Upstream refactored host resolution in v0.1.14 (runnerHost, already
+    # 127.0.0.1), so nixpkgs' --replace-fail for the old localhost line no
+    # longer matches. Tolerate the missing pattern on this line only; the
+    # substitution still applies on older tags and is a no-op where upstream
+    # already fixed it. Other --replace-fail guards stay strict. Remove this
+    # when the recipe's substitution matches upstream again.
+    postPatch =
+      lib.replaceStrings
+        [ "--replace-fail 'const host = explicitHost" ]
+        [ "--replace 'const host = explicitHost" ]
+        (old.postPatch or "");
   });
 
   # Built from the same src, so its version and vendor hash track the locked tag
