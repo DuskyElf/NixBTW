@@ -91,10 +91,13 @@ in
       "Mod+O".action = spawn "fuzzel";
 
       # niri has no key-release event, so one press starts the recording and
-      # the next stops it.
+      # the next stops it. Without the daemon (powersave, before the first
+      # Mod+9) the toggle fails silently through spawn, so say so.
       "Mod+Space" = {
         repeat = false;
-        action = spawn "voxtype" "record" "toggle";
+        action =
+          spawn "bash" "-c"
+            "voxtype record toggle || notify-send 'Dictation off' 'Press Mod+9 first'";
       };
 
       # Edits the Whisper vocabulary list. The Quickshell panel writes

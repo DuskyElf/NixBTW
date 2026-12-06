@@ -4,10 +4,11 @@
 # cache carries; the upstream flake pinned to the same 1.1.1 tag supplies the
 # Home Manager module, model hash and Quickshell HUD tree.
 #
-# The unit starts at login only when the dGPU is present. The powersave modes
-# in power.sh stop it before removing the dGPU and performance restarts it once
-# the modules are back, so the card is never unloaded under a live Vulkan
-# context.
+# The unit never starts at login. Mod+9 (power.sh performance) puts the dGPU
+# back on the bus and starts it; the powersave modes stop it before removing
+# the card. Without the card Whisper falls back to the CPU, where a short
+# clip takes minutes and cooks the package, so there is no autostart that can
+# go stale.
 #
 # Output is the batch path, not streaming: 1.1.1's streaming path folds a
 # leftover partial into the typed text only for file output, so a phrase that
@@ -39,6 +40,11 @@
 }:
 let
   package = pkgs-unstable-small-daily.voxtype.override { vulkanSupport = true; };
+
+  # uwuify with the l/r to w pass patched out (pkgs/uwuify); the rest of its
+  # transformations stay. An absolute store path, so the daemon finds it
+  # without PATH changes.
+  uwuify = import ../pkgs/uwuify { inherit pkgs; };
 
   # The QML reads the daemon's state file and audio socket, so it has to come
   # from the same release as the binary. The input is pinned to the tag nixpkgs
@@ -179,23 +185,36 @@ assert lib.assertMsg (builtins.pathExists (osdQml + "/shell.qml")) (
         on_recording_stop = false;
         on_transcription = false;
       };
+
+      # After effect: pipe every transcription through uwuify (stdin to
+      # stdout) before it is typed. From https://crates.io/crates/uwuify, no
+      # voxtype source change. Rule 3 (l/r to w) is patched out in
+      # pkgs/uwuify; the other transformations stay.
+      output.post_process.command = "${uwuify}/bin/uwuify";
     };
   };
 
   systemd.user.services.voxtype = {
     # The PCI device exists at login when the dGPU is bound, and the powersave
-    # modes remove it. Gating on it means a login or niri restart after a
-    # powersave leaves dictation off, and power.sh's performance restart starts
-    # it once the device is back.
+    # modes remove it. Gating on it means a start without the card is a silent
+    # no-op instead of a CPU fallback that burns minutes per clip, and
+    # power.sh's performance restart checks is-active rather than trusting the
+    # exit code.
     Unit =
       lib.optionalAttrs (hostConfig.hardware.gpu.pciPath != null) {
         ConditionPathExists = hostConfig.hardware.gpu.pciPath;
       }
       // {
-        # A switch that changes the template restarts the daemon; ExecStartPre
-        # renders the new config from it before the new process starts.
+        # A switch only suggests a restart, and only for an active unit, so a
+        # stopped daemon stays stopped. ExecStartPre renders the new template
+        # into the live config before the next Mod+9 start.
         X-Restart-Triggers = [ template ];
       };
+
+    # No login autostart: dictation runs only after Mod+9 brings the dGPU back
+    # and power.sh starts this unit. The upstream module wants it in the
+    # graphical session; that is what put a CPU transcription on all cores.
+    Install.WantedBy = lib.mkForce [ ];
 
     Service.ExecStart = lib.mkForce "${package}/bin/voxtype --config ${runtimeConfig} daemon";
     # Render before every start so the daemon never reads a stale copy after a
@@ -242,9 +261,9 @@ assert lib.assertMsg (builtins.pathExists (osdQml + "/shell.qml")) (
     };
   };
 
-  # Seed the live list once, before linkGeneration and the systemd reload, so
-  # the first switch starts the daemon and the path unit with the file already
-  # there. The panel writes this file, so it cannot be a store symlink.
+  # Seed the live list once, before linkGeneration and the systemd reload,
+  # so the template render and the path unit never see a missing file. The
+  # panel writes this file, so it cannot be a store symlink.
   home.activation.voxtypeVocabulary =
     config.lib.dag.entryBetween [ "linkGeneration" ] [ "writeBoundary" ]
       ''
