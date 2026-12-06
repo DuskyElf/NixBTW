@@ -41,7 +41,7 @@ url = "gh:NixOS/nixpkgs/nixos-unstable-small"
 #
 # Only the kernel PR moves this pin. A hand move makes local builds miss the signed cache, because CI built the closure from the rev in main.
 [inputs.nixpkgs-kernel-update]
-url = "gh:NixOS/nixpkgs/571868cfaf50a40e39169b31513eecb03080b1fa"
+url = "gh:NixOS/nixpkgs/4fdc9af82adb902fe5ca86fe833bc0fc815c813b"
 
 [inputs.jail-nix]
 url = "git+https://git.sr.ht/~alexdavid/jail.nix"
