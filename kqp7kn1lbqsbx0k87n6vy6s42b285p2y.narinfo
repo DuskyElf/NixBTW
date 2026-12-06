@@ -1,0 +1,10 @@
+StorePath: /nix/store/kqp7kn1lbqsbx0k87n6vy6s42b285p2y-nvidia-open-595.112.07-7.3.8
+URL: https://github.com/DuskyElf/NixBTW/releases/download/kernel-7.3.8/0ylj79fr23gi5jgfvqbazmbsmgkzcck8k36blnjhhyhy8g9rljni.nar.xz
+Compression: xz
+FileHash: sha256:0ylj79fr23gi5jgfvqbazmbsmgkzcck8k36blnjhhyhy8g9rljni
+FileSize: 26907320
+NarHash: sha256:0dqqainqa90nv96v6gd3j8dvpgda4r1zylxb3hrb8vhb5ivr77p4
+NarSize: 29688680
+References: 
+Deriver: mkrjfx2l4nkhnpc3g4idvxfi1vfryl2m-nvidia-open-595.112.07-7.3.8.drv
+Sig: i9-kernel-cache:wkvdSwo0YFjpLOniNgJYQPbDWx4vxtGlZg+E3yobDBGysFNE6bGeueOlPO2oK9Cpq9r8fiAomhnvZ6hr54XdAw==

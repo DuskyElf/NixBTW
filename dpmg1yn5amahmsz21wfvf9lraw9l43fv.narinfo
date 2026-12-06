@@ -1,0 +1,10 @@
+StorePath: /nix/store/dpmg1yn5amahmsz21wfvf9lraw9l43fv-linux-6.18.67
+URL: https://github.com/DuskyElf/NixBTW/releases/download/kernel-homelab-6.18.67/1dk5zyqqjn4k2hcdww79f5z3f9rd2ax4iwzyxlzw7hi3f80wl1ls.nar.xz
+Compression: xz
+FileHash: sha256:1dk5zyqqjn4k2hcdww79f5z3f9rd2ax4iwzyxlzw7hi3f80wl1ls
+FileSize: 13688052
+NarHash: sha256:0jrxcsvxfsvdhmfx6sxwjhz49bw9y0gg2360k6dm5nahnpis1vhf
+NarSize: 21967976
+References: 
+Deriver: 650l028w07wa8yf7rw0iawiyxa9x5lql-linux-6.18.67.drv
+Sig: i9-kernel-cache:3HscvosxkrAGaZQ7VU+3JucyhFZdLeoWSwk9ZdzfgjWlsKc3E+d0lL3er5B+PTJulrXENuxhXFyQBFT7KwqYBg==

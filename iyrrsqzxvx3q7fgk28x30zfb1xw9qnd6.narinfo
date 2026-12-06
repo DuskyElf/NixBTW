@@ -1,0 +1,10 @@
+StorePath: /nix/store/iyrrsqzxvx3q7fgk28x30zfb1xw9qnd6-linux-7.3.8
+URL: https://github.com/DuskyElf/NixBTW/releases/download/kernel-7.3.8/03iqvhhfwcs04n3ddy0chhf3p0k0zxnmcsd0n74ik1q2hgwmf6xq.nar.xz
+Compression: xz
+FileHash: sha256:03iqvhhfwcs04n3ddy0chhf3p0k0zxnmcsd0n74ik1q2hgwmf6xq
+FileSize: 14171976
+NarHash: sha256:1sxw1jnrm1ab1jqbwgf72lw2cpzdvaj66w88yza67sa0xn5lcxax
+NarSize: 23586000
+References: 
+Deriver: qgbqsyf61lir3bzlvsphq3zdglkpd07q-linux-7.3.8.drv
+Sig: i9-kernel-cache:/wlLoR+sA2kvSZAlFh+QxwY0jo+xOIIN6bJMlW+54rgZkXNTCsPLvm7w6qEEgW9fcu4hQlj0fcbzkqLtSh6aCQ==
