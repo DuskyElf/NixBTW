@@ -1,0 +1,21 @@
+--- a/pnpm-lock.yaml
++++ b/pnpm-lock.yaml
+@@ -309,6 +309,9 @@
+     tldts:
+       specifier: 7.4.2
+       version: 7.4.2
++    undici:
++      specifier: 8.12.4
++      version: 8.12.4
+     unified:
+       specifier: 11.0.5
+       version: 11.0.5
+@@ -1225,7 +1228,7 @@
+         specifier: 0.4.1
+         version: 0.4.1
+       undici:
+-        specifier: 8.12.4
++        specifier: 'catalog:'
+         version: 8.12.4
+       yaml:
+         specifier: ^2.9.0
