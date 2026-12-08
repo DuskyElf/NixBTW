@@ -81,13 +81,6 @@ name: "Compile Optimized Kernel"
 # references nothing but itself.
 
 env:
-  CACHE_URL: https://duskyelf.github.io/NixBTW
-  RELEASE_REPO: DuskyElf/NixBTW
-  # The signer name. The hosts hold the public half they trust; the name there
-  # and here must be identical, so keep it in one place each. It says "i9"
-  # because the laptop came first: nix matches the name and verifies the key
-  # bytes, so an A10 trusting this key is not a mismatch.
-  CACHE_KEY_NAME: i9-kernel-cache
   # Kernel releases to keep, per host. Each one is ~305 MB of kernel assets
   # plus, on the laptop, the driver module.
   KEEP_KERNELS: 2
@@ -159,6 +152,21 @@ jobs:
         uses: actions/checkout@v4
         with:
           submodules: recursive
+
+      # CACHE_URL, RELEASE_REPO and CACHE_KEY_NAME come from
+      # lib/kernel-cache.json, the same file the hosts read their substituter
+      # and trusted key from, so the signer name here cannot drift from the one
+      # a machine verifies. It says "i9" because the laptop came first: nix
+      # matches the name and verifies the key bytes, so an A10 trusting this
+      # key is not a mismatch.
+      - name: Load Cache Constants
+        run: |
+          set -euo pipefail
+          {
+            echo "CACHE_URL=$(jq -r .url lib/kernel-cache.json)"
+            echo "RELEASE_REPO=$(jq -r .releaseRepo lib/kernel-cache.json)"
+            echo "CACHE_KEY_NAME=$(jq -r .keyName lib/kernel-cache.json)"
+          } >> "$GITHUB_ENV"
 
       - name: Install Nix
         uses: cachix/install-nix-action@v31

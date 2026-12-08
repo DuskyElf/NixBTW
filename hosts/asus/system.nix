@@ -11,6 +11,11 @@
 let
   disk = import ./disk.nix;
 
+  # The signed cache the CI-built kernel is published to: URL, release repo,
+  # signer name and public key in one file, shared with hosts/homelab and the
+  # publish workflows, so a rotated key moves in one place.
+  kernelCache = builtins.fromJSON (builtins.readFile ../../lib/kernel-cache.json);
+
   # setup_var.efi version pinned from upstream releases.
   # Bump version + hash together. Prefetch new hash with:
   # nix-prefetch-url --type sha256 https://github.com/datasone/setup_var.efi/releases/download/<version>/setup_var.efi
@@ -134,6 +139,13 @@ in
     systemd-boot.enable = true;
     efi.canTouchEfiVariables = true;
   };
+
+  # The stable module defaults system.boot.loader.kernelFile to
+  # config.boot.kernelPackages.kernel.target, and this rev's kernel derivation
+  # does not carry `target` in passthru (same reason as hosts/homelab/kernel.nix),
+  # so evaluation fails there before systemd-boot sees a filename. Name the file
+  # the store path carries.
+  system.boot.loader.kernelFile = "bzImage";
 
   # systemd-boot entries for unlocking undervolting (UX581GV BIOS v309).
   # The .efi is pinned above and installed to the ESP, no manual copy needed.

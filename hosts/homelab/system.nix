@@ -15,6 +15,11 @@ let
   # The wired adapter's address. It is the key both network files below match
   # on, so a renamed interface cannot move the configuration to another link.
   lanMac = "08:2e:5f:7c:97:ba";
+
+  # The signed cache the CI-built kernel is published to: URL, release repo,
+  # signer name and public key in one file, shared with hosts/asus and the
+  # publish workflows, so a rotated key moves in one place.
+  kernelCache = builtins.fromJSON (builtins.readFile ../../lib/kernel-cache.json);
 in
 {
   # The install overwrites hosts/homelab/hardware.nix with nixos-generate-config
@@ -36,9 +41,9 @@ in
   # (dailyUpdate.kernelCache), leaving the pull, the pins and the collection
   # done. A rebuild whose running generation predates this trust needs the same
   # substituter and key passed as --option.
-  nix.settings.substituters = lib.mkAfter [ "https://duskyelf.github.io/NixBTW" ];
+  nix.settings.substituters = lib.mkAfter [ kernelCache.url ];
   nix.settings.trusted-public-keys = lib.mkAfter [
-    "i9-kernel-cache:4R0pqOZkrRj4utTbF4zP05Y58QSgShLqQ77KUPzFjwk="
+    "${kernelCache.keyName}:${kernelCache.publicKey}"
   ];
 
   # base/core.nix keeps no bootloader: each host states its own. This one boots

@@ -10,7 +10,7 @@
 # evaluate to the same store path. The laptop's kernel comes out of that same
 # input, so one rev covers both kernels and CI builds both from it. The series
 # stays the LTS one on purpose; what moves is the patch level, with the pin in
-# flake.nix.
+# .tack/pins.toml.
 #
 # Everything set here is either something nixpkgs would otherwise get wrong for
 # this machine, or something whose silent loss would cost a build. CI greps the
@@ -22,6 +22,12 @@
   ...
 }:
 {
+  # The stable module defaults system.boot.loader.kernelFile to
+  # config.boot.kernelPackages.kernel.target, and this rev's derivation no
+  # longer sets `target` in passthru, so evaluation fails there before
+  # systemd-boot ever sees a filename. Name the file the store path carries.
+  system.boot.loader.kernelFile = "bzImage";
+
   boot.kernelPackages = pkgs-kernel-update.linuxPackagesFor (
     pkgs-kernel-update.linux_6_18.override {
       # Silences both of generate-config.pl's failure channels: a symbol that no

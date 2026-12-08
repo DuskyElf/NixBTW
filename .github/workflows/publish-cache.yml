@@ -18,11 +18,9 @@ name: "Publish The Signed Cache"
 # the site: every deploy writes the union of every surviving release, so
 # whichever one finally runs serves every kernel the prune kept.
 #
-# A reusable workflow does not inherit the caller's env, and `env` is not a
-# context a caller may pass in `with:`, so the three constants below are copies
-# of the caller's env block. Keep them identical: a mismatch would
-# deploy narinfos signed under one name while the verify step looks for
-# another.
+# CACHE_URL, RELEASE_REPO and CACHE_KEY_NAME come from lib/kernel-cache.json,
+# checked out below and read by the hosts too, so the deploy, the build and the
+# machines cannot disagree about the site or the signer name.
 #
 # The caller must grant `contents: write`, which it does for its own release
 # uploads. A called workflow cannot widen its token's permissions, and
@@ -33,14 +31,6 @@ name: "Publish The Signed Cache"
 # automatically, so the deploy does not depend on a `secrets: inherit` doing
 # what it says.
 
-env:
-  CACHE_URL: https://duskyelf.github.io/NixBTW
-  RELEASE_REPO: DuskyElf/NixBTW
-  # The signer name. The hosts trust i9-kernel-cache:<pubkey>, and both
-  # kernels' narinfos are signed with it: nix matches the name and verifies the
-  # key bytes, and a second name would need a second entry on every machine.
-  CACHE_KEY_NAME: i9-kernel-cache
-
 on:
   workflow_call:
 
@@ -48,6 +38,20 @@ jobs:
   publish:
     runs-on: ubuntu-latest
     steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      # The same lib/kernel-cache.json the hosts read their substituter and
+      # trusted key from. The signer name is shared, not copied.
+      - name: Load Cache Constants
+        run: |
+          set -euo pipefail
+          {
+            echo "CACHE_URL=$(jq -r .url lib/kernel-cache.json)"
+            echo "RELEASE_REPO=$(jq -r .releaseRepo lib/kernel-cache.json)"
+            echo "CACHE_KEY_NAME=$(jq -r .keyName lib/kernel-cache.json)"
+          } >> "$GITHUB_ENV"
+
       # gh-pages is rebuilt from the surviving releases every run rather than
       # appended to, so on a successful deploy the site mirrors exactly what
       # the build legs left behind. A narinfo can still be served for a pruned
