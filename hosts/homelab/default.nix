@@ -3,8 +3,7 @@
 # configuration is base/home.nix plus the shared shell, editor, language,
 # daily-update, and agent modules; the git identity stays in home.nix, and the
 # apps this box does not need (tmux, zsh) are left off. What it does run beyond
-# ssh is the T3 Code server with its pi provider, multi-scrobbler
-# scrobbling listening activity to teal.fm, plus the fetch and
+# ssh is the T3 Code server with its pi provider, plus the fetch and
 # search tools pi owns in ~/.pi/agent there. There is no opencode on this box
 # at all: no CLI and no ~/.config/opencode. The laptop keeps its own
 # interactive setup in apps/opencode.nix, which is not imported here.
@@ -74,7 +73,6 @@
 
     ../../apps/openssh/system.nix
     ../../apps/tailscale.nix
-    ../../apps/multi-scrobbler/system.nix
     ../../apps/daily-update/system.nix
   ];
   home = [
@@ -88,7 +86,6 @@
     ../../apps/languages.nix
     ../../apps/pi.nix
     ../../apps/t3code/server.nix
-    ../../apps/multi-scrobbler/home.nix
   ];
 
   # Only the installer reads this; it is what nixos-anywhere formats with.
