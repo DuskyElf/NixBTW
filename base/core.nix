@@ -13,6 +13,14 @@
 {
   nixpkgs.config.allowUnfree = true;
 
+  # Stable's aggregator expects modules.cer from the kmodigest signing era,
+  # but the kernel-update rev builds with MODULE_SIG=no and ships no .cer
+  # files. system.modulesTree aggregates the kernel-update kernel with stable's
+  # aggregator, so both hosts fail with "cannot stat .../modules.cer". Tolerate
+  # a missing file: keep the merge for old signed kernels, skip it for new
+  # unsigned ones. One place, both hosts.
+  nixpkgs.overlays = [ (import ../lib/overlays/aggregate-modules.nix) ];
+
   # The login account every machine has. Groups are policy, so they stay here;
   # a host with a different login name changes only config.nix.
   users.users.${hostConfig.user.name} = {
