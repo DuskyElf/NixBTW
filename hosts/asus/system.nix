@@ -43,9 +43,9 @@ in
   # for roughly two hours, and the next daily run picks the build up. A rebuild
   # whose running generation predates this trust is the other, and that one
   # takes the substituter and key as --option.
-  nix.settings.substituters = lib.mkAfter [ "https://duskyelf.github.io/NixBTW" ];
+  nix.settings.substituters = lib.mkAfter [ kernelCache.url ];
   nix.settings.trusted-public-keys = lib.mkAfter [
-    "i9-kernel-cache:4R0pqOZkrRj4utTbF4zP05Y58QSgShLqQ77KUPzFjwk="
+    "${kernelCache.keyName}:${kernelCache.publicKey}"
   ];
 
   zramSwap = {
