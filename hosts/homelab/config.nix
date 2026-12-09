@@ -56,8 +56,7 @@
   # scratch tmpfs here.
   dailyUpdate = {
     # 03:00 with the timer's jitter on top, so the run starts by 03:30 at the
-    # latest. That leaves it patched before 03:45, when the heartbeat checks the
-    # run and reboots into the kernel the switch installed.
+    # latest. The switch installs a new kernel but does not boot it.
     time = "03:00";
     collect = true;
     linger = true;

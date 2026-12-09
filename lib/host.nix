@@ -300,9 +300,10 @@ in
       # one option, not two, and the homelab has the helper without power.sh.
       systemSwitchPath = "${sbinDir}/nixos-switch.sh";
 
-      # The reboot the run's heartbeat asks for, after a switch installed a
-      # kernel the box is not running. Same directory as the switch helper, so
-      # the two root paths the sudo rule names cannot drift onto separate ones.
+      # The helper reboots only when the booted kernel differs from the
+      # installed one, and nothing in the repo runs it on a timer. Same
+      # directory as the switch helper, so the two root paths the sudo rule
+      # names cannot drift onto separate ones.
       rebootIfNewKernelPath = "${sbinDir}/reboot-if-new-kernel.sh";
     };
 }

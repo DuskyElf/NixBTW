@@ -1,6 +1,8 @@
 # The system half of the daily update: the root switch helper the user timer
-# calls, the reboot the run's heartbeat asks for, and the root store collection
-# a marker file triggers. A host opts in by importing this module and
+# calls, the root helper that reboots into a kernel the switch installed, and
+# the root store collection a marker file triggers. The switch installs a new
+# kernel but does not boot it, and nothing in the repo runs the reboot helper
+# on a timer. A host opts in by importing this module and
 # apps/daily-update/home.nix; lib/host.nix `dailyUpdate` shapes the run.
 #
 # The user half is apps/daily-update/home.nix; the run itself is
