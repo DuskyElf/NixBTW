@@ -8,35 +8,10 @@
 }:
 let
   home = config.home.homeDirectory;
-  #git-pkg = (
-  #  jail "git" pkgs.git (
-  #    c: with c; [
-  #      network
-  #      (ro-bind "/home/duskyelf/.config/git/config" "/home/duskyelf/.gitconfig")
-
-  #      (readwrite "/home/duskyelf/Projects")
-  #      (readwrite "/home/duskyelf/dotfiles/")
-
-  #      (readonly "/home/duskyelf/.ssh/")
-  #      (fwd-env "SSH_AUTH_SOCK")
-  #      (readonly (noescape "\"$SSH_AUTH_SOCK\""))
-
-  #      (set-env "EDITOR" "vim")
-
-  #      (add-pkg-deps [
-  #        pkgs.less
-  #        pkgs.openssh
-  #        pkgs.gnupg
-  #        pkgs.vim
-  #      ])
-  #    ]
-  #  )
-  #);
 in
 {
   programs.git = {
     enable = true;
-    #package = git-pkg;
   }
   // lib.optionalAttrs (hostConfig.user.git.signingKey != null) {
     signing = {
