@@ -43,6 +43,7 @@
     ../../apps/local-llm.nix
     ../../apps/opencode.nix
     ../../apps/t3code/home.nix
+    ../../apps/pi.nix
     ../../apps/custom-tooling.nix
     ../../apps/foot.nix
     ../../apps/zen-browser.nix
