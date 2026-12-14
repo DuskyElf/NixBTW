@@ -101,7 +101,9 @@ jobs:
           # The checkout has no pin lock (it is gitignored), so resolve one
           # before anything evaluates. Every eval below uses a path: reference:
           # a git flake reads tracked files only and cannot see that lock.
-          tack update
+          # The agent pin is a local path checkout CI does not have, so it is
+          # excluded here and apps/custom-tooling.nix goes no-op without it.
+          tack update --exclude agent
 
           # One eval per side, every host at once: the flake answers which
           # kernel each machine runs, so the selection rule is never duplicated

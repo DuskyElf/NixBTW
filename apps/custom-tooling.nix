@@ -7,13 +7,20 @@
 #
 # Homelab does not import this module yet. Its host switch and the gcroot
 # retirement are a separate step, so nothing here changes that box.
+#
+# CI excludes the agent pin, because the local path exists only on
+# DuskyElf's boxes. Without the pin or the checkout this module is a no-op,
+# so pure flake evals that never need custom-tooling still answer.
 {
   hostConfig,
   inputs,
   lib,
   ...
 }:
-{
+let
+  localAgent = inputs ? agent && builtins.pathExists "/home/duskyelf/.pi/agent";
+in
+lib.optionalAttrs localAgent {
   imports = [ inputs.agent.homeManagerModules.default ];
 
   services.custom-tooling = {
