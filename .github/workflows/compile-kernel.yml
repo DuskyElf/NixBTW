@@ -186,10 +186,7 @@ jobs:
         run: |
           set -euo pipefail
           # CI has no pin lock; resolve one so the path: evals below can see it.
-          # The agent pin is a local path checkout that exists only on
-          # DuskyElf's boxes, so CI excludes it and apps/custom-tooling.nix
-          # goes no-op without it. The kernel evals below never need it.
-          tack update --exclude agent
+          tack update
           VER=$(nix eval --raw "path:$PWD$VERSION_EXPR")
           TAG="$TAG_PREFIX$VER"
 

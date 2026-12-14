@@ -94,12 +94,10 @@ follows = { home-manager = "home-manager", nixpkgs = "nixpkgs-unstable-frozen" }
 url = "gh:peteonrails/voxtype/v1.1.1"
 follows = { nixpkgs = "nixpkgs-unstable-small-daily" }
 
-# The agent repo (custom-tooling service, client and tunnel). Local work
-# reads the checkout at ~/.pi/agent straight off disk on both boxes, the
-# same layout the module assumes for agentDir. Run `tack update agent` once
-# per checkout after pulling this pin. When the workflow goes public this
-# pin swaps to gh:DuskyElf/agent and apps/custom-tooling.nix does not change.
-# CI excludes this pin (tack update --exclude agent in the workflows), since
-# the path exists only on these boxes.
+# The agent repo (custom-tooling service, client and tunnel). This pin
+# fetches it from github at the locked rev on every box and in CI. Local
+# agent edits take effect here only after a push to that repo and a tack
+# update of this pin. That push-and-rebuild flow is the workflow DuskyElf
+# chose, since the nix files themselves change rarely.
 [inputs.agent]
-url = "path:/home/duskyelf/.pi/agent"
+url = "gh:DuskyElf/agent"
