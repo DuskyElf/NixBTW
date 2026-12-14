@@ -18,6 +18,20 @@ let
         description = "networking.hostName and the flake output name.";
       };
 
+      role = mkOption {
+        type = types.enum [
+          "host"
+          "compute"
+        ];
+        default = "host";
+        description = "" "
+          What this machine is in the agent setup. Host runs the
+          custom-tooling service, compute only tunnels to it. Only
+          apps/custom-tooling.nix reads it, so a host that never imports
+          that module carries the default and nothing changes.
+        " "";
+      };
+
       stateVersion = {
         system = mkOption {
           type = types.str;

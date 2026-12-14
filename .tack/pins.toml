@@ -93,3 +93,11 @@ follows = { home-manager = "home-manager", nixpkgs = "nixpkgs-unstable-frozen" }
 [inputs.voxtype]
 url = "gh:peteonrails/voxtype/v1.1.1"
 follows = { nixpkgs = "nixpkgs-unstable-small-daily" }
+
+# The agent repo (custom-tooling service, client and tunnel). Local work
+# reads the checkout at ~/.pi/agent straight off disk on both boxes, the
+# same layout the module assumes for agentDir. Run `tack update agent` once
+# per checkout after pulling this pin. When the workflow goes public this
+# pin swaps to gh:DuskyElf/agent and apps/custom-tooling.nix does not change.
+[inputs.agent]
+url = "path:/home/duskyelf/.pi/agent"

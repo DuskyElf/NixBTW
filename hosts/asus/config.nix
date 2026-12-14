@@ -6,6 +6,9 @@
 # system.nix beside that work. Only the values other modules read live here.
 {
   hostName = "asus";
+  # Compute only in the agent setup: no custom-tooling service here, the
+  # client tunnels to homelab. See apps/custom-tooling.nix.
+  role = "compute";
   timeZone = "Asia/Kolkata";
 
   stateVersion = {
