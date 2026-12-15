@@ -4,6 +4,6 @@
 # only takes a new server when this file moves, so a laptop tag bump cannot
 # change what that host fetches. Bump it with ./update-server.sh.
 {
-  tag = "v0.1.15";
-  hash = "sha256-6oCRPN+2yCNhTKwRDchrMtx6n7M2nO2s6gKe8IQU56Q=";
+  tag = "v0.1.16";
+  hash = "sha256-8bp+86ZAEmz9/9Mo4t28PWNKolEYmInxCyJCpIHUE8o=";
 }
