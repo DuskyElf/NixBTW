@@ -41,7 +41,6 @@
     ../../apps/nvim.nix
     ../../apps/languages.nix
     ../../apps/local-llm.nix
-    ../../apps/opencode.nix
     ../../apps/t3code/home.nix
     ../../apps/pi.nix
     ../../apps/custom-tooling.nix
