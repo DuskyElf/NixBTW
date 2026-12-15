@@ -201,11 +201,11 @@ assert lib.assertMsg (builtins.pathExists (osdQml + "/shell.qml")) (
   };
 
   systemd.user.services.voxtype = {
-    # The PCI device exists at login when the dGPU is bound, and the powersave
-    # modes remove it. Gating on it means a start without the card is a silent
-    # no-op instead of a CPU fallback that burns minutes per clip, and
-    # power.sh's performance restart checks is-active rather than trusting the
-    # exit code.
+    # The PCI device exists at login when the dGPU is present. The powersave
+    # modes leave the card bound but stop this unit, so the condition only
+    # guards missing hardware: a start without the card is a silent no-op
+    # instead of a CPU fallback that burns minutes per clip, and power.sh's
+    # performance restart polls is-active rather than trusting the exit code.
     Unit =
       lib.optionalAttrs (hostConfig.hardware.gpu.pciPath != null) {
         ConditionPathExists = hostConfig.hardware.gpu.pciPath;

@@ -282,7 +282,7 @@ let
           pciPath = mkOption {
             type = types.nullOr types.str;
             default = null;
-            description = "sysfs path of the dGPU. The powersave modes remove this device, so a service that holds it must stop first. Null means the host has no dGPU.";
+            description = "sysfs path of the dGPU. The powersave modes stop the services that hold it first and leave it bound. Null means the host has no dGPU.";
           };
         };
       };

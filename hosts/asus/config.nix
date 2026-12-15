@@ -106,7 +106,8 @@
     env.WLR_DRM_NO_MODIFIERS = "1";
 
     # Draw on the iGPU only. The dGPU is a render node niri must not touch;
-    # power.sh removes it in powersave mode, and its absence is not an error.
+    # power.sh leaves it bound in every mode (runtime PM in powersave), and
+    # its absence is not an error.
     render = {
       primary = "/dev/dri/by-path/pci-0000:00:02.0-render";
       ignore = "/dev/dri/by-path/pci-0000:01:00.0-render";

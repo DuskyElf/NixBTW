@@ -202,9 +202,10 @@ in
       ];
     };
 
-    # The dGPU is optional. powersave modes in apps/power/power.sh remove the PCI
-    # device and unload the modules; performance re-scans the bus and reloads
-    # them. A missing nvidia module is a power mode, not a broken config.
+    # The dGPU is optional. power.sh never removes the PCI device or unloads
+    # the modules: powersave stops GPU holders and sets runtime PM auto,
+    # performance reconciles the bound state and reloads any missing module.
+    # A missing nvidia module is a power mode, not a broken config.
     nvidia = {
       open = true;
 

@@ -120,6 +120,10 @@ in
         action = spawn "bash" "-c" "${lib.getExe wallpaperGuardian} next";
       };
 
+      # power.sh is the starter only: it validates the mode and starts
+      # power-mode@<mode>.service (apps/power.nix), so the switch runs under
+      # systemd with its timeout instead of in this keybind shell. The sudo
+      # entry point does not change.
       "Mod+8".action = spawn "bash" "-c" ("sudo ${hostConfig.powerScriptPath} powersave");
       "Mod+9".action = spawn "bash" "-c" ("sudo ${hostConfig.powerScriptPath} performance");
       "Mod+0".action = spawn "bash" "-c" ("sudo ${hostConfig.powerScriptPath} ultra-powersave");

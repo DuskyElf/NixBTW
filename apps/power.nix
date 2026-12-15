@@ -7,8 +7,19 @@
 # the next nixos-rebuild; the file is store-pinned and not linked live anywhere,
 # because sudo matches only the /usr/local/sbin path.
 #
+# A mode press does not run the long switch in the keybind shell. power.sh
+# validates the mode and starts power-mode@<mode>.service, a root oneshot
+# whose ExecStart is this same store script with --apply. Systemd owns the
+# single instance (the three template instances conflict with each other)
+# and the timeout kill of the whole control group at TimeoutStartSec. The
+# reconciler in the script never removes, rescans, or unloads the dGPU: the
+# card stays bound, powersave puts it on runtime PM auto, and performance
+# reconciles it to bound before voxtype starts. Screenpad stays a short
+# direct write in the script and never goes through the service.
+#
 # This is a system app, so a host that has no keybinds and no battery (the
-# homelab) does not list it and never installs the helper or the rule.
+# homelab) does not list it and never installs the helper, the rule, or the
+# service.
 {
   lib,
   pkgs,
@@ -19,29 +30,32 @@ let
   powerScript = pkgs.writeShellApplication {
     name = "power.sh";
     inheritPath = false;
-    # The script owns its own errexit/nounset/pipefail, so the wrapper must not
-    # add a second copy of them.
+    # The script owns its own nounset/pipefail, so the wrapper must not add a
+    # second copy of them.
     bashOptions = [ ];
     runtimeInputs = [
       pkgs.auto-cpufreq
       pkgs.coreutils
       pkgs.gnugrep
-      pkgs.gnused
       pkgs.kmod
       pkgs.libnotify
       pkgs.sudo
       pkgs.systemd
       pkgs.util-linux
     ];
-    # ls -l | grep parses /proc/<pid>/fd symlink targets; a glob is not
-    # equivalent, so this is the one shellcheck check worth excluding.
-    excludeShellChecks = [ "SC2010" ];
-    # The screenpad device is host data, so bake it into this root-only copy
-    # instead of accepting it as an argument. The NOPASSWD rule allows power.sh
-    # with any arguments, and a device argument would let that rule blank any
-    # backlight, the internal panel included. The writable ~/.config copy has
-    # no baked value and cannot write sysfs as the login user anyway.
+    # The screenpad and dGPU devices are host data, so bake them into this
+    # root-only copy instead of accepting them as arguments. The NOPASSWD
+    # rule allows power.sh with any arguments, and a device argument would
+    # let that rule blank any backlight or poke any PCI device. The writable
+    # checkout copy has no baked values and stays inert for both. The session
+    # user is not baked here: the service sets SESSION_USER, and a manual
+    # sudo run carries SUDO_USER.
     text = ''
+      GPU_PCI_PATH=${
+        lib.escapeShellArg (
+          if hostConfig.hardware.gpu.pciPath == null then "" else hostConfig.hardware.gpu.pciPath
+        )
+      }
       SCREENPAD_DEVICE=${
         lib.escapeShellArg (
           if hostConfig.hardware.screenpad == null then "" else hostConfig.hardware.screenpad.device
@@ -50,12 +64,39 @@ let
     ''
     + lib.removePrefix "#!/usr/bin/env bash\n" (builtins.readFile ./power/power.sh);
   };
+
+  # One definition for the three modes. The instances conflict with each
+  # other by name, so pressing a second mode stops the first unit instead of
+  # running two switches at once. TimeoutStartSec is the outer bound: every
+  # step inside the script carries its own shorter timeout, and on expiry
+  # systemd kills the whole control group.
+  powerModeService = {
+    description = "Power mode switch (%i)";
+    unitConfig.Conflicts = [
+      "power-mode@powersave.service"
+      "power-mode@performance.service"
+      "power-mode@ultra-powersave.service"
+    ];
+    serviceConfig = {
+      Type = "oneshot";
+      ExecStart = "${hostConfig.powerScriptPath} --apply %i";
+      Environment = [ "SESSION_USER=${hostConfig.user.name}" ];
+      TimeoutStartSec = 90;
+      KillMode = "control-group";
+      Restart = "no";
+      SyslogIdentifier = "power-mode";
+    };
+  };
 in
 {
   system.activationScripts.powerHelper = ''
     mkdir -p ${builtins.dirOf hostConfig.powerScriptPath}
     ln -sfn ${lib.getExe powerScript} ${hostConfig.powerScriptPath}
   '';
+
+  # The template the starter path starts. No WantedBy: nothing starts it at
+  # boot, only the keybind entry point does, through power.sh.
+  systemd.services."power-mode@" = powerModeService;
 
   security.sudo.extraRules = [
     {
@@ -72,4 +113,5 @@ in
   # Disable the credential cache: a fresh sudo timestamp (e.g. from a rebuild)
   # would otherwise let anything running as the login user `sudo -n <anything>`
   # within the window. The NOPASSWD keybind rule above is unaffected, but every
+  # other sudo invocation still prompts (timestamp_timeout=0 in base/core.nix).
 }
