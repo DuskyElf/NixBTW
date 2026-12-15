@@ -8,13 +8,19 @@ fi
 
 MODE=$1
 
+GPU_PCI_DEVICE=0000:01:00.0
+GPU_PCI_PATH="/sys/bus/pci/devices/$GPU_PCI_DEVICE"
+
 run_user_cmd() {
+    # Bound every user-manager call. A hung systemctl must come back as a
+    # failure (timeout exits 124) so voxtype_stop can refuse the switch and
+    # voxtype_start can report it, instead of holding the lock forever.
     if [ -n "${SUDO_USER:-}" ]; then
         local user_uid
         user_uid=$(id -u "$SUDO_USER")
-        sudo -u "$SUDO_USER" env XDG_RUNTIME_DIR="/run/user/$user_uid" DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$user_uid/bus" "$@"
+        timeout 30 sudo -u "$SUDO_USER" env XDG_RUNTIME_DIR="/run/user/$user_uid" DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$user_uid/bus" "$@"
     else
-        "$@"
+        timeout 30 "$@"
     fi
 }
 
@@ -49,6 +55,52 @@ require_session_user() {
     fi
 }
 
+# zen's RDD holds renderD129/nvidia0 behind a Vulkan context (invisible to
+# nvidia-smi), so only known RDD holders are killed. Compositor processes
+# keep their device access and are never signalled here.
+kill_gpu_holders() {
+    local pid
+    local killed=0
+    for pid in $(ls -l /proc/*/fd/* 2>/dev/null | grep -E "nvidia|renderD129" | sed -n 's|/proc/\([0-9]*\)/fd.*|\1|p' | sort -u); do
+        if [ -r "/proc/$pid/comm" ] && grep -qx "RDD Process" "/proc/$pid/comm" 2>/dev/null; then
+            kill "$pid" 2>/dev/null || true
+            killed=1
+        fi
+    done
+    if [ "$killed" = 1 ]; then
+        sleep 1
+    fi
+}
+
+remove_gpu() {
+    # A write to the remove file can block in the kernel, and bash cannot
+    # time that write out. Only write it while the device is still present.
+    # A device already gone needs no second removal attempt, and the unload
+    # after this stays best effort because the modules may still be in use.
+    if [ -e "$GPU_PCI_PATH" ]; then
+        echo 1 > "$GPU_PCI_PATH/remove" || true
+    fi
+}
+
+# One mode switch at a time. Each key press spawns a fresh sudo process, so
+# repeated presses used to queue behind a remove write stuck in the kernel,
+# one new process per press. flock on fd 9 stays held until this process
+# exits. The try is non-blocking, so a later press reports and exits at once
+# instead of queueing.
+#
+# Screenpad stays outside this lock. Its slider calls are short independent
+# backlight writes, and holding one behind a mode switch would leave the
+# panel showing a brightness the user already moved past.
+case "$MODE" in
+powersave | ultra-powersave | performance)
+    exec 9>>/run/power.sh.lock
+    if ! flock -n 9; then
+        run_user_cmd notify-send "Power Mode" "A power mode switch is already running" --expire-time=2000 || true
+        exit 0
+    fi
+    ;;
+esac
+
 if [ "$MODE" = "screenpad" ]; then
     STATE=${2:-}
     # Baked into the root-only copy by apps/power.nix from the host config, so
@@ -76,52 +128,66 @@ if [ "$MODE" = "screenpad" ]; then
 elif [ "$MODE" = "ultra-powersave" ]; then
     # Switch to ultra-powersave mode (force-remove dGPU)
     require_session_user
-    auto-cpufreq --force powersave
+    # A hang here aborts the switch before any sysfs write, because set -e
+    # stops the script on the timeout exit. The card stays powered, which
+    # is the safe side, and the freed lock lets the next press try again
+    # instead of queueing behind this one.
+    timeout 30 auto-cpufreq --force powersave
     voxtype_stop
-    # Remove PCI device first, then unload modules. set -e would abort on
-    # "nvidia_drm is in use" when zen's RDD holds renderD129/nvidia0
-    # (invisible to nvidia-smi), so use || true and retry after killing holders.
-    echo 1 > /sys/bus/pci/devices/0000:01:00.0/remove || true
-    modprobe -r nvidia_uvm nvidia_drm nvidia_modeset nvidia || true
+    # Kill known holders before the first remove attempt, not only after a
+    # failed one. A remove write against a held device is the write that
+    # can stick in the kernel, and that write cannot be timed out.
+    kill_gpu_holders
+    remove_gpu
+    timeout 30 modprobe -r nvidia_uvm nvidia_drm nvidia_modeset nvidia || true
     if lsmod | grep -q "^nvidia"; then
-        for pid in $(ls -l /proc/*/fd/* 2>/dev/null | grep -E "nvidia|renderD129" | sed -n 's|/proc/\([0-9]*\)/fd.*|\1|p' | sort -u); do
-            # Only kill known safe holders (zen RDD); skip niri/compositor
-            if [ -r "/proc/$pid/comm" ] && grep -qx "RDD Process" "/proc/$pid/comm" 2>/dev/null; then
-                kill "$pid" 2>/dev/null || true
-            fi
-        done
-        sleep 1
-        echo 1 > /sys/bus/pci/devices/0000:01:00.0/remove || true
-        modprobe -r nvidia_uvm nvidia_drm nvidia_modeset nvidia || true
+        kill_gpu_holders
+        remove_gpu
+        timeout 30 modprobe -r nvidia_uvm nvidia_drm nvidia_modeset nvidia || true
     fi
     run_user_cmd notify-send "Power Mode" "Switched to ultra-powersave mode" --expire-time=500
 elif [ "$MODE" = "powersave" ]; then
     # Switch to powersave mode (reset CPU, force-remove dGPU like ultra)
     require_session_user
-    auto-cpufreq --force reset
+    # Same timeout rule as ultra-powersave. A failed reset aborts before
+    # voxtype stops and before any sysfs write.
+    timeout 30 auto-cpufreq --force reset
     voxtype_stop
-    echo 1 > /sys/bus/pci/devices/0000:01:00.0/remove || true
-    modprobe -r nvidia_uvm nvidia_drm nvidia_modeset nvidia || true
+    kill_gpu_holders
+    remove_gpu
+    timeout 30 modprobe -r nvidia_uvm nvidia_drm nvidia_modeset nvidia || true
     if lsmod | grep -q "^nvidia"; then
-        for pid in $(ls -l /proc/*/fd/* 2>/dev/null | grep -E "nvidia|renderD129" | sed -n 's|/proc/\([0-9]*\)/fd.*|\1|p' | sort -u); do
-            if [ -r "/proc/$pid/comm" ] && grep -qx "RDD Process" "/proc/$pid/comm" 2>/dev/null; then
-                kill "$pid" 2>/dev/null || true
-            fi
-        done
-        sleep 1
-        echo 1 > /sys/bus/pci/devices/0000:01:00.0/remove || true
-        modprobe -r nvidia_uvm nvidia_drm nvidia_modeset nvidia || true
+        kill_gpu_holders
+        remove_gpu
+        timeout 30 modprobe -r nvidia_uvm nvidia_drm nvidia_modeset nvidia || true
     fi
     run_user_cmd notify-send "Power Mode" "Switched to powersave mode" --expire-time=500
 elif [ "$MODE" = "performance" ]; then
     # Switch to performance mode
-    auto-cpufreq --force reset
-    echo 1 > /sys/bus/pci/rescan
-    # nvidia_uvm backs /dev/nvidia-uvm for CUDA. Without it cuInit fails
-    # (999) while nvidia-smi still works, and ollama silently falls back
-    # to CPU inference.
-    modprobe nvidia nvidia_uvm nvidia_modeset nvidia_drm
-    udevadm settle
+    timeout 30 auto-cpufreq --force reset
+    # Rescan only when the device is absent. Rescanning a present card adds
+    # nothing, and a repeat press after a successful switch is a no-op here
+    # instead of poking a live device.
+    if [ ! -e "$GPU_PCI_PATH" ]; then
+        echo 1 > /sys/bus/pci/rescan
+    fi
+    # Load only the modules that are not loaded yet. A module that is
+    # already up needs no load call, and skipping it avoids waiting on the
+    # module loader for a driver that is running fine. The timeout turns a
+    # loader hang into a failed switch. A failed load aborts before
+    # voxtype_start, so success is never reported against a half loaded
+    # driver. nvidia_uvm backs /dev/nvidia-uvm for CUDA. Without it cuInit
+    # fails (999) while nvidia-smi still works, and ollama silently falls
+    # back to CPU inference.
+    for module in nvidia nvidia_uvm nvidia_modeset nvidia_drm; do
+        if ! lsmod | grep -q "^$module "; then
+            timeout 60 modprobe "$module"
+        fi
+    done
+    # Settling is best effort once the modules are loaded. voxtype_start
+    # checks is-active itself, so a settle timeout reports through that
+    # path instead of aborting with the driver ready.
+    timeout 30 udevadm settle || true
     voxtype_start
     run_user_cmd notify-send "Power Mode" "Switched to performance mode" --expire-time=500
 else

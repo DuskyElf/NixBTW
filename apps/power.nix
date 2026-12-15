@@ -31,6 +31,7 @@ let
       pkgs.libnotify
       pkgs.sudo
       pkgs.systemd
+      pkgs.util-linux
     ];
     # ls -l | grep parses /proc/<pid>/fd symlink targets; a glob is not
     # equivalent, so this is the one shellcheck check worth excluding.
