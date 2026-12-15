@@ -84,15 +84,23 @@ follows = { nixpkgs = "nixpkgs-stable" }
 url = "gh:0xc000022070/zen-browser-flake/beta"
 follows = { home-manager = "home-manager", nixpkgs = "nixpkgs-unstable-frozen" }
 
-# The daemon package comes from nixpkgs-unstable-small-daily (that channel
-# carries 1.1.1, the tagged release); the flake stays for its
-# homeManagerModules and the Quickshell OSD tree, which the nixpkgs package
-# does not ship. The tag stays at what the daily channel packages rather than
-# following upstream releases, and the assert in apps/voxtype.nix fails the
-# switch if the two drift apart.
+# The daemon package comes from our nixpkgs fork (below), which packages
+# the latest upstream voxtype with the silent-suffix patch that makes
+# realtime streaming keep its final-flush tail; no channel carries that.
+# The upstream flake stays for its homeManagerModules and the Quickshell
+# OSD tree, which the nixpkgs package does not ship, pinned to the same
+# tag the fork packages. The assert in apps/voxtype.nix fails the switch
+# if the two drift apart.
 [inputs.voxtype]
-url = "gh:peteonrails/voxtype/v1.1.1"
+url = "gh:peteonrails/voxtype/v1.3.2"
 follows = { nixpkgs = "nixpkgs-unstable-small-daily" }
+
+# Our fork branch packaging voxtype 1.3.2 (PR 542882 head plus the bump and
+# streaming-suffix patch). Not a daily pin: the locked rev moves only on
+# `tack update nixpkgs-voxtype-fork`, so a fork push reaches a machine only
+# when someone runs that.
+[inputs.nixpkgs-voxtype-fork]
+url = "gh:DuskyElf/nixpkgs/voxtype-1.3.2-realtime"
 
 # The agent repo (custom-tooling service, client and tunnel). This pin
 # fetches it from github at the locked rev on every box and in CI. Local

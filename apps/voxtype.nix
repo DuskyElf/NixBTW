@@ -1,8 +1,9 @@
 # Voice-to-text on Mod+Space, transcribed on the NVIDIA card through Vulkan.
 #
-# The package is the nixpkgs-unstable-small-daily build with vulkanSupport, which the
-# cache carries; the upstream flake pinned to the same 1.1.1 tag supplies the
-# Home Manager module, model hash and Quickshell HUD tree.
+# The package is our nixpkgs fork build (DuskyElf/nixpkgs branch
+# voxtype-1.3.2-realtime, the voxtype-1.3.2-realtime pin) with vulkanSupport;
+# the upstream flake pinned to the same v1.3.2 tag supplies the Home Manager
+# module, model hash and Quickshell HUD tree.
 #
 # The unit never starts at login. Mod+9 (power.sh performance) puts the dGPU
 # back on the bus and starts it; the powersave modes stop it before removing
@@ -10,14 +11,16 @@
 # clip takes minutes and cooks the package, so there is no autostart that can
 # go stale.
 #
-# Output is the batch path, not streaming. 1.1.1 can stream Whisper
-# (whisper.streaming, a sliding window that types stable partials live), but
-# its stop path drops the typed session before the backend drains, so the
-# last unconfirmed tail, which only the end-of-stream flush emits, never
-# reaches the cursor. File output is exempt and folds that leftover in;
-# typed output is not. A GPU batch pass is fast enough that the text lands
-# right after the second press, and the OSD still shows the level meter
-# while recording.
+# Output is realtime streaming (whisper.streaming, a sliding window that
+# types stable partials live). Stock upstream drops the tail here: its stop
+# path disowns the typing surface before the backend drains, and
+# end_streaming only delivered the buffered text when nothing was typed
+# yet, so the last unconfirmed words from the end-of-stream flush never
+# reached the cursor. The fork carries `streaming-silent-suffix.patch`,
+# which tracks the text buffered silently after the disown (a silent
+# Replace correction against typed text is owed real backspaces) and
+# delivers just that suffix through the batch path at stop. Post-process
+# stays off: streaming cannot run a whole-transcript hook per segment.
 #
 # Model: large-v3-turbo. At 1.6 GB it fits beside the desktop on the 6 GB card,
 # and its 4-layer decoder runs about eight times large-v3's speed at the same
@@ -36,13 +39,13 @@
   config,
   lib,
   pkgs,
-  pkgs-unstable-small-daily,
+  pkgs-voxtype-fork,
   hostConfig,
   inputs,
   ...
 }:
 let
-  package = pkgs-unstable-small-daily.voxtype.override { vulkanSupport = true; };
+  package = pkgs-voxtype-fork.voxtype.override { vulkanSupport = true; };
 
   # The QML reads the daemon's state file and audio socket, so it has to come
   # from the same release as the binary. The input is pinned to the tag nixpkgs
@@ -111,10 +114,9 @@ let
     '';
   };
 in
-# The package hash in nixpkgs and this input's narHash are the same, so a bump
-# on either side is a real version move. nixpkgs-unstable-small-daily updates daily;
-# when it carries a new voxtype, this fails the home switch until the input is
-# bumped to the matching tag.
+# The fork package and this input must name the same upstream release, so a
+# bump on either side is a real version move. Moving one without the other
+# fails the home switch until they match again.
 assert lib.assertMsg (osdVersion == package.version) (
   "voxtype: the OSD QML input is ${osdVersion} but the package is ${package.version}; move the voxtype pin with the package"
 );
@@ -144,7 +146,18 @@ assert lib.assertMsg (builtins.pathExists (osdQml + "/shell.qml")) (
         mode = "toggle";
       };
 
+      # Realtime: stable partials type live at the cursor while recording.
+      # type_partials keeps the sliding window's committed deltas typing as
+      # they confirm; revision_mode stays off, so nothing already typed
+      # gets revised mid-sentence. The silent suffix left by the final
+      # flush at stop is delivered by the fork patch (see the header).
+      streaming = {
+        type_partials = true;
+        revision_mode = false;
+      };
+
       whisper = {
+        streaming = true;
         language = "en";
         # The unit exposes only the NVIDIA ICD, so device 0 is the card. With
         # the card absent there are no Vulkan devices and whisper falls back to
