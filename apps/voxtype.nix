@@ -10,11 +10,14 @@
 # clip takes minutes and cooks the package, so there is no autostart that can
 # go stale.
 #
-# Output is the batch path, not streaming: 1.1.1's streaming path folds a
-# leftover partial into the typed text only for file output, so a phrase that
-# never becomes a Final is dropped at the stop press. A GPU batch pass is fast
-# enough that the text lands right after the second press, and the OSD still
-# shows the level meter while recording.
+# Output is the batch path, not streaming. 1.1.1 can stream Whisper
+# (whisper.streaming, a sliding window that types stable partials live), but
+# its stop path drops the typed session before the backend drains, so the
+# last unconfirmed tail, which only the end-of-stream flush emits, never
+# reaches the cursor. File output is exempt and folds that leftover in;
+# typed output is not. A GPU batch pass is fast enough that the text lands
+# right after the second press, and the OSD still shows the level meter
+# while recording.
 #
 # Model: large-v3-turbo. At 1.6 GB it fits beside the desktop on the 6 GB card,
 # and its 4-layer decoder runs about eight times large-v3's speed at the same
@@ -40,11 +43,6 @@
 }:
 let
   package = pkgs-unstable-small-daily.voxtype.override { vulkanSupport = true; };
-
-  # uwuify with the l/r to w pass patched out (pkgs/uwuify); the rest of its
-  # transformations stay. An absolute store path, so the daemon finds it
-  # without PATH changes.
-  uwuify = import ../pkgs/uwuify { inherit pkgs; };
 
   # The QML reads the daemon's state file and audio socket, so it has to come
   # from the same release as the binary. The input is pinned to the tag nixpkgs
@@ -186,11 +184,6 @@ assert lib.assertMsg (builtins.pathExists (osdQml + "/shell.qml")) (
         on_transcription = false;
       };
 
-      # After effect: pipe every transcription through uwuify (stdin to
-      # stdout) before it is typed. From https://crates.io/crates/uwuify, no
-      # voxtype source change. Rule 3 (l/r to w) is patched out in
-      # pkgs/uwuify; the other transformations stay.
-      output.post_process.command = "${uwuify}/bin/uwuify";
     };
   };
 
