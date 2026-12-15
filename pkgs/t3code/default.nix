@@ -49,13 +49,13 @@ let
 
   base = pkgs.callPackage (recipeSrc + "/pkgs/by-name/t3/t3code/package.nix") { };
 
-  # Upstream v0.1.15 forgot `pnpm install --lockfile-only`: its lockfile pins
-  # undici at 8.12.4 where apps/server/package.json says `catalog:`, so
-  # --frozen-lockfile fails. This restores the locked catalog entry until
-  # upstream relocks. Version-gated: every other tag builds from the pristine
-  # upstream tree. If the next tag still ships a stale lockfile, add it to
-  # this gate.
-  lockfilePatches = lib.optionals (tag == "v0.1.15") [
+  # Upstream v0.1.15 and v0.1.16 forgot `pnpm install --lockfile-only`:
+  # their lockfiles pin undici at 8.12.4 where apps/server/package.json says
+  # `catalog:`, so --frozen-lockfile fails. This patch restores the locked
+  # catalog entry until upstream relocks, and applies to both tags.
+  # Version-gated: every other tag builds from the pristine upstream tree.
+  # If the next tag still ships a stale lockfile, add it to this gate.
+  lockfilePatches = lib.optionals (lib.elem tag [ "v0.1.15" "v0.1.16" ]) [
     ./v0.1.15-undici-lockfile.patch
   ];
 
