@@ -86,6 +86,7 @@
     ../../apps/languages.nix
     ../../apps/pi.nix
     ../../apps/t3code/server.nix
+    ../../apps/custom-tooling.nix
   ];
 
   # Only the installer reads this; it is what nixos-anywhere formats with.
