@@ -8,15 +8,17 @@
 # because sudo matches only the /usr/local/sbin path.
 #
 # A mode press does not run the long switch in the keybind shell. power.sh
-# validates the mode and starts power-mode@<mode>.service, a root oneshot
-# whose ExecStart is this same store script with --apply. Systemd owns the
-# single instance (the three template instances conflict with each other)
-# and the timeout kill of the whole control group at TimeoutStartSec. The
-# reconciler in the script never removes, rescans, or unloads the dGPU: the
-# card stays bound, powersave puts it on runtime PM auto, and performance
-# reconciles it to bound plus loaded modules plus runtime PM on. No mode
-# touches voxtype. Screenpad stays a short
-# direct write in the script and never goes through the service.
+# writes the starting record to the status file and starts
+# power-mode@<mode>.service with --no-block, a root oneshot whose ExecStart is
+# this same store script with --apply. Systemd owns the single instance (the
+# three template instances conflict with each other) and the timeout kill of
+# the whole control group at TimeoutStartSec. The reconciler in the script
+# never removes, rescans, or unloads the dGPU: powersave unbinds it from the
+# nvidia driver and verifies nvidia-smi sees no device, and performance
+# reconciles it to bound plus loaded modules plus runtime PM on. The
+# Quickshell power-mode pill watches the status file, so notify-send is not a
+# runtime input. No mode touches voxtype. Screenpad stays a short direct write
+# in the script and never goes through the service.
 #
 # This is a system app, so a host that has no keybinds and no battery (the
 # homelab) does not list it and never installs the helper, the rule, or the
@@ -37,10 +39,9 @@ let
     runtimeInputs = [
       pkgs.auto-cpufreq
       pkgs.coreutils
+      pkgs.findutils
       pkgs.gnugrep
       pkgs.kmod
-      pkgs.libnotify
-      pkgs.sudo
       pkgs.systemd
       pkgs.util-linux
     ];
@@ -48,9 +49,9 @@ let
     # root-only copy instead of accepting them as arguments. The NOPASSWD
     # rule allows power.sh with any arguments, and a device argument would
     # let that rule blank any backlight or poke any PCI device. The writable
-    # checkout copy has no baked values and stays inert for both. The session
-    # user is not baked here: the service sets SESSION_USER, and a manual
-    # sudo run carries SUDO_USER.
+    # checkout copy has no baked values and stays inert for both. No session
+    # user is baked here: root writes the status file 0644 and the Quickshell
+    # pill reads it, so nothing in the apply path runs a user-manager command.
     text = ''
       GPU_PCI_PATH=${
         lib.escapeShellArg (
@@ -81,7 +82,6 @@ let
     serviceConfig = {
       Type = "oneshot";
       ExecStart = "${hostConfig.powerScriptPath} --apply %i";
-      Environment = [ "SESSION_USER=${hostConfig.user.name}" ];
       TimeoutStartSec = 90;
       KillMode = "control-group";
       Restart = "no";

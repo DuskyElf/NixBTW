@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Power mode helper. Two entry shapes, one script:
 #
-#   power.sh <mode>           Starter. Validates the mode, then starts the
-#                             power-mode@<mode>.service oneshot (apps/power.nix)
-#                             and waits for it. This is the sudo NOPASSWD entry
-#                             the keybinds call, so the long work runs under
-#                             systemd with its TimeoutStartSec, not in the
-#                             keybind-spawned shell.
+#   power.sh <mode>           Starter. Validates the mode, writes the status
+#                             file as "starting" before asking systemd, then
+#                             starts power-mode@<mode>.service with --no-block
+#                             so the keybind returns at once. This is the sudo
+#                             NOPASSWD entry the keybinds call, so the long
+#                             work runs under systemd with its TimeoutStartSec.
 #   power.sh --apply <mode>   The reconciler systemd runs as ExecStart. It
 #                             reads the actual GPU state, acts only on the
 #                             difference from the desired state, verifies by
@@ -17,17 +17,23 @@
 #                             bl_power back itself, so this stays outside the
 #                             service and outside the mode lockstep.
 #
-# No mode removes, rescans, or unloads the dGPU any more. The card stays
-# bound. Powersave modes set the CPU profile and put the card on runtime
-# power management auto, after the holder preflight passes. Performance
-# reconciles the card to bound plus loaded modules plus runtime PM on, and
-# checks nvidia-smi. No mode touches voxtype.
+# No mode removes, rescans, or unloads the dGPU. Powersave modes set the CPU
+# profile and unbind the card from the nvidia driver (writing the PCI id to
+# /sys/bus/pci/drivers/nvidia/unbind), verifying the driver link is gone and
+# nvidia-smi sees no device. Performance reconciles through ensure_bound:
+# rebind if needed, load modules, set runtime PM on, and check nvidia-smi. No
+# mode touches voxtype.
+#
+# The status file is the only feedback path to the desktop. It is replaced
+# atomically (temp file + mv) as root owned by 0644, carrying mode, state
+# (starting/working/success/failed), step label, detail, and timestamp; the
+# Quickshell power-mode pill watches it. No desktop notification command runs
+# here.
 #
 # Every external command that can wait on a kernel or manager round trip
 # runs under timeout. Every sysfs write is verified by polling the actual
-# state every half second inside a bounded settle window, with bounded
-# retries and backoff on a mismatch. A failed step exits nonzero, writes a
-# degraded state file, and notifies the failure.
+# state every half second inside a bounded settle window. A failed step exits
+# nonzero and writes a failed state file.
 
 set -uo pipefail
 
@@ -46,6 +52,7 @@ GPU_PCI_PATH=${GPU_PCI_PATH-/sys/bus/pci/devices/0000:01:00.0}
 GPU_PCI_ID=${GPU_PCI_PATH##*/}
 PCI_DRIVERS_PATH=${GPU_PCI_PATH%/devices/*}/drivers
 NVIDIA_BIND_PATH=$PCI_DRIVERS_PATH/nvidia/bind
+NVIDIA_UNBIND_PATH=$PCI_DRIVERS_PATH/nvidia/unbind
 RENDER_BY_PATH=/dev/dri/by-path
 PROC_ROOT=/proc
 STATE_FILE=${POWER_MODE_STATE_FILE:-/run/power-mode.state}
@@ -63,42 +70,59 @@ ACTUAL_SMI=unknown
 MODULES_TEXT=
 OTHER_HOLDERS=
 RDD_HOLDERS=
+HOLDER_DETAIL=
+UNBIND_ERROR=
+STATE_FINAL=0
 
 log() {
     local msg=$1
     printf 'power.sh[%s]: %s\n' "${MODE:-none}" "$msg" >&2
     timeout 5 logger -t power-mode -- "$msg" >/dev/null 2>&1 || true
-}
-
-session_user() {
-    # The systemd unit sets SESSION_USER. A manual sudo run has SUDO_USER.
-    # Both name the desktop user whose manager runs notify-send.
-    printf '%s' "${SESSION_USER:-${SUDO_USER:-}}"
-}
-
-run_user_cmd() {
-    # Bound every user-manager call. A hung systemctl returns as a failure
-    # (timeout exits 124) so the caller can refuse or report the switch
-    # instead of holding the service until TimeoutStartSec kills it.
-    local secs=$1
-    shift
-    local user
-    user=$(session_user)
-    if [ -z "$user" ]; then
-        log "no session user for: $*"
-        return 1
+    # The apply path refreshes the status file on every step line, until the
+    # final success/failed write sets STATE_FINAL. The starter writes its own
+    # starting record before the unit exists.
+    if [ "$APPLY" = 1 ] && [ "$STATE_FINAL" = 0 ]; then
+        case "$msg" in
+        "step start: "* | "step finish: "* | "step fail: "* | "step: "*)
+            write_state working "$msg" "$HOLDER_DETAIL"
+            ;;
+        esac
     fi
-    local user_uid
-    user_uid=$(timeout 5 id -u "$user" 2>/dev/null) || return 1
-    timeout "$secs" sudo -u "$user" env \
-        XDG_RUNTIME_DIR="/run/user/$user_uid" \
-        DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$user_uid/bus" \
-        "$@"
 }
 
-notify_mode() {
-    local msg=$1
-    run_user_cmd 10 notify-send "Power Mode" "$msg" --expire-time=2000 >/dev/null 2>&1 || true
+write_state() {
+    # One root-written, user-readable file; temp+mv keeps a reader from
+    # seeing a half-written record. Newlines are folded so a value can never
+    # inject another field.
+    local st=$1
+    local step=$2
+    local detail=$3
+    step=${step//$'\n'/ }
+    detail=${detail//$'\n'/ }
+    local ts
+    ts=$(timeout 5 date -u +%Y-%m-%dT%H:%M:%SZ 2>/dev/null) || ts=${EPOCHSECONDS:-0}
+    local tmp="${STATE_FILE}.tmp.$$"
+    {
+        printf 'mode=%s\n' "${MODE:-none}"
+        printf 'state=%s\n' "$st"
+        printf 'step=%s\n' "$step"
+        printf 'detail=%s\n' "$detail"
+        printf 'present=%s\n' "${ACTUAL_PRESENT:-0}"
+        printf 'driver=%s\n' "${ACTUAL_DRIVER:-none}"
+        printf 'runtime_pm=%s\n' "${ACTUAL_PM:-none}"
+        printf 'nvidia_smi=%s\n' "${ACTUAL_SMI:-unknown}"
+        printf 'timestamp=%s\n' "$ts"
+    } >"$tmp" 2>/dev/null || {
+        rm -f "$tmp" 2>/dev/null || true
+        printf 'power.sh[%s]: could not write state file %s\n' "${MODE:-none}" "$STATE_FILE" >&2
+        return 1
+    }
+    chmod 0644 "$tmp" 2>/dev/null || true
+    mv -f "$tmp" "$STATE_FILE" 2>/dev/null || {
+        rm -f "$tmp" 2>/dev/null || true
+        printf 'power.sh[%s]: could not replace state file %s\n' "${MODE:-none}" "$STATE_FILE" >&2
+        return 1
+    }
 }
 
 read_trim() {
@@ -143,7 +167,9 @@ refresh_smi() {
     fi
     local out
     out=$(timeout 10 "$bin" -L 2>/dev/null) || out=
-    if [ -n "$out" ]; then
+    # A live driver prints one "GPU <n>: ..." line per card. "No devices were
+    # found" on stdout is not a device, so match the line shape.
+    if [ -n "$out" ] && printf '%s\n' "$out" | grep -q '^GPU '; then
         ACTUAL_SMI=ok
         return 0
     fi
@@ -170,21 +196,6 @@ read_actual() {
     log "actual state: present=$ACTUAL_PRESENT driver=${ACTUAL_DRIVER:-none} runtime_pm=${ACTUAL_PM:-none} nvidia-smi=$ACTUAL_SMI"
 }
 
-write_state() {
-    local result=$1
-    local ts
-    ts=$(timeout 5 date -u +%Y-%m-%dT%H:%M:%SZ 2>/dev/null) || ts=$EPOCHSECONDS
-    {
-        printf 'mode=%s\n' "$MODE"
-        printf 'result=%s\n' "$result"
-        printf 'present=%s\n' "$ACTUAL_PRESENT"
-        printf 'driver=%s\n' "${ACTUAL_DRIVER:-none}"
-        printf 'runtime_pm=%s\n' "${ACTUAL_PM:-none}"
-        printf 'nvidia_smi=%s\n' "$ACTUAL_SMI"
-        printf 'timestamp=%s\n' "$ts"
-    } >"$STATE_FILE" 2>/dev/null || log "could not write state file $STATE_FILE"
-}
-
 render_node() {
     # The NVIDIA render node, resolved through the PCI by-path link. The
     # renderD number is created by the kernel and moves when devices come
@@ -204,17 +215,22 @@ scan_holders() {
     RDD_HOLDERS=
     local node
     node=$(render_node) || node=
-    local fd target pid comm seen=' '
-    for fd in "$PROC_ROOT"/*/fd/*; do
-        [ -L "$fd" ] || continue
-        target=$(readlink "$fd" 2>/dev/null || true)
-        case "$target" in
-        "/dev/dri/$node" | /dev/nvidia*)
-            ;;
-        *)
-            continue
-            ;;
-        esac
+    # One find process over every pid's fd directory. The old loop forked
+    # readlink once per open fd (~3300 fds on a desktop), which spent 6-12
+    # seconds in kernel-time on a keypress; find matches the symlink targets
+    # itself with no per-fd process.
+    local out
+    if [ -n "$node" ]; then
+        out=$(timeout 5 find "$PROC_ROOT"/[0-9]*/fd -mindepth 1 -maxdepth 1 -type l \
+            \( -lname '/dev/nvidia*' -o -lname "/dev/dri/$node" \) \
+            -printf '%p\n' 2>/dev/null || true)
+    else
+        out=$(timeout 5 find "$PROC_ROOT"/[0-9]*/fd -mindepth 1 -maxdepth 1 -type l \
+            -lname '/dev/nvidia*' -printf '%p\n' 2>/dev/null || true)
+    fi
+    local fd pid comm seen=' '
+    while IFS= read -r fd; do
+        [ -n "$fd" ] || continue
         pid=${fd#"$PROC_ROOT"/}
         pid=${pid%%/*}
         case "$seen" in
@@ -227,12 +243,13 @@ scan_holders() {
         # the fd links under a zombie read empty, so this never fires live.
         pid_alive "$pid" || continue
         comm=$(read_trim "$PROC_ROOT/$pid/comm")
+        [ -n "$comm" ] || comm=unknown
         if [ "$comm" = "RDD Process" ]; then
-            RDD_HOLDERS="$RDD_HOLDERS $pid"
+            RDD_HOLDERS="$RDD_HOLDERS $pid:$comm"
         else
             OTHER_HOLDERS="$OTHER_HOLDERS $pid:$comm"
         fi
-    done
+    done <<<"$out"
 }
 
 pid_alive() {
@@ -250,8 +267,9 @@ pid_alive() {
 }
 
 kill_rdd_holders() {
-    local pid
-    for pid in $RDD_HOLDERS; do
+    local entry pid
+    for entry in $RDD_HOLDERS; do
+        pid=${entry%%:*}
         log "step: kill known GPU holder pid $pid (RDD Process)"
         kill "$pid" 2>/dev/null || true
     done
@@ -259,7 +277,8 @@ kill_rdd_holders() {
     local i=0
     while [ "$i" -lt "$HOLDER_POLLS" ]; do
         local any_alive=0
-        for pid in $RDD_HOLDERS; do
+        for entry in $RDD_HOLDERS; do
+            pid=${entry%%:*}
             if pid_alive "$pid" && [ -e "$PROC_ROOT/$pid/comm" ]; then
                 any_alive=1
             fi
@@ -273,20 +292,25 @@ kill_rdd_holders() {
 }
 
 preflight_holders() {
+    HOLDER_DETAIL=
     log "step start: GPU holder preflight"
     scan_holders
     if [ -n "$OTHER_HOLDERS" ]; then
         # Refuse unchanged: no CPU change, no power change, voxtype keeps
         # running, and no process outside the known list is ever signalled.
+        HOLDER_DETAIL="other holders:$OTHER_HOLDERS"
         log "step fail: holder preflight refused, other holders:$OTHER_HOLDERS"
         return 1
     fi
     if [ -n "$RDD_HOLDERS" ]; then
+        local rdd_detail=$RDD_HOLDERS
         if ! kill_rdd_holders; then
+            HOLDER_DETAIL="RDD holders:$rdd_detail"
             return 1
         fi
         scan_holders
         if [ -n "$OTHER_HOLDERS$RDD_HOLDERS" ]; then
+            HOLDER_DETAIL="remaining holders:$OTHER_HOLDERS$RDD_HOLDERS"
             log "step fail: holder preflight refused after RDD kill, remaining:$OTHER_HOLDERS$RDD_HOLDERS"
             return 1
         fi
@@ -366,6 +390,18 @@ poll_driver_nvidia() {
     return 1
 }
 
+poll_driver_unbound() {
+    local polls=$1
+    local i=0
+    while [ "$i" -le "$polls" ]; do
+        driver_is_nvidia || return 0
+        [ "$i" = "$polls" ] && break
+        sleep 0.5
+        i=$((i + 1))
+    done
+    return 1
+}
+
 ensure_bound() {
     if driver_is_nvidia; then
         log "step finish: GPU already bound to nvidia"
@@ -410,6 +446,42 @@ ensure_bound() {
         attempt=$((attempt + 1))
     done
     return 1
+}
+
+unbind_gpu() {
+    UNBIND_ERROR=
+    # Bounded in three places: the sysfs write has its timeout, the driver
+    # link poll has BIND_POLLS half-second sleeps, and nvidia-smi has its own
+    # timeout inside refresh_smi. Any refusal or mismatch reports why and
+    # leaves the failure to finish_failed, never a success claim.
+    log "step start: GPU unbind from nvidia"
+    if ! driver_is_nvidia; then
+        log "step: GPU already unbound from nvidia"
+    else
+        if [ ! -e "$NVIDIA_UNBIND_PATH" ]; then
+            UNBIND_ERROR="$NVIDIA_UNBIND_PATH does not exist"
+            log "step fail: $UNBIND_ERROR"
+            return 1
+        fi
+        log "step: write $GPU_PCI_ID to $NVIDIA_UNBIND_PATH"
+        if ! write_sysfs "$NVIDIA_UNBIND_PATH" "$GPU_PCI_ID"; then
+            UNBIND_ERROR="unbind write to $NVIDIA_UNBIND_PATH refused or timed out"
+            log "step fail: $UNBIND_ERROR"
+            return 1
+        fi
+        if ! poll_driver_unbound "$BIND_POLLS"; then
+            UNBIND_ERROR="driver link stayed on nvidia after the unbind write"
+            log "step fail: $UNBIND_ERROR"
+            return 1
+        fi
+    fi
+    if refresh_smi; then
+        UNBIND_ERROR="nvidia-smi still sees a device after unbind"
+        log "step fail: $UNBIND_ERROR"
+        return 1
+    fi
+    log "step finish: GPU unbound from nvidia and nvidia-smi sees no device"
+    return 0
 }
 
 ensure_modules() {
@@ -469,18 +541,18 @@ cpu_profile() {
 
 finish_failed() {
     local reason=$1
+    STATE_FINAL=1
     read_actual
-    write_state degraded
+    write_state failed "switch failed" "$reason"
     log "fail: $reason"
-    notify_mode "Switch to $MODE failed: $reason"
     exit 1
 }
 
 finish_success() {
+    STATE_FINAL=1
     read_actual
-    write_state success
+    write_state success "switched to $MODE" "mode=$MODE"
     log "finish: switched to $MODE"
-    notify_mode "Switched to $MODE mode"
     exit 0
 }
 
@@ -491,13 +563,13 @@ apply_powersave() {
         finish_failed "GPU $GPU_PCI_ID is not present in sysfs"
     fi
     if ! preflight_holders; then
-        finish_failed "GPU holder preflight refused the switch"
+        finish_failed "GPU holder preflight refused (${HOLDER_DETAIL# })"
     fi
     if ! cpu_profile "$mode"; then
         finish_failed "auto-cpufreq failed"
     fi
-    if ! set_runtime_pm auto; then
-        finish_failed "runtime PM did not settle to auto"
+    if ! unbind_gpu; then
+        finish_failed "GPU unbind failed: ${UNBIND_ERROR:-unknown reason}"
     fi
     finish_success
 }
@@ -534,9 +606,11 @@ apply_performance() {
 apply_mode() {
     case "$MODE" in
     powersave | ultra-powersave)
+        log "step start: applying mode $MODE"
         apply_powersave "$MODE"
         ;;
     performance)
+        log "step start: applying mode performance"
         apply_performance
         ;;
     *)
@@ -556,16 +630,18 @@ start_mode() {
         ;;
     esac
     local unit="power-mode@$MODE.service"
-    log "step start: start $unit through systemctl"
-    # The unit carries TimeoutStartSec. This bound only stops the starter
-    # from waiting past the unit's own timeout.
-    if timeout 100 systemctl start "$unit" >/dev/null 2>&1; then
-        log "step finish: $unit succeeded"
+    # The status record lands before the unit can start, so the pill shows the
+    # mode immediately and a watcher never sees a switch without it.
+    write_state starting "queued $unit" "waiting for systemd"
+    log "step start: start $unit through systemctl --no-block"
+    timeout 10 systemctl start --no-block "$unit" >/dev/null 2>&1
+    local rc=$?
+    if [ "$rc" = 0 ]; then
+        log "step finish: $unit queued"
         exit 0
     fi
-    local rc=$?
-    log "step fail: $unit failed or timed out (rc=$rc)"
-    notify_mode "Switch to $MODE failed; see journalctl -u $unit"
+    log "step fail: $unit could not be queued (rc=$rc)"
+    write_state failed "could not queue $unit" "systemctl start --no-block exited $rc"
     exit 1
 }
 

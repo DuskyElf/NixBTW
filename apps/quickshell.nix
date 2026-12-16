@@ -1,8 +1,8 @@
 # The wallpaper overlay (clock, photo caption, dim timer readout), the
 # dictation vocabulary editor, the notification daemon with its popup stack and
-# history, and the OSD bars for the brightness, volume, screenpad, and
-# temperature keys. Source lives in apps/quickshell/, linked live by this
-# module.
+# history, the OSD bars for the brightness, volume, screenpad, and temperature
+# keys, and the bottom-center power mode pill watching /run/power-mode.state.
+# Source lives in apps/quickshell/, linked live by this module.
 {
   config,
   hostConfig,

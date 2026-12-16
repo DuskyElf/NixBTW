@@ -106,8 +106,7 @@
     env.WLR_DRM_NO_MODIFIERS = "1";
 
     # Draw on the iGPU only. The dGPU is a render node niri must not touch;
-    # power.sh leaves it bound in every mode (runtime PM in powersave), and
-    # its absence is not an error.
+    # powersave unbinds the nvidia driver, and its absence is not an error.
     render = {
       primary = "/dev/dri/by-path/pci-0000:00:02.0-render";
       ignore = "/dev/dri/by-path/pci-0000:01:00.0-render";
@@ -127,8 +126,8 @@
       chargeLimit = 80;
     };
 
-    # RTX 2060, 6 GB: 16k context is what fits, and llm-lab warns when the dGPU
-    # is removed by a powersave mode.
+    # RTX 2060, 6 GB: 16k context is what fits, and llm-lab warns when a
+    # powersave mode unbinds the dGPU.
     gpu = {
       cuda = true;
       contextLength = 16384;

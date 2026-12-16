@@ -3,11 +3,13 @@
 # or auto-cpufreq: every scenario runs in a mount namespace (unshare -rm)
 # with a fake sysfs, a fake /proc, a fake /dev/dri/by-path, and PATH stubs
 # for sudo, systemctl, auto-cpufreq, notify-send, logger, lsmod, nvidia-smi,
-# and modprobe. Every stub call is logged and the tests assert on that log.
-# The systemctl stub stands in for the systemd job manager: a system
-# "start power-mode@<mode>.service" runs the --apply path under a lock, the
-# way systemd serializes unit jobs, and the unit's Conflicts= is asserted
-# separately against apps/power.nix.
+# modprobe, and tee (the tee stub also simulates the kernel effect of writing
+# nvidia/unbind or nvidia/bind on the fake device's driver link). Every stub
+# call is logged and the tests assert on that log. The systemctl stub stands
+# in for the systemd job manager: a system
+# "start --no-block power-mode@<mode>.service" snapshots the status file before
+# running the --apply path under a lock, the way systemd serializes unit jobs,
+# and the unit's Conflicts= is asserted separately against apps/power.nix.
 #
 # Mount order matters. mount(8) needs the real /proc/self/exe to bind over
 # sysfs, so the sysfs binds happen first and the fake /proc bind goes last.
@@ -17,7 +19,7 @@
 #
 # Run: apps/power/test-power.sh  (about a minute: the hanging-stub scenario
 # spends the script's real 30 second auto-cpufreq timeout, and the unbound
-# scenario spends its bounded bind retries.)
+# and mismatch scenarios spend their bounded bind/unbind poll windows.)
 
 set -uo pipefail
 
@@ -155,14 +157,23 @@ if [ "$user" = 1 ]; then
         ;;
     esac
 fi
-# System start: emulate the systemd job manager. Run the apply path under a
-# lock so two presses never overlap, and log the unit start and finish.
+if [ -f "$STUB_STATE/fail_start" ]; then
+    exit 1
+fi
+# System start: emulate the systemd job manager. Snapshot the status file the
+# starter wrote before the unit runs, then run the apply path under a lock so
+# two presses never overlap, and log the unit start and finish.
 unit=
+no_block=0
 for a in "$@"; do
     case "$a" in
+    --no-block) no_block=1 ;;
     power-mode@*.service) unit=$a ;;
     esac
 done
+if [ -n "${POWER_MODE_STATE_FILE:-}" ] && [ -f "$POWER_MODE_STATE_FILE" ]; then
+    cp "$POWER_MODE_STATE_FILE" "$STUB_STATE/state_at_start" 2>/dev/null || true
+fi
 mode=${unit#power-mode@}
 mode=${mode%.service}
 exec 9>>"$STUB_STATE/systemd.lock"
@@ -171,12 +182,17 @@ printf 'systemd-start %s\n' "$mode" >>"$STUB_LOG"
 "$POWER_SH" --apply "$mode" >>"$STUB_STATE/apply.out" 2>>"$STUB_STATE/apply.err"
 rc=$?
 printf 'systemd-done %s rc=%s\n' "$mode" "$rc" >>"$STUB_LOG"
+# --no-block returns once the job is queued, not when the unit finishes.
+if [ "$no_block" = 1 ]; then exit 0; fi
 exit "$rc"
 STUB
 
 write_stub auto-cpufreq <<'STUB'
 #!/usr/bin/env bash
 printf 'auto-cpufreq %s\n' "$*" >>"$STUB_LOG"
+if [ -n "${POWER_MODE_STATE_FILE:-}" ] && [ -f "$POWER_MODE_STATE_FILE" ]; then
+    cp "$POWER_MODE_STATE_FILE" "$STUB_STATE/state_at_cpu" 2>/dev/null || true
+fi
 exec 9>>"$STUB_STATE/cpu.lock"
 flock 9
 cur=$(cat "$STUB_STATE/cpu.cur" 2>/dev/null || echo 0)
@@ -219,8 +235,42 @@ write_stub nvidia-smi <<'STUB'
 #!/usr/bin/env bash
 printf 'nvidia-smi %s\n' "$*" >>"$STUB_LOG"
 if [ -f "$STUB_STATE/smi_fail" ]; then exit 1; fi
+if [ ! -L "$FAKE_DEVICE_DIR/driver" ]; then
+    echo "No devices were found"
+    exit 6
+fi
 echo "GPU 0: NVIDIA Fake (UUID: GPU-00000000-0000-0000-0000-000000000000)"
 exit 0
+STUB
+
+write_stub tee <<'STUB'
+#!/usr/bin/env bash
+printf 'tee %s\n' "$*" >>"$STUB_LOG"
+path=$1
+[ "$#" -gt 1 ] && path=${@: -1}
+case "$path" in
+*/drivers/nvidia/unbind)
+    if [ -f "$STUB_STATE/busy_unbind" ]; then
+        cat >/dev/null
+        echo "tee: $path: Device or resource busy" >&2
+        exit 1
+    fi
+    cat >"$path" || exit 1
+    if [ -f "$STUB_STATE/unbind_no_effect" ]; then exit 0; fi
+    if [ "$(cat "$path")" = "0000:01:00.0" ]; then
+        rm -f "$FAKE_DEVICE_DIR/driver"
+    fi
+    exit 0
+    ;;
+*/drivers/nvidia/bind)
+    cat >"$path" || exit 1
+    if [ -f "$STUB_STATE/bind_auto" ] && [ "$(cat "$path")" = "0000:01:00.0" ]; then
+        ln -sfn ../../../bus/pci/drivers/nvidia "$FAKE_DEVICE_DIR/driver"
+    fi
+    exit 0
+    ;;
+esac
+cat >"$path"
 STUB
 
 write_stub modprobe <<'STUB'
@@ -257,6 +307,7 @@ prepare() {
     : >"$SCEN/device/remove"
     printf 'on\n' >"$SCEN/device/power/control"
     : >"$SCEN/drivers/nvidia/bind"
+    : >"$SCEN/drivers/nvidia/unbind"
     : >"$SCEN/rescan"
     ln -sfn ../../../bus/pci/drivers/nvidia "$SCEN/device/driver"
     ln -sfn ../../renderD137 "$SCEN/by-path/pci-0000:01:00.0-render"
@@ -296,8 +347,11 @@ check perf-bound "voxtype restart never called" not_contains "$SCEN/stub.log" "r
 check perf-bound "voxtype still on" voxtype_active
 check perf-bound "no modprobe call" not_contains "$SCEN/stub.log" "modprobe "
 check perf-bound "no remove or rescan write" no_remove_write
-check perf-bound "state success" contains "$SCEN/state.txt" "result=success"
-check perf-bound "success notified" contains "$SCEN/stub.log" "notify-send Power Mode Switched to performance mode"
+check perf-bound "state success" contains "$SCEN/state.txt" "state=success"
+check perf-bound "status carries mode and driver" bash -c "grep -q '^mode=performance$' '$SCEN/state.txt' && grep -q '^driver=nvidia$' '$SCEN/state.txt'"
+check perf-bound "working status written during a step" bash -c "grep -q '^state=working$' '$SCEN/stubstate/state_at_cpu' && grep -q 'auto-cpufreq' '$SCEN/stubstate/state_at_cpu'"
+check perf-bound "status file is world readable" test "$(stat -c %a "$SCEN/state.txt")" = 644
+check perf-bound "no notify-send call" not_contains "$SCEN/stub.log" "notify-send"
 
 echo "== performance: present but unbound, bind never lands =="
 prepare perf-unbound
@@ -308,8 +362,9 @@ check perf-unbound "bind write attempted with the PCI id" file_is "$SCEN/drivers
 check perf-unbound "voxtype start never called" not_contains "$SCEN/stub.log" "restart voxtype"
 check perf-unbound "voxtype stays off" voxtype_inactive
 check perf-unbound "no remove or rescan write" no_remove_write
-check perf-unbound "state degraded" contains "$SCEN/state.txt" "result=degraded"
-check perf-unbound "failure notified" contains "$SCEN/stub.log" "notify-send Power Mode Switch to performance failed"
+check perf-unbound "state failed" contains "$SCEN/state.txt" "state=failed"
+check perf-unbound "detail explains the bind failure" contains "$SCEN/state.txt" "not bound to nvidia"
+check perf-unbound "no notify-send call" not_contains "$SCEN/stub.log" "notify-send"
 
 echo "== performance: present, unbound, modules missing, load binds it =="
 prepare perf-load
@@ -323,17 +378,22 @@ check perf-load "voxtype restart never called" not_contains "$SCEN/stub.log" "re
 check perf-load "voxtype still on" voxtype_active
 check perf-load "no remove or rescan write" no_remove_write
 
-echo "== powersave: writes runtime PM auto and verifies =="
-prepare powersave-pm
+echo "== powersave: unbinds nvidia driver and verifies nvidia-smi sees no device =="
+prepare powersave-unbind
 : >"$SCEN/stubstate/voxtype_active"
 run_scen apply powersave
-check powersave-pm "rc 0" rc_is 0
-check powersave-pm "runtime PM reads auto" file_is "$SCEN/device/power/control" "auto"
-check powersave-pm "voxtype stop never called" not_contains "$SCEN/stub.log" "stop voxtype"
-check powersave-pm "voxtype still on" voxtype_active
-check powersave-pm "cpu reset called" contains "$SCEN/stub.log" "auto-cpufreq --force reset"
-check powersave-pm "no remove or rescan write" no_remove_write
-check powersave-pm "state success" contains "$SCEN/state.txt" "result=success"
+check powersave-unbind "rc 0" rc_is 0
+check powersave-unbind "unbind got the PCI id" file_is "$SCEN/drivers/nvidia/unbind" "0000:01:00.0"
+check powersave-unbind "driver link is gone" bash -c "[ ! -L '$SCEN/device/driver' ]"
+check powersave-unbind "runtime PM claim dropped (stays on)" file_is "$SCEN/device/power/control" "on"
+check powersave-unbind "voxtype stop never called" not_contains "$SCEN/stub.log" "stop voxtype"
+check powersave-unbind "voxtype still on" voxtype_active
+check powersave-unbind "cpu reset called" contains "$SCEN/stub.log" "auto-cpufreq --force reset"
+check powersave-unbind "no remove or rescan write" no_remove_write
+check powersave-unbind "state success" contains "$SCEN/state.txt" "state=success"
+check powersave-unbind "state records unbound driver" bash -c "grep -q '^driver=none$' '$SCEN/state.txt' && grep -q '^nvidia_smi=fail$' '$SCEN/state.txt'"
+check powersave-unbind "working status written at a step" bash -c "grep -q '^state=working$' '$SCEN/stubstate/state_at_cpu' && grep -q auto-cpufreq '$SCEN/stubstate/state_at_cpu'"
+check powersave-unbind "no notify-send call" not_contains "$SCEN/stub.log" "notify-send"
 
 echo "== powersave: refuses unchanged while another holder holds the card =="
 prepare powersave-refuse
@@ -348,8 +408,12 @@ check powersave-refuse "rc nonzero" rc_is 1
 check powersave-refuse "voxtype stop never called" not_contains "$SCEN/stub.log" "stop voxtype"
 check powersave-refuse "cpu never touched" not_contains "$SCEN/stub.log" "auto-cpufreq "
 check powersave-refuse "runtime PM unchanged" file_is "$SCEN/device/power/control" "on"
+check powersave-refuse "unbind not written" bash -c "[ ! -s '$SCEN/drivers/nvidia/unbind' ]"
 check powersave-refuse "voxtype still on" voxtype_active
-check powersave-refuse "state degraded" contains "$SCEN/state.txt" "result=degraded"
+check powersave-refuse "state failed" contains "$SCEN/state.txt" "state=failed"
+check powersave-refuse "failure detail names holder pid and comm" contains "$SCEN/state.txt" "$holder_pid:ollama"
+check powersave-refuse "other holder still alive" bash -c "kill -0 $holder_pid 2>/dev/null"
+check powersave-refuse "no notify-send call" not_contains "$SCEN/stub.log" "notify-send"
 kill "$holder_pid" 2>/dev/null || true
 
 echo "== powersave: kills the known RDD holder and waits for exit =="
@@ -365,8 +429,78 @@ check powersave-rdd "rc 0" rc_is 0
 check powersave-rdd "holder pid dead" bash -c "! kill -0 $rdd_pid 2>/dev/null"
 check powersave-rdd "voxtype stop never called" not_contains "$SCEN/stub.log" "stop voxtype"
 check powersave-rdd "voxtype still on" voxtype_active
-check powersave-rdd "runtime PM reads auto" file_is "$SCEN/device/power/control" "auto"
+check powersave-rdd "driver unbound after RDD kill" bash -c "[ ! -L '$SCEN/device/driver' ]"
+check powersave-rdd "state success" contains "$SCEN/state.txt" "state=success"
 kill "$rdd_pid" 2>/dev/null || true
+
+echo "== powersave: unbind refusal fails degraded and does not claim success =="
+prepare powersave-busy
+: >"$SCEN/stubstate/busy_unbind"
+: >"$SCEN/stubstate/voxtype_active"
+run_scen apply powersave
+check powersave-busy "rc nonzero" rc_is 1
+check powersave-busy "state failed" contains "$SCEN/state.txt" "state=failed"
+check powersave-busy "detail mentions unbind refusal" contains "$SCEN/state.txt" "refused or timed out"
+check powersave-busy "driver link still present" bash -c "[ -L '$SCEN/device/driver' ]"
+check powersave-busy "no success record" not_contains "$SCEN/state.txt" "state=success"
+check powersave-busy "voxtype still on" voxtype_active
+check powersave-busy "no notify-send call" not_contains "$SCEN/stub.log" "notify-send"
+
+echo "== powersave: unbind write lands but driver link stays, fails degraded =="
+prepare powersave-stuck
+: >"$SCEN/stubstate/unbind_no_effect"
+run_scen apply powersave
+check powersave-stuck "rc nonzero" rc_is 1
+check powersave-stuck "state failed" contains "$SCEN/state.txt" "state=failed"
+check powersave-stuck "detail says driver link stayed" contains "$SCEN/state.txt" "driver link stayed on nvidia"
+check powersave-stuck "no success record" not_contains "$SCEN/state.txt" "state=success"
+check powersave-stuck "driver link still present" bash -c "[ -L '$SCEN/device/driver' ]"
+
+echo "== ultra-powersave: cpu powersave and driver unbind =="
+prepare ultra-unbind
+: >"$SCEN/stubstate/voxtype_active"
+run_scen apply ultra-powersave
+check ultra-unbind "rc 0" rc_is 0
+check ultra-unbind "cpu powersave called" contains "$SCEN/stub.log" "auto-cpufreq --force powersave"
+check ultra-unbind "driver unbound" bash -c "[ ! -L '$SCEN/device/driver' ]"
+check ultra-unbind "unbind got the PCI id" file_is "$SCEN/drivers/nvidia/unbind" "0000:01:00.0"
+check ultra-unbind "state success" contains "$SCEN/state.txt" "state=success"
+
+echo "== powersave unbind then performance rebind through the bind path =="
+prepare powersave-rebind
+run_scen apply powersave
+check powersave-rebind "powersave rc 0" rc_is 0
+check powersave-rebind "driver unbound" bash -c "[ ! -L '$SCEN/device/driver' ]"
+: >"$SCEN/stubstate/bind_auto"
+run_scen apply performance
+check powersave-rebind "performance rc 0" rc_is 0
+check powersave-rebind "bind got the PCI id" file_is "$SCEN/drivers/nvidia/bind" "0000:01:00.0"
+check powersave-rebind "driver bound to nvidia" bash -c "[ -L '$SCEN/device/driver' ]"
+check powersave-rebind "runtime PM on" file_is "$SCEN/device/power/control" "on"
+check powersave-rebind "state success" contains "$SCEN/state.txt" "state=success"
+check powersave-rebind "state driver nvidia" contains "$SCEN/state.txt" "driver=nvidia"
+check powersave-rebind "modules stayed loaded, no modprobe" not_contains "$SCEN/stub.log" "modprobe "
+check powersave-rebind "no remove or rescan write" no_remove_write
+
+echo "== starter: writes starting before the unit and queues with --no-block =="
+prepare starter-start
+run_scen start performance
+check starter-start "rc 0" rc_is 0
+check starter-start "systemctl called with --no-block" contains "$SCEN/stub.log" "systemctl start --no-block power-mode@performance.service"
+check starter-start "state before unit was starting with mode" bash -c "grep -q '^state=starting$' '$SCEN/stubstate/state_at_start' && grep -q '^mode=performance$' '$SCEN/stubstate/state_at_start'"
+check starter-start "unit applied to success" contains "$SCEN/state.txt" "state=success"
+check starter-start "no notify-send call" not_contains "$SCEN/stub.log" "notify-send"
+
+echo "== starter: refused queue writes failed status with mode =="
+prepare starter-fail
+: >"$SCEN/stubstate/fail_start"
+run_scen start powersave
+check starter-fail "rc nonzero" rc_is 1
+check starter-fail "state failed, mode preserved" bash -c "grep -q '^state=failed$' '$SCEN/state.txt' && grep -q '^mode=powersave$' '$SCEN/state.txt'"
+check starter-fail "step names the queue failure" contains "$SCEN/state.txt" "could not queue"
+check starter-fail "detail names systemctl exit" contains "$SCEN/state.txt" "exited 1"
+check starter-fail "apply never ran" not_contains "$SCEN/stub.log" "systemd-start"
+check starter-fail "no notify-send call" not_contains "$SCEN/stub.log" "notify-send"
 
 echo "== hanging auto-cpufreq: degraded, nonzero, voxtype left as seeded =="
 prepare perf-hang
@@ -379,8 +513,9 @@ check perf-hang "rc nonzero" rc_is 1
 check perf-hang "voxtype start never called" not_contains "$SCEN/stub.log" "restart voxtype"
 check perf-hang "voxtype stop never called" not_contains "$SCEN/stub.log" "stop voxtype"
 check perf-hang "voxtype still on" voxtype_active
-check perf-hang "state degraded" contains "$SCEN/state.txt" "result=degraded"
+check perf-hang "state failed" contains "$SCEN/state.txt" "state=failed"
 check perf-hang "no remove or rescan write" no_remove_write
+check perf-hang "no notify-send call" not_contains "$SCEN/stub.log" "notify-send"
 if [ "$hang_elapsed" -ge 25 ] && [ "$hang_elapsed" -lt 50 ]; then
     ok perf-hang "ended near the 30s timeout (${hang_elapsed}s)"
 else
@@ -390,6 +525,7 @@ fi
 echo "== concurrent presses through the starter: one switch at a time =="
 prepare concurrent
 printf 'auto\n' >"$SCEN/device/power/control"
+: >"$SCEN/stubstate/bind_auto"
 : >"$SCEN/stubstate/voxtype_active"
 STUB_CPU_SLEEP=2 run_scen concurrent
 check concurrent "first press rc 0" file_is "$SCEN/rc1" "0"
@@ -414,6 +550,13 @@ check unit "no PCI remove path in script" not_contains "$POWER_SH" "/remove"
 check unit "no rescan path in script" not_contains "$POWER_SH" "/rescan"
 check unit "no modprobe unload in script" not_contains "$POWER_SH" "modprobe -r"
 check unit "no hardcoded renderD number in script" bash -c "! grep -Eq 'renderD[0-9]' '$POWER_SH'"
+check unit "findutils runtime input" grep -q "pkgs.findutils" "$SCRIPT_DIR/../power.nix"
+check unit "no libnotify runtime input" bash -c "! grep -q 'pkgs.libnotify' '$SCRIPT_DIR/../power.nix'"
+check unit "no notify-send call in script" not_contains "$POWER_SH" "notify-send"
+check unit "starter uses systemctl --no-block" contains "$POWER_SH" "systemctl start --no-block"
+check unit "unbind path present" contains "$POWER_SH" "nvidia/unbind"
+check unit "fast find scan present" contains "$POWER_SH" "-lname '/dev/nvidia*'"
+check unit "write_state is atomic via mv" contains "$POWER_SH" 'mv -f "$tmp" "$STATE_FILE"'
 
 printf '\n%d passed, %d failed\n' "$PASS" "$FAIL"
 [ "$FAIL" = 0 ]

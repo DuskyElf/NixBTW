@@ -203,7 +203,7 @@ in
     };
 
     # The dGPU is optional. power.sh never removes the PCI device or unloads
-    # the modules: powersave stops GPU holders and sets runtime PM auto,
+    # the modules: powersave stops GPU holders and unbinds the nvidia driver,
     # performance reconciles the bound state and reloads any missing module.
     # A missing nvidia module is a power mode, not a broken config.
     nvidia = {
