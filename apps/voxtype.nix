@@ -154,6 +154,16 @@ assert lib.assertMsg (builtins.pathExists (osdQml + "/shell.qml")) (
       streaming = {
         type_partials = true;
         revision_mode = false;
+        # Silence gate: the sliding window re-transcribes the whole buffer
+        # every interval while its whole-buffer RMS is at or above
+        # min_speech_rms, so a silent room over the upstream 0.005 default
+        # burns a GPU pass per tick for nothing. 0.01 doubles that
+        # threshold amplitude (about -40 dBFS) and 1.5 s caps the waste
+        # when noise still crosses it, at the cost of slower partials.
+        # No clean idle-mic probe was available for stage 1, so stage 2
+        # re-measures RMS and GPU use during a silent dictation.
+        interval_secs = 1.5;
+        min_speech_rms = 0.01;
       };
 
       whisper = {
@@ -187,6 +197,28 @@ assert lib.assertMsg (builtins.pathExists (osdQml + "/shell.qml")) (
         # No Omarchy theme on this host; say so instead of relying on the
         # fallback.
         palette = "fallback";
+        # Parked bottom-right in a pill so dictation feedback stays out of
+        # the middle of the screen. Glow off removes the blurred shadow
+        # copy (a MultiEffect) from every frame, halo off removes its
+        # outline item. Both are upstream v1.3.2 frame keys.
+        position = "bottom-right";
+        layout = "pill";
+        frame = {
+          glow = false;
+          halo = false;
+        };
+        # One bars layer replaces the default scrolling waveform plus
+        # meter. In v1.3.2 the bars renderer ignores the layer source
+        # and draws ring peaks, so no vad or rms key is set here: bars
+        # sit near flat in silence because the peaks are near zero, and
+        # rise with speech. FrameAnimation still ticks while recording,
+        # so this lowers per-frame work, it does not stop the tick.
+        visual.layers = [
+          {
+            type = "bars";
+            source = "peak";
+          }
+        ];
       };
 
       # The OSD is the feedback; a notification per dictation would stack on
