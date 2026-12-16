@@ -1,40 +1,43 @@
-# Voice-to-text on Mod+Space, transcribed on the NVIDIA card through Vulkan.
+# Voice-to-text on Mod+Space, transcribed by Parakeet through ONNX on the CPU.
 #
 # The package is our nixpkgs fork build (DuskyElf/nixpkgs branch
-# voxtype-1.3.2-realtime, the voxtype-1.3.2-realtime pin) with vulkanSupport;
-# the upstream flake pinned to the same v1.3.2 tag supplies the Home Manager
-# module, model hash and Quickshell HUD tree.
+# voxtype-1.3.2-realtime, the voxtype-1.3.2-realtime pin) with vulkanSupport
+# and onnxSupport. Both matter. vulkanSupport alone adds gpu-vulkan, which
+# carries the parakeet GGUF client. That backend is batch only and cannot
+# stream. onnxSupport adds parakeet-load-dynamic, the ONNX backend the
+# cache-aware streaming pipeline runs on, plus the system onnxruntime it
+# loads. The upstream flake pinned to the same v1.3.2 tag supplies the Home
+# Manager module and the Quickshell HUD tree.
 #
 # The unit never starts at login. Mod+9 (power.sh performance) puts the dGPU
 # back on the bus and starts it; the powersave modes stop it before removing
-# the card. Without the card Whisper falls back to the CPU, where a short
-# clip takes minutes and cooks the package, so there is no autostart that can
-# go stale.
+# the card. Parakeet itself runs on the CPU and does not need the card. The
+# start flow stays as it was in this stage.
 #
-# Output is realtime streaming (whisper.streaming, a sliding window that
-# types stable partials live). Stock upstream drops the tail here: its stop
-# path disowns the typing surface before the backend drains, and
-# end_streaming only delivered the buffered text when nothing was typed
-# yet, so the last unconfirmed words from the end-of-stream flush never
-# reached the cursor. The fork carries `streaming-silent-suffix.patch`,
-# which tracks the text buffered silently after the disown (a silent
-# Replace correction against typed text is owed real backspaces) and
-# delivers just that suffix through the batch path at stop. Post-process
-# stays off: streaming cannot run a whole-transcript hook per segment.
+# Output is native realtime streaming. With parakeet.streaming on, voxtype
+# uses the parakeet-rs ParakeetUnified cache-aware pipeline and emits a
+# partial per chunk while recording. This replaces the Whisper sliding
+# window, which re-transcribed the whole buffer on every tick. The fork
+# still carries `streaming-silent-suffix.patch` for the stop path. Post-
+# process stays off: streaming cannot run a whole-transcript hook per
+# segment.
 #
-# Model: large-v3-turbo. At 1.6 GB it fits beside the desktop on the 6 GB card,
-# and its 4-layer decoder runs about eight times large-v3's speed at the same
-# accuracy. small.en is the fallback if VRAM gets tight, and it wants
-# context_window_optimization back on.
+# Model: parakeet-unified-en-0.6b, English only, 2660 MB. It is the only
+# entry in the pinned catalog with both english_only and
+# streaming_compatible set. The v3 family is multilingual and not
+# streaming compatible. Home Manager provisions no parakeet model. Its
+# model.name is Whisper only, so the model name lives in
+# settings.parakeet.model and resolves to
+# ~/.local/share/voxtype/models/parakeet-unified-en-0.6b. The download is a
+# stage 2 step (`voxtype setup --download --model parakeet-unified-en-0.6b`).
 #
-# Vocabulary: the prompt is a live file, not a setting here. The niri bind on
-# Mod+Shift+Space opens the Quickshell panel that edits
-# ~/.config/voxtype/vocabulary.txt, and voxtype-vocabulary.path re-renders the
-# daemon's config and restarts it, so a new term reaches the next recording
-# without a switch. Home Manager owns the template and the seed only; the list
-# is the user's file. The daemon runs with --config pointing at the rendered
-# copy so the store symlink stays declarative and `voxtype config set` cannot
-# overwrite the template.
+# Vocabulary: dropped under Parakeet. Parakeet takes no initial prompt, so
+# the live list in ~/.config/voxtype/vocabulary.txt no longer reaches the
+# model. The sync machinery below stays for now, because config-sync.py
+# fails without an initial_prompt line and ExecStartPre runs it before
+# every start. It now re-renders an inert Whisper prompt. Removing the
+# machinery belongs with the niri panel bind that edits the list, which is
+# outside this file.
 {
   config,
   lib,
@@ -45,7 +48,13 @@
   ...
 }:
 let
-  package = pkgs-voxtype-fork.voxtype.override { vulkanSupport = true; };
+  # onnxSupport is the load-bearing half for this config. Without it the
+  # derivation builds with gpu-vulkan only, and the streaming transcriber
+  # is compiled out. See the header.
+  package = pkgs-voxtype-fork.voxtype.override {
+    vulkanSupport = true;
+    onnxSupport = true;
+  };
 
   # The QML reads the daemon's state file and audio socket, so it has to come
   # from the same release as the binary. The input is pinned to the tag nixpkgs
@@ -56,8 +65,9 @@ let
 
   # The seed list lives here and is used only when the live file is absent, so
   # this is what a new install starts with; after that the list in
-  # ~/.config/voxtype/vocabulary.txt is the source of truth. Terms are what
-  # Whisper sees after the prefix, in this order.
+  # ~/.config/voxtype/vocabulary.txt is the source of truth. Terms now feed
+  # only the inert initial_prompt kept for the sync render. Parakeet never
+  # reads them. See the header.
   vocabulary = [
     "NixOS"
     "nixpkgs"
@@ -130,12 +140,15 @@ assert lib.assertMsg (builtins.pathExists (osdQml + "/shell.qml")) (
   # symlink at ~/.config/voxtype/config.toml is only the template; the daemon
   # reads the rendered copy in ~/.local/state, so `voxtype configure` or the
   # OSD's engine picker (both write the template path) cannot change the
-  # running daemon. The vocabulary list is the exception: it is live.
+  # running daemon. The vocabulary list still re-renders that copy through
+  # the sync script, but under Parakeet it changes nothing the model sees.
   programs.voxtype = {
     enable = true;
     inherit package;
-    engine = "whisper";
-    model.name = "large-v3-turbo";
+    engine = "parakeet";
+    # No model.name here. That option is Whisper only, and the module
+    # asserts against setting it for an ONNX engine. The Parakeet model is
+    # the name in settings.parakeet.model below.
     service.enable = true;
 
     settings = {
@@ -146,50 +159,33 @@ assert lib.assertMsg (builtins.pathExists (osdQml + "/shell.qml")) (
         mode = "toggle";
       };
 
-      # Realtime: stable partials type live at the cursor while recording.
-      # type_partials keeps the sliding window's committed deltas typing as
-      # they confirm; revision_mode stays off, so nothing already typed
-      # gets revised mid-sentence. The silent suffix left by the final
-      # flush at stop is delivered by the fork patch (see the header).
-      streaming = {
-        type_partials = true;
-        revision_mode = false;
-        # Silence gate: the sliding window re-transcribes the whole buffer
-        # every interval while its whole-buffer RMS is at or above
-        # min_speech_rms, so a silent room over the upstream 0.005 default
-        # burns a GPU pass per tick for nothing. 0.01 doubles that
-        # threshold amplitude (about -40 dBFS) and 1.5 s caps the waste
-        # when noise still crosses it, at the cost of slower partials.
-        # No clean idle-mic probe was available for stage 1, so stage 2
-        # re-measures RMS and GPU use during a silent dictation.
-        interval_secs = 1.5;
-        min_speech_rms = 0.01;
+      # Native streaming, not the Whisper sliding window. The old top-level
+      # [streaming] block (type_partials, revision_mode, interval_secs,
+      # min_speech_rms) tuned that sliding window only, so it is gone. It
+      # gated re-transcription on buffer RMS. Parakeet has no equivalent
+      # gate in its config. Stage 2 measures what silent chunks cost.
+      parakeet = {
+        # Bare name. The daemon resolves it inside
+        # ~/.local/share/voxtype/models/. See the header for why this
+        # model and not the v3 family.
+        model = "parakeet-unified-en-0.6b";
+        streaming = true;
+        # Upstream defaults, set here so stage 2 tuning starts from
+        # visible values: 0.5 s chunks, 1.5 s of left context, 0.5 s of
+        # right context (src/config/engines/parakeet.rs in v1.3.2).
+        streaming_chunk_secs = 0.5;
+        streaming_left_context_secs = 1.5;
+        streaming_right_context_secs = 0.5;
+        # Keep the model resident. Loading 2660 MB on a press would put
+        # the whole latency budget into the first chunk.
+        on_demand_loading = false;
       };
 
-      whisper = {
-        streaming = true;
-        language = "en";
-        # The unit exposes only the NVIDIA ICD, so device 0 is the card. With
-        # the card absent there are no Vulkan devices and whisper falls back to
-        # the CPU instead of picking the Intel iGPU.
-        gpu_device = 0;
-        # CPU threads are still used for the non-matmul parts.
-        threads = 16;
-        # Off: with the shortened context large-v3-turbo repeats phrases, and the
-        # full 1500-frame pass costs about 0.2s on the card. Turn it back on
-        # with a small model.
-        context_window_optimization = false;
-        # Keep the model resident; a reload on every press is the whole latency
-        # budget on this card.
-        on_demand_loading = false;
-        # Whisper treats this as preceding context, so it biases spelling and
-        # vocabulary toward the terms below. The config deliberately keeps no
-        # text.replacements table; a word that still comes out wrong needs a
-        # better prompt term or a larger model. The live list replaces this
-        # line in the rendered config; this value keeps the template valid and
-        # documents the seed.
-        initial_prompt = promptPrefix + lib.concatStringsSep ", " vocabulary;
-      };
+      # Inert under Parakeet. Kept only so config-sync.py can render the
+      # runtime copy in ExecStartPre. It requires exactly one
+      # initial_prompt line and fails loudly without one. The live
+      # vocabulary list still feeds this line, and Parakeet ignores it.
+      whisper.initial_prompt = promptPrefix + lib.concatStringsSep ", " vocabulary;
 
       osd = {
         enabled = true;
@@ -268,7 +264,9 @@ assert lib.assertMsg (builtins.pathExists (osdQml + "/shell.qml")) (
     # the other session units: a niri restart can rename the socket, and
     # without it wtype and the OSD child both fail silently. VK_DRIVER_FILES
     # pins the device index to the NVIDIA ICD, so a reordered Mesa driver list
-    # cannot silently move transcription to the iGPU.
+    # cannot silently move transcription to the iGPU. Parakeet runs on
+    # CPU through ONNX Runtime and ignores this. It stays from the
+    # Whisper setup until stage 2 decides the start flow.
     Service.Environment = [
       "WAYLAND_DISPLAY=${hostConfig.waylandDisplay}"
       "VOXTYPE_OSD_QML_PATH=${osdQml}"
