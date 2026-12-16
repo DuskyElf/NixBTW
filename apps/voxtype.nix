@@ -168,12 +168,18 @@ assert lib.assertMsg (builtins.pathExists (osdQml + "/shell.qml")) (
         # model and not the v3 family.
         model = "parakeet-unified-en-0.6b";
         streaming = true;
-        # Upstream defaults, set here so stage 2 tuning starts from
-        # visible values: 0.5 s chunks, 1.5 s of left context, 0.5 s of
-        # right context (src/config/engines/parakeet.rs in v1.3.2).
-        streaming_chunk_secs = 0.5;
-        streaming_left_context_secs = 1.5;
-        streaming_right_context_secs = 0.5;
+        # Nearest valid values to the voxtype defaults (0.5 s chunk,
+        # 1.5 s left, 0.5 s right). Those defaults fail load against
+        # the pinned parakeet-rs: it converts seconds to mel frames at
+        # 100 per second and requires each count divisible by 8.
+        # 0.5 and 1.5 give 50 and 150 frames. The values below give
+        # 56, 152, and 56 frames. Valid values must be multiples of
+        # 0.08 s. The daemon logs a divisible-by-8 config error and
+        # loads no model with the old values. See the stage 2 fix
+        # commit on top of 26e738b.
+        streaming_chunk_secs = 0.56;
+        streaming_left_context_secs = 1.52;
+        streaming_right_context_secs = 0.56;
         # Keep the model resident. Loading 2660 MB on a press would put
         # the whole latency budget into the first chunk.
         on_demand_loading = false;
