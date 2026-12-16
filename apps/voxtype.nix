@@ -1,13 +1,14 @@
 # Voice-to-text on Mod+Space, transcribed by Parakeet through ONNX on the CPU.
 #
 # The package is our nixpkgs fork build (DuskyElf/nixpkgs branch
-# voxtype-1.3.2-realtime, the voxtype-1.3.2-realtime pin) with vulkanSupport
-# and onnxSupport. Both matter. vulkanSupport alone adds gpu-vulkan, which
-# carries the parakeet GGUF client. That backend is batch only and cannot
-# stream. onnxSupport adds parakeet-load-dynamic, the ONNX backend the
+# voxtype-1.3.2-realtime, the voxtype-1.3.2-realtime pin) with
+# vulkanSupport. The fork package defaults onnxSupport to vulkanSupport,
+# so this build carries parakeet-load-dynamic, the ONNX backend the
 # cache-aware streaming pipeline runs on, plus the system onnxruntime it
-# loads. The upstream flake pinned to the same v1.3.2 tag supplies the Home
-# Manager module and the Quickshell HUD tree.
+# loads. That default matters. gpu-vulkan alone carries only the parakeet
+# GGUF client, which is batch only and cannot stream. The upstream flake
+# pinned to the same v1.3.2 tag supplies the Home Manager module and the
+# Quickshell HUD tree.
 #
 # The unit never starts at login. Mod+9 (power.sh performance) puts the dGPU
 # back on the bus and starts it; the powersave modes stop it before removing
@@ -48,13 +49,10 @@
   ...
 }:
 let
-  # onnxSupport is the load-bearing half for this config. Without it the
-  # derivation builds with gpu-vulkan only, and the streaming transcriber
-  # is compiled out. See the header.
-  package = pkgs-voxtype-fork.voxtype.override {
-    vulkanSupport = true;
-    onnxSupport = true;
-  };
+  # vulkanSupport only, on purpose. The fork package defaults
+  # onnxSupport to vulkanSupport, so this override already builds the
+  # ONNX streaming backend. See the header.
+  package = pkgs-voxtype-fork.voxtype.override { vulkanSupport = true; };
 
   # The QML reads the daemon's state file and audio socket, so it has to come
   # from the same release as the binary. The input is pinned to the tag nixpkgs
