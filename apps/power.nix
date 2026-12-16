@@ -14,7 +14,8 @@
 # and the timeout kill of the whole control group at TimeoutStartSec. The
 # reconciler in the script never removes, rescans, or unloads the dGPU: the
 # card stays bound, powersave puts it on runtime PM auto, and performance
-# reconciles it to bound before voxtype starts. Screenpad stays a short
+# reconciles it to bound plus loaded modules plus runtime PM on. No mode
+# touches voxtype. Screenpad stays a short
 # direct write in the script and never goes through the service.
 #
 # This is a system app, so a host that has no keybinds and no battery (the

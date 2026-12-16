@@ -18,17 +18,16 @@
 #                             service and outside the mode lockstep.
 #
 # No mode removes, rescans, or unloads the dGPU any more. The card stays
-# bound. Powersave modes stop voxtype (after the holder preflight passes),
-# set the CPU profile, and put the card on runtime power management auto.
-# Performance reconciles the card to bound plus loaded modules plus runtime
-# PM on, checks nvidia-smi, and only then starts voxtype.
+# bound. Powersave modes set the CPU profile and put the card on runtime
+# power management auto, after the holder preflight passes. Performance
+# reconciles the card to bound plus loaded modules plus runtime PM on, and
+# checks nvidia-smi. No mode touches voxtype.
 #
 # Every external command that can wait on a kernel or manager round trip
 # runs under timeout. Every sysfs write is verified by polling the actual
 # state every half second inside a bounded settle window, with bounded
 # retries and backoff on a mismatch. A failed step exits nonzero, writes a
-# degraded state file, notifies the failure, and does not leave voxtype
-# half started.
+# degraded state file, and notifies the failure.
 
 set -uo pipefail
 
@@ -55,7 +54,6 @@ STATE_FILE=${POWER_MODE_STATE_FILE:-/run/power-mode.state}
 SETTLE_POLLS=20
 BIND_POLLS=6
 HOLDER_POLLS=10
-VOXTYPE_POLLS=20
 VERIFY_ATTEMPTS=3
 
 ACTUAL_PRESENT=0
@@ -74,7 +72,7 @@ log() {
 
 session_user() {
     # The systemd unit sets SESSION_USER. A manual sudo run has SUDO_USER.
-    # Both name the desktop user whose manager runs voxtype and notify-send.
+    # Both name the desktop user whose manager runs notify-send.
     printf '%s' "${SESSION_USER:-${SUDO_USER:-}}"
 }
 
@@ -185,56 +183,6 @@ write_state() {
         printf 'nvidia_smi=%s\n' "$ACTUAL_SMI"
         printf 'timestamp=%s\n' "$ts"
     } >"$STATE_FILE" 2>/dev/null || log "could not write state file $STATE_FILE"
-}
-
-voxtype_is_active() {
-    run_user_cmd 10 systemctl --user is-active --quiet voxtype.service >/dev/null 2>&1
-}
-
-voxtype_stop() {
-    log "step start: stop voxtype"
-    if ! run_user_cmd 30 systemctl --user stop voxtype.service >/dev/null 2>&1; then
-        log "step fail: stop voxtype (systemctl stop failed or timed out)"
-        return 1
-    fi
-    local i=0
-    while [ "$i" -lt "$VOXTYPE_POLLS" ]; do
-        if ! voxtype_is_active; then
-            log "step finish: stop voxtype (inactive on poll $i)"
-            return 0
-        fi
-        sleep 0.5
-        i=$((i + 1))
-    done
-    log "step fail: voxtype still active after stop"
-    return 1
-}
-
-voxtype_ensure_off() {
-    # Failure cleanup. Best effort: the switch has already failed, and this
-    # only has to not leave a half started daemon behind.
-    run_user_cmd 30 systemctl --user stop voxtype.service >/dev/null 2>&1 || true
-}
-
-voxtype_start() {
-    log "step start: start voxtype"
-    if ! run_user_cmd 30 systemctl --user restart voxtype.service >/dev/null 2>&1; then
-        log "step fail: start voxtype (systemctl restart failed or timed out)"
-        return 1
-    fi
-    # The unit's ConditionPathExists makes a start without the card a silent
-    # success, so poll the result instead of trusting the restart exit.
-    local i=0
-    while [ "$i" -lt "$VOXTYPE_POLLS" ]; do
-        if voxtype_is_active; then
-            log "step finish: start voxtype (active on poll $i)"
-            return 0
-        fi
-        sleep 0.5
-        i=$((i + 1))
-    done
-    log "step fail: voxtype not active within the settle window"
-    return 1
 }
 
 render_node() {
@@ -520,13 +468,7 @@ cpu_profile() {
 }
 
 finish_failed() {
-    # $1 is the reason. $2 is 1 when voxtype was started or stopped by this
-    # run and must be left off, 0 when the run refused before touching it.
     local reason=$1
-    local cleanup=${2:-0}
-    if [ "$cleanup" = 1 ]; then
-        voxtype_ensure_off
-    fi
     read_actual
     write_state degraded
     log "fail: $reason"
@@ -545,58 +487,46 @@ finish_success() {
 apply_powersave() {
     local mode=$1
     read_actual
-    if [ -z "$(session_user)" ]; then
-        finish_failed "no session user to stop voxtype through" 0
-    fi
     if [ "$ACTUAL_PRESENT" != 1 ]; then
-        finish_failed "GPU $GPU_PCI_ID is not present in sysfs" 0
+        finish_failed "GPU $GPU_PCI_ID is not present in sysfs"
     fi
     if ! preflight_holders; then
-        finish_failed "GPU holder preflight refused the switch" 0
-    fi
-    if ! voxtype_stop; then
-        finish_failed "voxtype did not stop" 1
+        finish_failed "GPU holder preflight refused the switch"
     fi
     if ! cpu_profile "$mode"; then
-        finish_failed "auto-cpufreq failed" 1
+        finish_failed "auto-cpufreq failed"
     fi
     if ! set_runtime_pm auto; then
-        finish_failed "runtime PM did not settle to auto" 1
+        finish_failed "runtime PM did not settle to auto"
     fi
     finish_success
 }
 
 apply_performance() {
     read_actual
-    if [ -z "$(session_user)" ]; then
-        finish_failed "no session user to start voxtype through" 0
-    fi
     if [ "$ACTUAL_PRESENT" != 1 ]; then
-        finish_failed "GPU $GPU_PCI_ID is not present in sysfs" 0
+        finish_failed "GPU $GPU_PCI_ID is not present in sysfs"
     fi
     if ! ensure_bound; then
-        finish_failed "GPU is present but not bound to nvidia" 0
+        finish_failed "GPU is present but not bound to nvidia"
     fi
     if ! ensure_modules; then
-        finish_failed "nvidia modules are not all loaded" 0
+        finish_failed "nvidia modules are not all loaded"
     fi
     if ! set_runtime_pm on; then
-        finish_failed "runtime PM did not settle to on" 0
+        finish_failed "runtime PM did not settle to on"
     fi
-    # Bound check and nvidia-smi must pass in this same run before voxtype
-    # starts. A start into an unbound card is the CPU fallback storm.
+    # Bound check and nvidia-smi must pass in this same run as dGPU
+    # readiness checks before the switch reports success.
     read_actual
     if ! driver_is_nvidia; then
-        finish_failed "GPU driver is not nvidia after reconciliation" 0
+        finish_failed "GPU driver is not nvidia after reconciliation"
     fi
     if ! refresh_smi; then
-        finish_failed "nvidia-smi does not see a device" 0
+        finish_failed "nvidia-smi does not see a device"
     fi
     if ! cpu_profile performance; then
-        finish_failed "auto-cpufreq reset failed" 0
-    fi
-    if ! voxtype_start; then
-        finish_failed "voxtype did not start" 1
+        finish_failed "auto-cpufreq reset failed"
     fi
     finish_success
 }

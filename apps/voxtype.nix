@@ -10,10 +10,9 @@
 # pinned to the same v1.3.2 tag supplies the Home Manager module and the
 # Quickshell HUD tree.
 #
-# The unit never starts at login. Mod+9 (power.sh performance) puts the dGPU
-# back on the bus and starts it; the powersave modes stop it before removing
-# the card. Parakeet itself runs on the CPU and does not need the card. The
-# start flow stays as it was in this stage.
+# The unit starts at login independent of dGPU state. Parakeet runs on the
+# CPU through ONNX Runtime and does not need the card, and no power mode
+# starts or stops this unit.
 #
 # Output is native realtime streaming. With parakeet.streaming on, voxtype
 # uses the parakeet-rs ParakeetUnified cache-aware pipeline and emits a
@@ -233,26 +232,17 @@ assert lib.assertMsg (builtins.pathExists (osdQml + "/shell.qml")) (
   };
 
   systemd.user.services.voxtype = {
-    # The PCI device exists at login when the dGPU is present. The powersave
-    # modes leave the card bound but stop this unit, so the condition only
-    # guards missing hardware: a start without the card is a silent no-op
-    # instead of a CPU fallback that burns minutes per clip, and power.sh's
-    # performance restart polls is-active rather than trusting the exit code.
-    Unit =
-      lib.optionalAttrs (hostConfig.hardware.gpu.pciPath != null) {
-        ConditionPathExists = hostConfig.hardware.gpu.pciPath;
-      }
-      // {
-        # A switch only suggests a restart, and only for an active unit, so a
-        # stopped daemon stays stopped. ExecStartPre renders the new template
-        # into the live config before the next Mod+9 start.
-        X-Restart-Triggers = [ template ];
-      };
+    Unit = {
+      # A switch only suggests a restart, and only for an active unit, so a
+      # stopped daemon stays stopped. ExecStartPre renders the new template
+      # into the live config before the next start.
+      X-Restart-Triggers = [ template ];
+    };
 
-    # No login autostart: dictation runs only after Mod+9 brings the dGPU back
-    # and power.sh starts this unit. The upstream module wants it in the
-    # graphical session; that is what put a CPU transcription on all cores.
-    Install.WantedBy = lib.mkForce [ ];
+    # Login autostart through the graphical session target, the same target
+    # the upstream Home Manager module uses. Parakeet runs on the CPU, so
+    # the start does not depend on dGPU state.
+    Install.WantedBy = lib.mkForce [ "graphical-session.target" ];
 
     Service.ExecStart = lib.mkForce "${package}/bin/voxtype --config ${runtimeConfig} daemon";
     # Render before every start so the daemon never reads a stale copy after a
@@ -266,15 +256,11 @@ assert lib.assertMsg (builtins.pathExists (osdQml + "/shell.qml")) (
     # stays on PATH because wl-copy needs cat and the hook runner needs sh; the
     # wrapper only adds its own runtime deps. WAYLAND_DISPLAY is pinned like
     # the other session units: a niri restart can rename the socket, and
-    # without it wtype and the OSD child both fail silently. VK_DRIVER_FILES
-    # pins the device index to the NVIDIA ICD, so a reordered Mesa driver list
-    # cannot silently move transcription to the iGPU. Parakeet runs on
-    # CPU through ONNX Runtime and ignores this. It stays from the
-    # Whisper setup until stage 2 decides the start flow.
+    # without it wtype and the OSD child both fail silently. Parakeet runs
+    # on the CPU through ONNX Runtime, so no GPU driver pin is needed here.
     Service.Environment = [
       "WAYLAND_DISPLAY=${hostConfig.waylandDisplay}"
       "VOXTYPE_OSD_QML_PATH=${osdQml}"
-      "VK_DRIVER_FILES=/run/opengl-driver/share/vulkan/icd.d/nvidia_icd.json"
       "PATH=${
         lib.makeBinPath [
           pkgs.quickshell

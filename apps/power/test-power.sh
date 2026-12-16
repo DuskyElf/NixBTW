@@ -289,10 +289,11 @@ run_scen() {
 
 echo "== performance: already bound, GPU ok =="
 prepare perf-bound
+: >"$SCEN/stubstate/voxtype_active"
 run_scen apply performance
 check perf-bound "rc 0" rc_is 0
-check perf-bound "voxtype restart called" contains "$SCEN/stub.log" "systemctl --user restart voxtype.service"
-check perf-bound "voxtype active" voxtype_active
+check perf-bound "voxtype restart never called" not_contains "$SCEN/stub.log" "restart voxtype"
+check perf-bound "voxtype still on" voxtype_active
 check perf-bound "no modprobe call" not_contains "$SCEN/stub.log" "modprobe "
 check perf-bound "no remove or rescan write" no_remove_write
 check perf-bound "state success" contains "$SCEN/state.txt" "result=success"
@@ -314,10 +315,12 @@ echo "== performance: present, unbound, modules missing, load binds it =="
 prepare perf-load
 rm -f "$SCEN/device/driver"
 printf 'i915 1 0\n' >"$SCEN/stubstate/modules"
+: >"$SCEN/stubstate/voxtype_active"
 run_scen apply performance
 check perf-load "rc 0" rc_is 0
 check perf-load "modprobe nvidia called" contains "$SCEN/stub.log" "modprobe nvidia"
-check perf-load "voxtype restart called" contains "$SCEN/stub.log" "systemctl --user restart voxtype.service"
+check perf-load "voxtype restart never called" not_contains "$SCEN/stub.log" "restart voxtype"
+check perf-load "voxtype still on" voxtype_active
 check perf-load "no remove or rescan write" no_remove_write
 
 echo "== powersave: writes runtime PM auto and verifies =="
@@ -326,8 +329,8 @@ prepare powersave-pm
 run_scen apply powersave
 check powersave-pm "rc 0" rc_is 0
 check powersave-pm "runtime PM reads auto" file_is "$SCEN/device/power/control" "auto"
-check powersave-pm "voxtype stop called" contains "$SCEN/stub.log" "systemctl --user stop voxtype.service"
-check powersave-pm "voxtype off" voxtype_inactive
+check powersave-pm "voxtype stop never called" not_contains "$SCEN/stub.log" "stop voxtype"
+check powersave-pm "voxtype still on" voxtype_active
 check powersave-pm "cpu reset called" contains "$SCEN/stub.log" "auto-cpufreq --force reset"
 check powersave-pm "no remove or rescan write" no_remove_write
 check powersave-pm "state success" contains "$SCEN/state.txt" "result=success"
@@ -360,18 +363,22 @@ ln -sfn /dev/dri/renderD137 "$SCEN/proc/$rdd_pid/fd/3"
 run_scen apply powersave
 check powersave-rdd "rc 0" rc_is 0
 check powersave-rdd "holder pid dead" bash -c "! kill -0 $rdd_pid 2>/dev/null"
+check powersave-rdd "voxtype stop never called" not_contains "$SCEN/stub.log" "stop voxtype"
+check powersave-rdd "voxtype still on" voxtype_active
 check powersave-rdd "runtime PM reads auto" file_is "$SCEN/device/power/control" "auto"
 kill "$rdd_pid" 2>/dev/null || true
 
-echo "== hanging auto-cpufreq: degraded, nonzero, voxtype off =="
+echo "== hanging auto-cpufreq: degraded, nonzero, voxtype left as seeded =="
 prepare perf-hang
 : >"$SCEN/stubstate/hang_cpu"
+: >"$SCEN/stubstate/voxtype_active"
 hang_start=$EPOCHSECONDS
 run_scen apply performance
 hang_elapsed=$((EPOCHSECONDS - hang_start))
 check perf-hang "rc nonzero" rc_is 1
 check perf-hang "voxtype start never called" not_contains "$SCEN/stub.log" "restart voxtype"
-check perf-hang "voxtype off" voxtype_inactive
+check perf-hang "voxtype stop never called" not_contains "$SCEN/stub.log" "stop voxtype"
+check perf-hang "voxtype still on" voxtype_active
 check perf-hang "state degraded" contains "$SCEN/state.txt" "result=degraded"
 check perf-hang "no remove or rescan write" no_remove_write
 if [ "$hang_elapsed" -ge 25 ] && [ "$hang_elapsed" -lt 50 ]; then
