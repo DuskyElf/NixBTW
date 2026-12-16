@@ -1,0 +1,10 @@
+StorePath: /nix/store/cxjxmwf73x6sf2i80dgainlfpznpdbl0-linux-config-7.3.9
+URL: https://github.com/DuskyElf/NixBTW/releases/download/kernel-7.3.9/040q9b9n1za7samx4a93cdsfv64hjx1abk3c350kqd6a43si9myj.nar.xz
+Compression: xz
+FileHash: sha256:040q9b9n1za7samx4a93cdsfv64hjx1abk3c350kqd6a43si9myj
+FileSize: 54956
+NarHash: sha256:1yd0x2mzppcf45r3pk6119ickw6ak2f598a1p5d9qg9hxjl8w47f
+NarSize: 262056
+References: 
+Deriver: znrkr432rvn61zdapwlhd9rp0w6dr5aq-linux-config-7.3.9.drv
+Sig: i9-kernel-cache:FKz2xt1qCRJeyYspFCHDxUiNt3tWro0eOLAmdJGIIHiyGl7ao22h23IA5DeUTUaVXHbyyGi6KanEHRMuu9FeAA==
