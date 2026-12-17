@@ -29,6 +29,7 @@
       DISCORD_GUILD_ID = "1579463152360497155";
       CUSTOM_TOOLING_DISCORD = "1";
       CUSTOM_TOOLING_TELEGRAM = "1";
+      OPENPENCIL_SSH_TARGET = "duskyelf@asus";
     };
   };
 }
