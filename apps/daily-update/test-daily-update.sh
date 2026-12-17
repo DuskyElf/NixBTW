@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # test-daily-update: deterministic checks for apps/daily-update/daily-update.sh.
 #
-# The script runs in a fake tree. Its three sibling scripts (T3 Code pin,
-# hm-switch, projects) are stubs that check the environment they are handed and
-# record their call, and tack, nix-collect-garbage, git, sudo, curl, systemctl,
+# The script runs in a fake tree. Its two sibling scripts (hm-switch and
+# projects) are stubs that check the environment they are handed and record
+# their call, and tack, nix-collect-garbage, git, sudo, curl, systemctl,
 # notify-send, sleep and readlink are shims first in PATH. The sleep shim does nothing, so the 60-probe
 # network loop is free, and the collection shim refuses to run once the marker
 # exists, which is what proves the collection comes first. The sudo shim checks
@@ -12,7 +12,7 @@
 # notification daemon.
 #
 # Cases:
-#   1. happy path      pull, submodules, tack update, T3 pin, system switch,
+#   1. happy path      pull, submodules, tack update, system switch,
 #                      home switch, devshell pin, collection
 #   2. network wait    two failed probes, then an answer: the run proceeds
 #   3. no network      sixty failed probes: critical notify, no pull, no tack
@@ -27,33 +27,32 @@
 #   8. autostash       the pull exits 0 but leaves unmerged paths: no submodule
 #                      update, no switch, critical notify, exit 1
 #   9. submodules      fail to follow: no update, no switch, exit 1
-#  10. pin update fails tack update fails: no T3 pin, no switch, collection
-#                      still runs, exit 1
-#  11. T3 pin          fails: the run carries on to the system switch
-#  12. system switch   fails: critical notify, no home switch, collection still
+#  10. pin update fails tack update fails: no switches, collection still runs,
+#                      exit 1
+#  11. system switch   fails: critical notify, no home switch, collection still
 #                      runs, exit 1
-#  13. home switch     fails: critical notify, collection still runs, exit 1
-#  14. collection      fails: critical notify, marker still written, exit 1
-#  15. devshell pin    fails: the collection still runs
-#  16. arguments       the marker and helper paths the unit passes are the two
+#  12. home switch     fails: critical notify, collection still runs, exit 1
+#  13. collection      fails: critical notify, marker still written, exit 1
+#  14. devshell pin    fails: the collection still runs
+#  15. arguments       the marker and helper paths the unit passes are the two
 #                      that get used
-#  17. earlier conflicts unmerged paths survive into a later run: the pre-pull
+#  16. earlier conflicts unmerged paths survive into a later run: the pre-pull
 #                      probe stops the update half, the collection still runs
-#  18. killed mid-run  SIGTERM during the pull: the exit trap asks for the root
+#  17. killed mid-run  SIGTERM during the pull: the exit trap asks for the root
 #                      collection anyway
-#  19. flags off       --no-t3/--no-devshells/--no-collect: the pin, the devshell
-#                      pin, the collection and the marker are all skipped
-#  20. full flags      the unit's whole command line, including a custom home
+#  18. flags off       --no-devshells/--no-collect: the devshell pin, the
+#                      collection and the marker are all skipped
+#  19. full flags      the unit's whole command line, including a custom home
 #                      switch path and a shorter pin list
-#  21. bad option      an unknown option exits 2 before touching anything
-#  22. empty pins      --pins "" exits 2 instead of updating every pin
-#  23. switch collides the system switch fails with the generation already
+#  20. bad option      an unknown option exits 2 before touching anything
+#  21. empty pins      --pins "" exits 2 instead of updating every pin
+#  22. switch collides the system switch fails with the generation already
 #                      moved (a hand run won the race): the run switches again
 #                      and carries on to home instead of reporting a failure
-#  24. switch fails twice the retry runs and fails too: reported, home skipped
-#  25. gh token        tack sees the logged-in account's token, and none when
+#  23. switch fails twice the retry runs and fails too: reported, home skipped
+#  24. gh token        tack sees the logged-in account's token, and none when
 #                      gh is logged out
-#  26. self update     the pull rewrites this script: the run hands over to the
+#  25. self update     the pull rewrites this script: the run hands over to the
 #                      new copy as a child, whose new line runs, and finishes
 #                      there. Last, because it rewrites the copy under test.
 set -euo pipefail
@@ -80,8 +79,7 @@ fi
 tree=$work/dotfiles
 bin=$work/bin
 home=$work/home
-mkdir -p "$tree/apps/daily-update" "$tree/apps/home-switch" "$tree/pkgs/t3code" \
-  "$bin" "$home"
+mkdir -p "$tree/apps/daily-update" "$tree/apps/home-switch" "$bin" "$home"
 cp -- "$script" "$tree/apps/daily-update/daily-update.sh"
 under_test=$tree/apps/daily-update/daily-update.sh
 marker=$home/.local/state/daily-update/gc-request
@@ -90,12 +88,6 @@ gitdir=$work/gitdir
 
 # Siblings the script drives. Each checks what the script passes it, records
 # the call, then obeys its switch.
-cat >"$tree/pkgs/t3code/update.sh" <<'STUB'
-#!/usr/bin/env bash
-[ "${DOTFILES:-}" = "$T_TREE" ] || { echo "bad DOTFILES=${DOTFILES:-}" >&2; exit 4; }
-printf 't3code\n' >> "$T_CALLS"
-exit "${T_T3CODE:-0}"
-STUB
 cat >"$tree/apps/home-switch/hm-switch.sh" <<'STUB'
 #!/usr/bin/env bash
 [ "${NIX_CONFIG:-}" = "cores = 2" ] || { echo "bad NIX_CONFIG=${NIX_CONFIG:-}" >&2; exit 4; }
@@ -107,7 +99,7 @@ cat >"$tree/apps/daily-update/projects.sh" <<'STUB'
 printf 'projects %s\n' "$*" >> "$T_CALLS"
 exit "${T_PIN:-0}"
 STUB
-chmod +x "$tree/pkgs/t3code/update.sh" "$tree/apps/home-switch/hm-switch.sh" \
+chmod +x "$tree/apps/home-switch/hm-switch.sh" \
   "$tree/apps/daily-update/projects.sh"
 
 cat >"$bin/tack" <<'SHIM'
@@ -375,7 +367,7 @@ reset() {
   rm -f "$T_CURL_COUNT" "$T_PULL_APPLIED" "$T_UNMERGED"
   rm -rf "$home/.local/state" "$gitdir"
   mkdir -p "$home" "$gitdir"
-  export T_TACK=0 T_T3CODE=0 T_SWITCH=0 T_SYSTEM_SWITCH=0 T_PIN=0 T_GC=0
+  export T_TACK=0 T_SWITCH=0 T_SYSTEM_SWITCH=0 T_PIN=0 T_GC=0
   export T_FETCH=0 T_SUBMODULE=0 T_PULL=1 T_SELF_UPDATE=0
   export T_CURL_FAILS=0 T_CURRENT_SYSTEM="$work/current-system"
   # A fake generation, so a case never reads the real one and a real switch
@@ -449,7 +441,6 @@ settled="$pull_full
 git submodule update"
 up_to_system="$settled
 tack update $laptop_pins
-t3code
 sudo switch"
 home_calls="switch"
 tail_calls="projects pin
@@ -499,7 +490,6 @@ git pull
 git rebase abort
 git submodule update
 tack update $laptop_pins
-t3code
 sudo switch
 $home_calls
 $tail_calls"
@@ -515,7 +505,6 @@ expect_status 1
 expect_calls "git fetch
 git submodule update
 tack update $laptop_pins
-t3code
 sudo switch
 $home_calls
 $tail_calls"
@@ -531,7 +520,6 @@ expect_calls "git fetch
 git merge-base
 git submodule update
 tack update $laptop_pins
-t3code
 sudo switch
 $home_calls
 $tail_calls"
@@ -584,20 +572,9 @@ $tail_calls"
 expect_notified "Failed to update pins"
 expect_not_notified "Update successful"
 expect_marker
-ok "skipped the T3 pin and both switches, still collected"
+ok "skipped both switches, still collected"
 
-case="11 T3 pin fails"
-reset
-export T_T3CODE=1
-run
-expect_status 0
-expect_calls "$up_to_system
-$home_calls
-$tail_calls"
-expect_notified "Update successful"
-ok "carried on to the system switch with the previous pin"
-
-case="12 system switch fails"
+case="11 system switch fails"
 reset
 export T_SYSTEM_SWITCH=1
 run
@@ -609,7 +586,7 @@ expect_not_notified "Update successful"
 expect_marker
 ok "skipped home-manager, still pinned and collected"
 
-case="13 home switch fails"
+case="12 home switch fails"
 reset
 export T_SWITCH=1
 run
@@ -622,7 +599,7 @@ expect_not_notified "Update successful"
 expect_marker
 ok "reported the home switch failure, still pinned and collected"
 
-case="14 collection fails"
+case="13 collection fails"
 reset
 export T_GC=1
 run
@@ -634,7 +611,7 @@ expect_notified "Store collection failed"
 expect_marker
 ok "reported the failure and still asked for the root half"
 
-case="15 devshell pin fails"
+case="14 devshell pin fails"
 reset
 export T_PIN=1
 run
@@ -645,7 +622,7 @@ $tail_calls"
 expect_notified "Update successful"
 ok "collected anyway"
 
-case="16 marker argument"
+case="15 marker argument"
 reset
 alt=$work/alt-marker
 alt_switch=$work/alt-switch.sh
@@ -657,7 +634,7 @@ expect_status 0
 [ ! -e "$marker" ] || fail "the fallback was used despite the argument"
 ok "honoured the marker and helper paths the unit passes"
 
-case="17 earlier conflicts"
+case="16 earlier conflicts"
 reset
 export T_PULL=0
 : >"$T_UNMERGED"
@@ -668,7 +645,7 @@ expect_notified "Unmerged paths from an earlier pull"
 expect_marker
 ok "stopped before the pull and the switches, still collected"
 
-case="18 killed mid-run"
+case="17 killed mid-run"
 reset
 export T_PULL=term
 run
@@ -679,9 +656,9 @@ git pull"
 expect_marker
 ok "the exit trap asked for the root collection anyway"
 
-case="19 flags off"
+case="18 flags off"
 reset
-run_with "$marker" "$switch_helper" --no-t3 --no-devshells --no-collect
+run_with "$marker" "$switch_helper" --no-devshells --no-collect
 expect_status 0
 expect_calls "$settled
 tack update $laptop_pins
@@ -689,9 +666,9 @@ sudo switch
 $home_calls"
 expect_notified "Update successful"
 expect_no_marker
-ok "skipped the T3 pin, the devshell pin, the collection and the marker"
+ok "skipped the devshell pin, the collection and the marker"
 
-case="20 full flags"
+case="19 full flags"
 reset
 other_switch=$work/other-switch.sh
 cat >"$other_switch" <<'STUB'
@@ -703,13 +680,12 @@ chmod +x "$other_switch"
 export T_PINS="nixpkgs-stable neovimBTW"
 run_with "$marker" "$switch_helper" \
   --home-switch "$other_switch" \
-  --t3 --devshells --collect \
+  --devshells --collect \
   --pins "nixpkgs-stable neovimBTW"
 export T_PINS="$laptop_pins"
 expect_status 0
 expect_calls "$settled
 tack update nixpkgs-stable neovimBTW
-t3code
 sudo switch
 other switch
 projects pin
@@ -718,7 +694,7 @@ expect_notified "Update successful"
 expect_marker
 ok "ran the unit's whole command line, with its own switch and pin list"
 
-case="21 bad option"
+case="20 bad option"
 reset
 run_with --bogus
 expect_status 2
@@ -727,7 +703,7 @@ expect_no_marker
 expect_output "unknown option"
 ok "refused the option before touching anything"
 
-case="22 empty pins"
+case="21 empty pins"
 reset
 run_with "$marker" "$switch_helper" --pins ""
 expect_status 2
@@ -736,7 +712,7 @@ expect_no_marker
 expect_output "at least one pin"
 ok "refused an empty pin list instead of updating every pin"
 
-case="23 system switch collides"
+case="22 system switch collides"
 reset
 export T_SYSTEM_SWITCH=collide
 printf 'gen-before\n' >"$work/current-system"
@@ -759,7 +735,7 @@ expect_marker
 ) unit states, wanted 3"
 ok "waited out the foreign activation, then switched again and switched home"
 
-case="24 system switch collides and fails again"
+case="23 system switch collides and fails again"
 reset
 export T_SYSTEM_SWITCH=collide-fail
 printf 'gen-before\n' >"$work/current-system"
@@ -775,7 +751,7 @@ expect_not_notified "Update successful"
 expect_marker
 ok "reported the second failure and skipped home, still pinned and collected"
 
-case="25 gh token"
+case="24 gh token"
 reset
 export T_GH_TOKEN=ghs_testtoken
 run
@@ -787,7 +763,7 @@ ok "handed the gh token to tack, and nothing when gh was logged out"
 
 # Last on purpose: the pull rewrites the copy of the script under test, so every
 # case after this one would run the modified file.
-case="26 self update"
+case="25 self update"
 reset
 export T_SELF_UPDATE=1
 run
@@ -797,7 +773,6 @@ git fetch
 git merge-base
 git submodule update
 tack update $laptop_pins
-t3code
 sudo switch
 $home_calls
 $tail_calls

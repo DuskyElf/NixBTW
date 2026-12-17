@@ -2,14 +2,10 @@
 # no desktop here, so it does not list base/workstation.nix. Its home
 # configuration is base/home.nix plus the shared shell, editor, language,
 # daily-update, and agent modules; the git identity stays in home.nix, and the
-# apps this box does not need (tmux, zsh) are left off. What it does run beyond
-# ssh is the T3 Code server with its pi provider, plus the fetch and
-# search tools pi owns in ~/.pi/agent there. There is no opencode on this box
-# at all: no CLI and no ~/.config/opencode. The laptop keeps its own
-# interactive setup in apps/opencode.nix, which is not imported here.
-# Fetch starts one
-# browser per call and exits. A 2012 AMD A10 laptop: UEFI, one 500 GB HDD, no
-# desktop.
+# apps this box does not need (tmux, zsh) are left off. Beyond ssh it runs
+# Orca with pi, plus the fetch and search tools pi owns in ~/.pi/agent there.
+# Fetch starts one browser per call and exits. A 2012 AMD A10 laptop: UEFI,
+# one 500 GB HDD, no desktop.
 #
 # The install that produced it ran from the laptop, with the target booted from
 # a live ISO:
@@ -86,7 +82,6 @@
     ../../apps/languages.nix
     ../../apps/pi.nix
     ../../apps/orca/home.nix
-    ../../apps/t3code/server.nix
     ../../apps/custom-tooling.nix
   ];
 

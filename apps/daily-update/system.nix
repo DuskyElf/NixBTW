@@ -140,10 +140,9 @@ in
   # turns that into root's collection. Firing on the marker instead of on a timer
   # is what keeps the collection right after the switch rather than in the middle
   # of it, and a boot no longer starts a collection with nothing to collect.
-  # Two days of generations is deliberate: the daily lock update turns over other
-  # large package closures every day, and a T3 Code stable bump adds about 4 GiB
-  # of its own, so anything older than one spare rollback generation is dead
-  # weight even though stable tags land infrequently. The GC only drops paths no
+  # Two days of generations is deliberate: the daily lock update turns over large
+  # package closures every day, so anything older than one spare rollback
+  # generation is dead weight. The GC only drops paths no
   # generation, profile, or gcroot references, so a devshell pinned by
   # apps/daily-update/projects.sh survives no matter its age.
   systemd.services.nix-gc-root = {

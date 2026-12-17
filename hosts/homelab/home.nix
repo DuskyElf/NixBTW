@@ -1,15 +1,17 @@
 # The home half of the homelab box. It is reached over ssh and has no desktop,
 # so this is the whole home configuration beyond base/home.nix: a git identity
 # for the account, plus the credential helper the agent pushes over https with.
-# gh itself is already on the profile through apps/t3code/server.nix, which this
-# host imports; apps/git.nix is the laptop's module and drags the jailed gh and
-# worktrunk, which this box leaves off.
+# gh is on this account's profile for tack's token handoff and the helper below;
+# apps/git.nix is the laptop's module and drags the jailed gh and worktrunk,
+# which this box leaves off.
 {
   hostConfig,
   pkgs,
   ...
 }:
 {
+  home.packages = [ pkgs.gh ];
+
   programs.git = {
     enable = true;
     settings = {

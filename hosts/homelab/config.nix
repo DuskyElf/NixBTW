@@ -38,20 +38,13 @@
   # interface either way.
   ssh.openLanPort = true;
 
-  # The T3 Code server here publishes itself with `tailscale serve`, the same
-  # way the laptop's app does, so this user has to be tailscaled's operator.
-  # Without it the server still runs, but only on loopback, with no client able
-  # to reach it. The grant is the daemon's writable API, so it also covers
-  # routes and funnel targets this host does not use, and every agent T3 spawns
-  # as this user inherits it.
-  tailscale.operator = true;
-
   # The box updates itself once a day like the laptop. Daily pins float every
   # run, so pi moves daily again. The kernel pin only re-locks to the rev
   # pins.toml names, which is how a merged kernel PR reaches the machine.
   # The submodule pins are read from the
-  # checkout, so a bump needs no pin move. No T3 Code pin and no devshell pin. It has no graphical session, so the timer needs
-  # linger to start at boot, and two cores keep a rebuild polite on the A10. The
+  # checkout, so a bump needs no pin move. No devshell pin. It has no graphical
+  # session, so the timer needs linger to start at boot, and two cores keep a
+  # rebuild polite on the A10. The
   # store caches stay in the home directory (the default cacheRoot): there is no
   # scratch tmpfs here.
   dailyUpdate = {

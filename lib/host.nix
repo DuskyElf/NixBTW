@@ -113,11 +113,8 @@ let
           Let the login user operate tailscaled without sudo. The operator gets
           the daemon's writable local API: up and down, preference changes such
           as exit node and routes, and serve and funnel targets, which is enough
-          to publish any local port to the tailnet or the public internet. The
-          laptop needs it because the t3code app publishes its server with
-          `tailscale serve`, and so does a headless host that runs that server
-          (apps/t3code/server.nix); a host that publishes nothing over the
-          tailnet leaves it off.
+          to publish any local port to the tailnet or the public internet. A
+          host that publishes nothing over the tailnet leaves it off.
         '';
       };
 
@@ -135,9 +132,8 @@ let
 
       # What the daily update does on this machine. apps/daily-update/ turns each
       # field into either a flag on the run or a unit, so the host only states
-      # which steps it has. A laptop pins the T3 Code stable release and keeps
-      # the listed devshells alive; a headless box updates nixpkgs alone and
-      # still collects.
+      # which steps it has. A laptop keeps the listed devshells alive; a
+      # headless box updates nixpkgs alone and still collects.
       dailyUpdate = {
         time = mkOption {
           type = types.str;
@@ -147,11 +143,6 @@ let
             updates in the morning while somebody is there to see it; a headless
             box updates while nobody is on it.
           '';
-        };
-        t3 = mkOption {
-          type = types.bool;
-          default = false;
-          description = "Move the T3 Code stable pin (pkgs/t3code/update.sh) before the switch.";
         };
         devshells = mkOption {
           type = types.bool;

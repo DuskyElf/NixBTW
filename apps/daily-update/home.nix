@@ -4,8 +4,8 @@
 # (lib/host.nix `dailyUpdate`) passed to the script as flags, and the same group
 # decides the unit's shape (PartOf on a desktop, linger on a headless box). The
 # laptop takes every step and ties the timer to its graphical session; the
-# homelab updates overnight, turns off t3 and devshells, and takes the
-# collection with no session and linger so its user manager starts at boot.
+# homelab updates overnight without devshells, and takes the collection with no
+# session and linger so its user manager starts at boot.
 #
 # The system half is apps/daily-update/system.nix.
 {
@@ -32,7 +32,6 @@ let
     # derived so the unit names the whole command it runs.
     "--home-switch"
     "${hostConfig.dotsDir}/apps/home-switch/hm-switch.sh"
-    (flag daily.t3 "t3")
     (flag daily.devshells "devshells")
     (flag daily.collect "collect")
     # The host's dailyUpdate.pins, set in hosts/<name>/config.nix: only pins
@@ -60,9 +59,8 @@ in
   home.packages = [ pkgs-unstable-frozen.tack ];
 
   # One daily run. apps/daily-update/daily-update.sh pulls merged work, moves the
-  # floating pins and (where enabled) the T3 Code stable pin, rebuilds the system
-  # and this configuration, pins the devshells the collection has to keep, and
-  # collects the user store.
+  # floating pins, rebuilds the system and this configuration, pins the devshells
+  # the collection has to keep, and collects the user store.
   # The marker it writes on exit wakes the root half of the collection
   # (apps/daily-update/system.nix). The pin had to run before the collection and
   # the collection after the switch; three timers used to encode that with clock
@@ -84,7 +82,7 @@ in
       # would sit in "activating" and the next elapse would find the unit
       # already started. Twelve hours is a bound, not an expectation: it covers
       # a kernel that has to compile because the signed cache missed, a
-      # from-scratch static devshell build in the pin, and a T3 Code bump.
+      # from-scratch static devshell build in the pin.
       TimeoutStartSec = "12h";
       # No RemainAfterExit: it keeps the unit active after exit, which breaks
       # this timer's re-arm on the laptop (next elapse sticks at infinity).

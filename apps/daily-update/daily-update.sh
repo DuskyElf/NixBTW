@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# The one daily run: pull the merged work, move the floating pins and the T3
-# Code stable pin, rebuild the system and home-manager, pin the devshells the
-# collection has to keep, and collect the store.
+# The one daily run: pull the merged work, move the floating pins, rebuild the
+# system and home-manager, pin the devshells the collection has to keep, and
+# collect the store.
 #
 #   daily-update.sh [marker] [system-switch] [options]
 #                   the whole run; the `daily-update` user timer calls it
@@ -11,8 +11,6 @@
 #                   hostConfig.systemSwitchPath so both halves of each pair read
 #                   one value; the fallbacks only keep a hand run working.
 #
-#   --t3 / --no-t3                   move the T3 Code stable pin (default: on;
-#                                    the laptop is the only host that sets it)
 #   --devshells / --no-devshells     pin the project devshells (default: on;
 #                                    the laptop is the only host that sets it)
 #   --collect / --no-collect         collect this user's store and ask the system
@@ -70,7 +68,6 @@ orig_args=("$@")
 
 dots=$(cd -- "$(dirname -- "$(readlink -f -- "$0")")/../.." && pwd)
 
-t3=1
 devshells=1
 collect=1
 home_switch=
@@ -95,15 +92,13 @@ usage() {
   if [ "$#" -gt 0 ]; then
     echo "${0##*/}: $*" >&2
   fi
-  echo "usage: ${0##*/} [marker] [system-switch] [--t3|--no-t3] [--devshells|--no-devshells] [--collect|--no-collect] [--home-switch PATH] [--pins NAMES] [--kernel-cache URL|--no-kernel-cache]" >&2
+  echo "usage: ${0##*/} [marker] [system-switch] [--devshells|--no-devshells] [--collect|--no-collect] [--home-switch PATH] [--pins NAMES] [--kernel-cache URL|--no-kernel-cache]" >&2
   exit 2
 }
 
 pos=0
 while [ "$#" -gt 0 ]; do
   case $1 in
-    --t3) t3=1 ;;
-    --no-t3) t3=0 ;;
     --devshells) devshells=1 ;;
     --no-devshells) devshells=0 ;;
     --collect) collect=1 ;;
@@ -177,8 +172,8 @@ work_in_progress() {
 
 # Merging upstream is the one manual gate left in the kernel rotation (the
 # check workflow opens a PR, the merge is the gate, CI publishes the binary), so
-# the run picks the merge up instead of waiting for a hand pull. The timer's own
-# T3 Code commits are the only local work in the way, hence the rebase.
+# the run picks the merge up instead of waiting for a hand pull. The rebase
+# keeps any local work in the way.
 #
 # Returns 0 on a clean pull, 1 when the pull did not happen and the tree is
 # untouched, 2 when work is already in progress and the pull was skipped, 3 when
@@ -383,7 +378,7 @@ else
   fi
 
   if [ "$tree_ok" -eq 0 ]; then
-    log "checkout is not ready, skipping the pin move, the T3 Code pin, and both switches"
+    log "checkout is not ready, skipping the pin move and both switches"
   # tack asks GitHub for commit metadata on every github pin it moves, and a
   # rate-limited answer fails that pin, so hand it the login account's gh token
   # when there is one. The variable is scoped to this command, not exported to
@@ -401,13 +396,6 @@ else
     notify -u critical "Update failed" "Failed to update pins"
     status=1
   else
-    # A tag that does not build keeps the previous pin and never blocks the day.
-    if [ "$t3" -eq 1 ]; then
-      log "moving the T3 Code stable pin"
-      DOTFILES=$dots "$dots/pkgs/t3code/update.sh" ||
-        log "T3 Code pin update failed, keeping the previous pin"
-    fi
-
     if [ -n "$kernel_cache" ]; then
       log "checking $kernel_cache for this host's kernel"
       if kernel_substitutable; then

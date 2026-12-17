@@ -1,8 +1,7 @@
-# Tailscale on every machine: the laptop uses it for the t3code server on 3773,
-# which the app publishes with `tailscale serve`, the homelab for ssh and for
-# the T3 Code server it runs. The daemon is the same on both; who may operate it
-# is host data (tailscale.operator in lib/host.nix), because the operator can
-# manage serve and funnel targets without sudo.
+# Tailscale on every machine, for ssh and the custom-tooling tunnel between
+# them. The daemon is the same on both. Who may operate it is host data
+# (tailscale.operator in lib/host.nix), because the operator can manage serve
+# and funnel targets without sudo.
 #
 # The node's own login is one-time state in /var/lib/tailscale: it cannot be
 # declared here, and a fresh install stays logged out until somebody runs
