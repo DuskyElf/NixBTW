@@ -14,8 +14,6 @@
     Unit = {
       Description = "Quickshell session shell (wallpaper overlay, notifications, OSD)";
       PartOf = [ "graphical-session.target" ];
-      # Keep the pre-systemd ordering: awww up before the overlay renders.
-      After = [ "awww-daemon.service" ];
     };
     Service = {
       Environment = "WAYLAND_DISPLAY=${hostConfig.waylandDisplay}";
