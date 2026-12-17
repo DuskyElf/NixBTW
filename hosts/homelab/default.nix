@@ -85,6 +85,7 @@
     ../../apps/nvim.nix
     ../../apps/languages.nix
     ../../apps/pi.nix
+    ../../apps/orca/home.nix
     ../../apps/t3code/server.nix
     ../../apps/custom-tooling.nix
   ];
