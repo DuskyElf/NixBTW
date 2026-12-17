@@ -42,6 +42,7 @@
     ../../apps/languages.nix
     ../../apps/local-llm.nix
     ../../apps/t3code/home.nix
+    ../../apps/openpencil/home.nix
     ../../apps/pi.nix
     ../../apps/custom-tooling.nix
     ../../apps/foot.nix
