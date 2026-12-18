@@ -102,11 +102,11 @@ follows = { nixpkgs = "nixpkgs-unstable-small-daily" }
 [inputs.nixpkgs-voxtype-fork]
 url = "gh:DuskyElf/nixpkgs/voxtype-1.3.2-realtime"
 
-# The agent repo. The asus host imports its home-manager module through
-# apps/custom-tooling.nix at the locked rev. The pin is not a daily pin, so
-# a merged agent change reaches a machine only with `tack update agent`.
+# Pinned by rev, not branch, so a merged agent change reaches a machine only
+# through a reviewed edit here. The asus host imports the home-manager module
+# through apps/custom-tooling.nix; `tack update agent` locks this exact rev.
 [inputs.agent]
-url = "gh:DuskyElf/agent"
+url = "gh:DuskyElf/agent/d638a94c003a462ab530197afca2a957fa8cc355"
 
 # Orca (Stably AI desktop agent IDE) from numtide/llm-agents.nix, the
 # source of its orca package. Only the asus host imports it
