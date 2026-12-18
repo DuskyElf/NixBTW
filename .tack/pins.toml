@@ -102,9 +102,9 @@ follows = { nixpkgs = "nixpkgs-unstable-small-daily" }
 [inputs.nixpkgs-voxtype-fork]
 url = "gh:DuskyElf/nixpkgs/voxtype-1.3.2-realtime"
 
-# The agent repo. No host imports its module right now, so this pin only
-# declares the source; it still resolves in this tree and in CI. A future
-# import takes the locked rev, which moves only with `tack update agent`.
+# The agent repo. The asus host imports its home-manager module through
+# apps/custom-tooling.nix at the locked rev. The pin is not a daily pin, so
+# a merged agent change reaches a machine only with `tack update agent`.
 [inputs.agent]
 url = "gh:DuskyElf/agent"
 
