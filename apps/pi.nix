@@ -1,10 +1,10 @@
-# Pi, the coding agent (pi.dev), installed on both hosts because Orca runs it
-# there. Orca spawns `pi --mode rpc` through its ACP setup, so the CLI has to be
+# Pi, the coding agent (pi.dev), installed here because Orca runs it. Orca
+# spawns `pi --mode rpc` through its ACP setup, so the CLI has to be
 # on PATH. Pi's own config and login are one-time state in ~/.pi and stay
 # app-owned; `pi auth login` is where that lives.
 #
 # nixpkgs-unstable-small-daily rather than stable: pi-acp requires pi 0.81 or newer, and
-# stable 26.05 carries 0.75.4. Both hosts move the fast pin daily through their
+# stable 26.05 carries 0.75.4. The fast pin moves daily through
 # `dailyUpdate.pins`, so the agent CLIs move with the daily run: move the pin
 # with `tack update nixpkgs-unstable-small-daily` when Orca's Pi health check or
 # `pi --version` shows a pi below the adapter's floor. The assertion is a floor,

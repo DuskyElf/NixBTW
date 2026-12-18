@@ -214,32 +214,32 @@ check_case() {
 }
 
 # Both kernels move: the case the old single-output check half-reported.
-check_case both-move '{"asus":"7.3.5","homelab":"6.18.64"}' '{"asus":"7.3.6","homelab":"6.18.65"}' 0 \
+check_case both-move '{"asus":"7.3.5","second":"6.18.64"}' '{"asus":"7.3.6","second":"6.18.65"}' 0 \
   'new_rev=deadbeefdeadbeefdeadbeefdeadbeefdeadbeef
-hosts=asus homelab' \
+hosts=asus second' \
   'asus 7.3.5 7.3.6
-homelab 6.18.64 6.18.65' candidate
+second 6.18.64 6.18.65' candidate
 
-# Only the homelab's LTS patch moves: this opened no PR at all before the change.
-check_case homelab-only '{"asus":"7.3.6","homelab":"6.18.64"}' '{"asus":"7.3.6","homelab":"6.18.65"}' 0 \
+# Only one host's patch moves: this opened no PR at all before the change.
+check_case second-only '{"asus":"7.3.6","second":"6.18.64"}' '{"asus":"7.3.6","second":"6.18.65"}' 0 \
   'new_rev=deadbeefdeadbeefdeadbeefdeadbeefdeadbeef
-hosts=asus homelab' \
-  'homelab 6.18.64 6.18.65' candidate
+hosts=asus second' \
+  'second 6.18.64 6.18.65' candidate
 
-check_case none '{"asus":"7.3.6","homelab":"6.18.65"}' '{"asus":"7.3.6","homelab":"6.18.65"}' 0 \
+check_case none '{"asus":"7.3.6","second":"6.18.65"}' '{"asus":"7.3.6","second":"6.18.65"}' 0 \
   '' 'sentinel 1 2' original
 
 # A staging pin ahead of the channel holds, even while the other kernel would
 # move forward: one rev moves both, so a forward bump would be a downgrade.
-check_case hold-ahead '{"asus":"7.3.7","homelab":"6.18.64"}' '{"asus":"7.3.6","homelab":"6.18.65"}' 0 \
+check_case hold-ahead '{"asus":"7.3.7","second":"6.18.64"}' '{"asus":"7.3.6","second":"6.18.65"}' 0 \
   '' 'sentinel 1 2' original
 
 # A host the candidate cannot answer for is a broken run, not a partial bump.
-check_case missing-host '{"asus":"7.3.5","homelab":"6.18.64"}' '{"asus":"7.3.6"}' 1 \
+check_case missing-host '{"asus":"7.3.5","second":"6.18.64"}' '{"asus":"7.3.6"}' 1 \
   '' 'sentinel 1 2'
 
 # A host the pinned side cannot answer for is the same broken run.
-check_case missing-pinned '{"asus":"7.3.5","homelab":null}' '{"asus":"7.3.6","homelab":"6.18.65"}' 1 \
+check_case missing-pinned '{"asus":"7.3.5","second":null}' '{"asus":"7.3.6","second":"6.18.65"}' 1 \
   '' 'sentinel 1 2'
 
 # An empty answer is a broken flake output, not an up-to-date machine.
@@ -250,7 +250,7 @@ check_case no-hosts '{}' '{}' 1 '' 'sentinel 1 2'
 title=$("$repo/.github/kernel-bump-message.sh" title "$scratch/both-move/changes")
 body=$(CHANNEL=release-26.05 "$repo/.github/kernel-bump-message.sh" body "$scratch/both-move/changes")
 
-want_title='chore(kernel): bump asus 7.3.5 -> 7.3.6, homelab 6.18.64 -> 6.18.65'
+want_title='chore(kernel): bump asus 7.3.5 -> 7.3.6, second 6.18.64 -> 6.18.65'
 if [ "$title" = "$want_title" ]; then
   echo "ok   title"
 else
@@ -266,7 +266,7 @@ else
   fail=1
 fi
 
-for bullet in '- asus: 7.3.5 -> 7.3.6' '- homelab: 6.18.64 -> 6.18.65'; do
+for bullet in '- asus: 7.3.5 -> 7.3.6' '- second: 6.18.64 -> 6.18.65'; do
   if printf '%s\n' "$body" | grep -qxF -- "$bullet"; then
     echo "ok   body has $bullet"
   else
@@ -306,15 +306,15 @@ check_refusal "an unknown mode is refused" \
   "$repo/.github/kernel-bump-message.sh" subject "$scratch/both-move/changes"
 
 # One host moved: the title and the body's first line say so in the singular.
-title=$("$repo/.github/kernel-bump-message.sh" title "$scratch/homelab-only/changes")
-want_title='chore(kernel): bump homelab 6.18.64 -> 6.18.65'
+title=$("$repo/.github/kernel-bump-message.sh" title "$scratch/second-only/changes")
+want_title='chore(kernel): bump second 6.18.64 -> 6.18.65'
 if [ "$title" = "$want_title" ]; then
   echo "ok   title with one mover"
 else
   echo "FAIL title with one mover: $title"
   fail=1
 fi
-body=$(CHANNEL=release-26.05 "$repo/.github/kernel-bump-message.sh" body "$scratch/homelab-only/changes")
+body=$(CHANNEL=release-26.05 "$repo/.github/kernel-bump-message.sh" body "$scratch/second-only/changes")
 if printf '%s\n' "$body" | grep -qxF -- 'release-26.05 moved the pinned kernel:'; then
   echo "ok   body opener with one mover"
 else

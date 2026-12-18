@@ -18,20 +18,6 @@ let
         description = "networking.hostName and the flake output name.";
       };
 
-      role = mkOption {
-        type = types.enum [
-          "host"
-          "compute"
-        ];
-        default = "host";
-        description = "" "
-          What this machine is in the agent setup. Host runs the
-          custom-tooling service, compute only tunnels to it. Only
-          apps/custom-tooling.nix reads it, so a host that never imports
-          that module carries the default and nothing changes.
-        " "";
-      };
-
       stateVersion = {
         system = mkOption {
           type = types.str;
@@ -302,7 +288,7 @@ in
 
       # The daily update's system rebuild. It shares power.sh's directory and
       # the same sudo path shape; deriving its path from powerScriptPath keeps
-      # one option, not two, and the homelab has the helper without power.sh.
+      # one option, not two.
       systemSwitchPath = "${sbinDir}/nixos-switch.sh";
 
       # The helper reboots only when the booted kernel differs from the

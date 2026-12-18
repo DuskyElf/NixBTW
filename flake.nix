@@ -1,4 +1,4 @@
-# The source tree for the laptop and the homelab.
+# The source tree for the laptop.
 #
 # Dependencies are tack pins: .tack/pins.toml states intent and is public,
 # .tack/pins.lock.json names the exact commits and is not. `import ./.tack`
@@ -47,10 +47,8 @@
       # selection that lives in the host files:
       #   nix eval --json "path:$PWD#kernelVersions"
       # after moving nixpkgs-kernel-update in .tack/pins.toml and running
-      # `tack update nixpkgs-kernel-update`. The laptop's value is
-      # hosts/asus/stable-kernel.nix; the homelab names its LTS series in
-      # hosts/homelab/kernel.nix. Both read the same pin, so one rev moves both
-      # kernels, and either can move alone.
+      # `tack update nixpkgs-kernel-update`. The value comes from
+      # hosts/asus/stable-kernel.nix, which reads that pin.
       kernelVersions = builtins.listToAttrs (
         map (host: {
           name = host.hostConfig.hostName;

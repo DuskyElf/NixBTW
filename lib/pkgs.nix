@@ -35,7 +35,7 @@ in
 
   # Frozen newer tools missing in stable, moves by hand.
   unstable-frozen = inputs.nixpkgs-unstable-frozen.legacyPackages.${system};
-  # Fast daily tools, moves daily on asus and homelab.
+  # Fast daily tools, moves daily on the laptop.
   unstable-small-daily = inputs.nixpkgs-unstable-small-daily.legacyPackages.${system};
 
   # Our nixpkgs fork, only for the packages no channel carries yet

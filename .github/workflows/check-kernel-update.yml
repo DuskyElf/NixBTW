@@ -1,24 +1,22 @@
 name: "Check Kernel Update"
 
-# Daily: if any host's kernel in the channel (CHANNEL below) is newer than the
+# Daily: if this host's kernel in the channel (CHANNEL below) is newer than the
 # pin, stage the .tack/pins.toml bump on the kernel-bump branch and open or
 # update a PR to main.
 #
-# One pin moves every kernel in the repo, but the hosts do not track the same
-# series: the laptop follows the newest stable series, the homelab names the
-# LTS one. So each host's version is compared, and a bump is a bump when any of
-# them moved. A host that would go backwards holds the whole pin instead,
-# because one rev moves both kernels and a forward bump for one would be a
-# downgrade for the other. The PR lists the hosts that moved and their
-# versions, because "the stable kernel went up" is not the whole diff: a
-# homelab-only LTS patch is still a kernel CI has to rebuild.
+# One pin moves every kernel in the repo, and the flake answers what each host
+# runs, so the version comparison stays in the flake output rather than here.
+# A forward move is a bump; a host that would go backwards holds the pin. The
+# PR lists the hosts that moved and their versions, because "the stable kernel
+# went up" is not the whole diff: a kernel CI has to rebuild every kernel the
+# pin moves.
 #
 # The versions come from the flake's kernelVersions output, evaluated after
 # `tack update` has resolved the pin lock this fresh checkout does not carry.
-# It evaluates each host's configuration, so this job needs both machines to
-# evaluate: a tip that will not evaluate fails this run, before the merge,
-# instead of before a switch after it. An unrelated eval break does the same,
-# since every pin, not just the kernel, is resolved by that update.
+# It evaluates each host's configuration, so a tip that will not evaluate fails
+# this run, before the merge, instead of before a switch after it. An unrelated
+# eval break does the same, since every pin, not just the kernel, is resolved
+# by that update.
 #
 # On the laptop, "stable kernel" means the newest series with a stable patch
 # release, as decided by hosts/asus/stable-kernel.nix. Comparing versions
@@ -151,7 +149,7 @@ jobs:
             # Forward-only. Normally the pin trails the channel and only a real
             # move gets here, but a hand-picked staging rev can sit ahead of it
             # for days. Never stage a downgrade of any host: the pin is one rev,
-            # so moving it forward for one kernel would move the other back.
+            # so moving it forward for one kernel would move another back.
             if [ "$(printf '%s\n%s\n' "$old" "$new" | sort -V | head -n1)" = "$new" ]; then
               echo "$host: pinned $old ahead of channel $new, holding"
               held=1
@@ -179,7 +177,7 @@ jobs:
 
       # The PR is the manual gate, so the gate should arrive green: a rev that
       # renames a symbol a host's trim sets must fail here, not on main after
-      # the merge with the homelab sitting on its old generation.
+      # the merge.
       - name: Check Every Kernel Against The Candidate
         if: steps.check.outputs.new_rev != ''
         env:

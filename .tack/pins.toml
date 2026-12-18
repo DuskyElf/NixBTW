@@ -33,11 +33,11 @@ url = "gh:NixOS/nixpkgs/nixos-26.11"
 [inputs.nixpkgs-unstable-frozen]
 url = "gh:NixOS/nixpkgs/nixos-unstable"
 
-# Unstable-small daily tools. Moves daily on asus and homelab.
+# Unstable-small daily tools. Moves daily on the laptop.
 [inputs.nixpkgs-unstable-small-daily]
 url = "gh:NixOS/nixpkgs/nixos-unstable-small"
 
-# Pinned by rev, not branch, so GitHub Actions builds the exact same kernel closures as both machines. CI has no lock of its own, so a floating ref would drift and every signed cache lookup would miss. One pin covers both kernels: the laptop series from hosts/asus/stable-kernel.nix and the homelab LTS from hosts/homelab/kernel.nix both come out of this rev. The kernel check compares it with the channel tip and moves the pin only when that moves no host kernel backwards. Because the URL names a commit, naming this pin in a host dailyUpdate.pins only ever re-locks it to that commit, which is how a merged kernel PR reaches a machine. It cannot float.
+# Pinned by rev, not branch, so GitHub Actions builds the exact kernel closure the laptop substitutes. CI has no lock of its own, so a floating ref would drift and every signed cache lookup would miss. The laptop's series comes from hosts/asus/stable-kernel.nix at this rev. The kernel check compares it with the channel tip and moves the pin only when that moves the kernel forward. Because the URL names a commit, naming this pin in dailyUpdate.pins only ever re-locks it to that commit, which is how a merged kernel PR reaches the machine. It cannot float.
 #
 # Only the kernel PR moves this pin. A hand move makes local builds miss the signed cache, because CI built the closure from the rev in main.
 [inputs.nixpkgs-kernel-update]
@@ -102,11 +102,9 @@ follows = { nixpkgs = "nixpkgs-unstable-small-daily" }
 [inputs.nixpkgs-voxtype-fork]
 url = "gh:DuskyElf/nixpkgs/voxtype-1.3.2-realtime"
 
-# The agent repo (custom-tooling service, client and tunnel). This pin
-# fetches it from github at the locked rev on every box and in CI. Local
-# agent edits take effect here only after a push to that repo and a tack
-# update of this pin. That push-and-rebuild flow is the workflow DuskyElf
-# chose, since the nix files themselves change rarely.
+# The agent repo. No host imports its module right now, so this pin only
+# declares the source; it still resolves in this tree and in CI. A future
+# import takes the locked rev, which moves only with `tack update agent`.
 [inputs.agent]
 url = "gh:DuskyElf/agent"
 

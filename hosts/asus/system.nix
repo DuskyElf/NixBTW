@@ -12,8 +12,8 @@ let
   disk = import ./disk.nix;
 
   # The signed cache the CI-built kernel is published to: URL, release repo,
-  # signer name and public key in one file, shared with hosts/homelab and the
-  # publish workflows, so a rotated key moves in one place.
+  # signer name and public key in one file, shared with the publish workflows,
+  # so a rotated key moves in one place.
   kernelCache = builtins.fromJSON (builtins.readFile ../../lib/kernel-cache.json);
 
   # setup_var.efi version pinned from upstream releases.
@@ -46,9 +46,9 @@ in
 
   # The binary cache CI publishes the tuned kernel to. The key name must match
   # the NIX_SECRET_KEY signer exactly or lookups miss silently and the kernel
-  # builds here instead. Both hosts run a CI kernel and both trust this cache;
-  # it is declared per host rather than in base/ so a machine that does not use
-  # it carries nothing.
+  # builds here instead. This laptop runs a CI kernel and trusts this cache;
+  # it is declared here rather than in base/ so a machine that does not use it
+  # carries nothing.
   # A kernel CI has not published yet is one miss: that switch compiles here
   # for roughly two hours, and the next daily run picks the build up. A rebuild
   # whose running generation predates this trust is the other, and that one
@@ -152,9 +152,8 @@ in
 
   # The stable module defaults system.boot.loader.kernelFile to
   # config.boot.kernelPackages.kernel.target, and this rev's kernel derivation
-  # does not carry `target` in passthru (same reason as hosts/homelab/kernel.nix),
-  # so evaluation fails there before systemd-boot sees a filename. Name the file
-  # the store path carries.
+  # does not carry `target` in passthru, so evaluation fails before
+  # systemd-boot sees a filename. Name the file the store path carries.
   system.boot.loader.kernelFile = "bzImage";
 
   # systemd-boot entries for unlocking undervolting (UX581GV BIOS v309).
