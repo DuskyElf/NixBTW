@@ -19,7 +19,7 @@ mode=${1:?usage: kernel-bump-message.sh title|body <changes>}
 changes=${2:?usage: kernel-bump-message.sh title|body <changes>}
 [ -s "$changes" ] || { echo "no kernel changes in $changes" >&2; exit 1; }
 
-# "asus 7.3.5 -> 7.3.6, homelab 6.18.64 -> 6.18.65"
+# "asus 7.3.5 -> 7.3.6"
 moved=$(awk '{printf "%s %s -> %s, ", $1, $2, $3}' "$changes" | sed 's/, $//')
 
 case $mode in
@@ -27,8 +27,8 @@ case $mode in
     echo "chore(kernel): bump $moved"
     ;;
   body)
-    # One host can move alone (an LTS patch the newest series did not get), so
-    # the noun follows the file rather than always being plural.
+    # One kernel can move alone, so the noun follows the file rather than always
+    # being plural.
     moved_count=$(wc -l <"$changes")
     noun=kernels
     [ "$moved_count" -eq 1 ] && noun=kernel
@@ -36,12 +36,11 @@ case $mode in
     awk '{printf "- %s: %s -> %s\n", $1, $2, $3}' "$changes"
     cat <<'TXT'
 
-Merging this PR triggers the compile-kernel run for both machines; each leg
-builds only a kernel it has not published yet and no-ops otherwise. Once CI
-uploads the nars to the release and publishes the narinfos, the next daily
-run's system switch substitutes them (cache hit, no 2h compile). A kernel that
-is not published yet is the exception: the laptop compiles it, and the homelab
-skips its switch instead of building, so a failed run costs a day, not a
+Merging this PR triggers the compile-kernel run; it builds only a kernel CI has
+not published yet and no-ops otherwise. Once CI uploads the nars to the release
+and publishes the narinfos, the next daily run's system switch substitutes them
+(cache hit, no 2h compile). A kernel CI has not published is the exception: the
+laptop compiles it during the switch instead, so a late run costs two hours, not a
 night. Nothing reboots, so boot it when you next reboot.
 TXT
     ;;

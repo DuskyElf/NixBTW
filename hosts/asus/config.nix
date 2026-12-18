@@ -6,9 +6,6 @@
 # system.nix beside that work. Only the values other modules read live here.
 {
   hostName = "asus";
-  # Compute only in the agent setup: no custom-tooling service here, the
-  # client tunnels to homelab. See apps/custom-tooling.nix.
-  role = "compute";
   timeZone = "Asia/Kolkata";
 
   stateVersion = {
@@ -35,13 +32,6 @@
   };
 
   cacheRoot = "/mnt/agent-worktrees/caches";
-
-  # `ssh homelab` from this laptop, through ~/.ssh/config (apps/openssh/home.nix).
-  # The LAN address on purpose: homelab keeps 22 open there so this path works
-  # when its tailnet is the thing that broke. Off the LAN the box is
-  # homelab.tail5dc115.ts.net, and the alias repeats the static address, so a
-  # new address moves here and in hosts/homelab/system.nix.
-  ssh.aliases.homelab = "192.168.1.200";
 
   # The laptop runs the whole daily update: the devshell pin and the store
   # collection, tied to the desktop session. Daily pins float

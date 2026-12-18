@@ -16,9 +16,9 @@
   # Stable's aggregator expects modules.cer from the kmodigest signing era,
   # but the kernel-update rev builds with MODULE_SIG=no and ships no .cer
   # files. system.modulesTree aggregates the kernel-update kernel with stable's
-  # aggregator, so both hosts fail with "cannot stat .../modules.cer". Tolerate
+  # aggregator, so the build fails with "cannot stat .../modules.cer". Tolerate
   # a missing file: keep the merge for old signed kernels, skip it for new
-  # unsigned ones. One place, both hosts.
+  # unsigned ones. One place for the whole system.
   nixpkgs.overlays = [ (import ../lib/overlays/aggregate-modules.nix) ];
 
   # The login account every machine has. Groups are policy, so they stay here;
@@ -46,7 +46,7 @@
   # no longer exists (setting it is an eval error). Systemd initrd is the
   # only kind now.
 
-  # Both hosts are x86_64 with no device tree. 26.11 defaults this from
+  # This host is x86_64 with no device tree. 26.11 defaults this from
   # config.boot.kernelPackages.kernel.buildDTBs, which our tuned kernels
   # (linuxPackagesFor over an override) do not carry, so the default fails
   # eval. Pin it off instead of teaching every kernel the attr.

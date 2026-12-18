@@ -61,10 +61,9 @@ jobs:
       # reported as a failure.
       #
       # Each release is read through its PACKAGED manifest rather than its asset
-      # list, so only the paths that release actually publishes are served. Both
-      # hosts land here: the laptop's releases are kernel-, the server's
-      # kernel-homelab-, and this is the one place that knows the site is the
-      # union of them.
+      # list, so only the paths that release actually publishes are served.
+      # Every release with the kernel- tag lands here, and this is the one
+      # place that knows the site is the union of what those releases serve.
       - name: Gather Narinfos From Every Cache Release
         env:
           GH_TOKEN: ${{ github.token }}

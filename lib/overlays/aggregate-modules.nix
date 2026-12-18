@@ -3,11 +3,11 @@
 # per-module certs. The kernel-update rev builds with MODULE_SIG=no now, so its
 # modules output has no .cer files and no modules.cer, and the system's
 # modulesTree (pkgs.aggregateModules over the kernel-update kernel) fails with
-# "cannot stat .../modules.cer" on both hosts.
+# "cannot stat .../modules.cer" on this host.
 #
 # This keeps the old merge when the file exists and skips it when it does not,
-# so an old signed kernel and a new unsigned one both aggregate. One place,
-# both hosts, and it stops mattering which side updates first.
+# so an old signed kernel and a new unsigned one both aggregate. One place, so
+# it stops mattering which pin updates first.
 _final: prev: {
   aggregateModules =
     modules:

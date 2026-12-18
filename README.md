@@ -1,19 +1,16 @@
 # NixBTW
 
-NixOS and home-manager config for my two machines: `asus`, a UX581GV laptop, and
-`homelab`, a headless box on the LAN. Both are tuned to their hardware, kernels
-included, and GitHub Actions builds those kernels into a cache both machines
-substitute from. A kernel that is not in that cache is the exception: the laptop
-compiles it, and the homelab skips its switch.
+NixOS and home-manager config for `asus`, a UX581GV laptop. The hardware and
+kernel are tuned to it, and GitHub Actions builds the kernel into a signed cache
+the laptop substitutes from. A kernel that is not in that cache is the exception:
+the laptop compiles it.
 
 The laptop mixes nixpkgs channels on purpose (nixpkgs-unstable-frozen for the
 zen-browser build base, nixpkgs-unstable-small-daily for pi and the other daily
 tools, nixpkgs-kernel-update for its tuned kernel); the rest is stable 26.11.
-The niri and voxtype flakes stay for their Home Manager modules. The homelab is
-on stable apart from pi (from nixpkgs-unstable-small-daily) and its kernel.
+The niri and voxtype flakes stay for their Home Manager modules.
 Pins live in `.tack/pins.toml`, which is public; `.tack/pins.lock.json` is not,
-and a
-clone runs `tack update` once.
+and a clone runs `tack update` once.
 
 ## Rebuild
 

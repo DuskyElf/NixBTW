@@ -80,7 +80,6 @@ let
     "DuskyElf"
     "thatmagicalcat"
     "github"
-    "homelab"
     "asus"
     "pi coding agent"
     "zk"

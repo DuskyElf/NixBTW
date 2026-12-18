@@ -1,29 +1,23 @@
 name: "Compile Optimized Kernel"
 
-# Builds the tuned kernels this repo ships on a standard runner and serves them
+# Builds the tuned kernel this repo ships on a standard runner and serves it
 # as one signed Nix binary cache, so nixos-rebuild substitutes instead of
-# compiling. Two hosts, one job each, built in parallel, one site. The deploy
-# itself lives in publish-cache.yml; the `cache-publish` group on this
-# workflow's publish job is the gh-pages lock:
+# compiling. One host, one build job, one site. The deploy itself lives in
+# publish-cache.yml; the `cache-publish` group on this workflow's publish job
+# is the gh-pages lock:
 #
-#   asus     the laptop's kernel (hosts/asus/system.nix), tagged kernel-<ver>
-#   homelab  the server's kernel (hosts/homelab/kernel.nix), tagged
-#            kernel-homelab-<ver>
+#   asus  the laptop's kernel (hosts/asus/system.nix), tagged kernel-<ver>
 #
-# The tag prefixes are asymmetric on purpose. The laptop's releases are already
+# The bare tag prefix is deliberate. The laptop's releases are already
 # published as kernel-<ver> with absolute asset URLs on gh-pages, and renaming
-# them would make the plan step rebuild a kernel nobody changed. A new host
-# takes a prefixed tag instead, and every tag filter below is host-scoped:
-# `^kernel-[0-9]` cannot match `kernel-homelab-6.18.64` because a version starts
-# with a digit.
+# them would make the plan step rebuild a kernel nobody changed. The tag filter
+# below is anchored to a version, so a prefixed tag from another release stream
+# cannot be mistaken for this one.
 #
-# Two jobs, not one: the builds are independent (a matrix leg), but there is one
-# gh-pages branch, and two legs deploying it with keep_files: false would race
-# and the loser's site would drop the winner's narinfos. So the legs upload
-# release assets and the publish job rebuilds the whole site from every release
-# that survives. The price is that a newly built kernel only becomes
-# substitutable when both legs finish; for a daily timer that is a delay, not a
-# problem.
+# The build and the deploy are separate jobs because gh-pages is one branch and
+# a deploy with keep_files: false replaces the whole site. The build leg uploads
+# release assets, and the publish job rebuilds the site from every release that
+# survives, so a deploy cannot drop another release's narinfos.
 #
 # Two storages, because the pieces have different size limits. A substituter
 # must serve <cache>/<storehash>.narinfo from a fixed path prefix, which only a
@@ -62,16 +56,15 @@ name: "Compile Optimized Kernel"
 # the release with it, which costs a full kernel build again: the runner starts
 # with an empty store and substitutes nothing, not even from this cache.
 #
-# Retention keeps the newest KEEP_KERNELS releases *per host*. Deleting a
-# release whose kernel a generation still runs turns that rollback into a local
-# build, so the default leaves one spare; set it to 1 if you never roll back.
-# Pruning never touches the release the run published, and a leg only ever
-# prunes its own prefix.
+# Retention keeps the newest KEEP_KERNELS releases. Deleting a release whose
+# kernel a generation still runs turns that rollback into a local build, so the
+# default leaves one spare; set it to 1 if you never roll back. Pruning never
+# touches the release the run published, and only ever prunes the kernel-
+# prefix.
 #
-# Which kernel a host gets is decided in its own file, never named here:
+# Which kernel this host gets is decided in its own file, never named here:
 # hosts/asus/stable-kernel.nix picks the newest series with a stable patch
-# release out of the pinned toolchain, and hosts/homelab/kernel.nix names the
-# LTS series it wants.
+# release out of the pinned toolchain.
 #
 # Two things make the artifacts identical on the runner and on the machine, so
 # the store paths match and the cache hits: a fixed -march in a patch (never
@@ -81,8 +74,8 @@ name: "Compile Optimized Kernel"
 # references nothing but itself.
 
 env:
-  # Kernel releases to keep, per host. Each one is ~305 MB of kernel assets
-  # plus, on the laptop, the driver module.
+  # Kernel releases to keep. Each one is ~305 MB of kernel assets plus the
+  # driver module.
   KEEP_KERNELS: 2
 
 on:
@@ -93,11 +86,9 @@ on:
       # The kernel pin lives here. The lock is gitignored, so a push can never
       # carry .tack/pins.lock.json and watching it would be pointless.
       - ".tack/pins.toml"
-      # The selectors: editing either host's kernel changes what is built, so
-      # it has to trigger a rebuild or that machine compiles the new one
-      # locally.
+      # The selector: editing the kernel changes what is built, so it has to
+      # trigger a rebuild or the laptop compiles the new one locally.
       - "hosts/asus/**"
-      - "hosts/homelab/**"
       - "lib/**"
       - "base/core.nix"
       - "base/workstation.nix"
@@ -110,11 +101,10 @@ on:
 permissions:
   contents: write
 
-# Concurrency lives on the job, not the workflow: a group per host means two
-# quick commits only ever build the newer kernel of *that* host, and a homelab
-# push cannot cancel an asus build an hour in (a workflow-level group would).
-# The publish job gets its own group because there is one gh-pages branch, and
-# that group is `cache-publish`, the gh-pages deploy lock.
+# Concurrency lives on the job, not the workflow: a group per host keeps a
+# later commit from cancelling a build already an hour in. The publish job gets
+# its own group because there is one gh-pages branch, and that group is
+# `cache-publish`, the gh-pages deploy lock.
 
 jobs:
   build:
@@ -128,19 +118,12 @@ jobs:
       matrix:
         include:
           - host: asus
-            # Every host asks the same flake output, so the tag and the answer
-            # can never disagree about which kernel is being published.
+            # The tag and the flake output name the same kernel.
             version: "#kernelVersions.asus"
             tag_prefix: kernel-
             tag_re: ^kernel-[0-9]
             nvidia: "#nixosConfigurations.asus.config.hardware.nvidia.package.open"
             asserts: .github/kernel-asserts/asus.txt
-          - host: homelab
-            version: "#kernelVersions.homelab"
-            tag_prefix: kernel-homelab-
-            tag_re: ^kernel-homelab-
-            nvidia: ""
-            asserts: .github/kernel-asserts/homelab.txt
     env:
       KERNEL: "#nixosConfigurations.${{ matrix.host }}.config.boot.kernelPackages.kernel"
       NVIDIA: ${{ matrix.nvidia }}
@@ -154,11 +137,9 @@ jobs:
           submodules: recursive
 
       # CACHE_URL, RELEASE_REPO and CACHE_KEY_NAME come from
-      # lib/kernel-cache.json, the same file the hosts read their substituter
+      # lib/kernel-cache.json, the same file the laptop reads its substituter
       # and trusted key from, so the signer name here cannot drift from the one
-      # a machine verifies. It says "i9" because the laptop came first: nix
-      # matches the name and verifies the key bytes, so an A10 trusting this
-      # key is not a mismatch.
+      # a machine verifies. Nix matches the name and verifies the key bytes.
       - name: Load Cache Constants
         run: |
           set -euo pipefail
@@ -328,7 +309,7 @@ jobs:
       # Keeps the release storage bounded. Anything this deletes stops being
       # substitutable, so a generation still on that kernel falls back to
       # building it locally. TAG_RE is what keeps this leg from counting the
-      # other host's releases against its own budget and deleting one.
+      # releases under other prefixes against its own budget and deleting one.
       - name: Prune Old Kernel Releases
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

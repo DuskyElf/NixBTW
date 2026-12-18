@@ -43,7 +43,6 @@
     ../../apps/local-llm.nix
     ../../apps/pi.nix
     ../../apps/orca/home.nix
-    ../../apps/custom-tooling.nix
     ../../apps/foot.nix
     ../../apps/zen-browser.nix
     ../../apps/chromium.nix

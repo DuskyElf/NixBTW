@@ -20,9 +20,8 @@
 # runtime input. No mode touches voxtype. Screenpad stays a short direct write
 # in the script and never goes through the service.
 #
-# This is a system app, so a host that has no keybinds and no battery (the
-# homelab) does not list it and never installs the helper, the rule, or the
-# service.
+# This is a system app, so a host that has no keybinds and no battery does not
+# list it and never installs the helper, the rule, or the service.
 {
   lib,
   pkgs,

@@ -1,5 +1,5 @@
-# Tailscale on every machine, for ssh and the custom-tooling tunnel between
-# them. The daemon is the same on both. Who may operate it is host data
+# Tailscale on this laptop, for ssh and the Orca listener's firewall rule. Who
+# may operate it is host data
 # (tailscale.operator in lib/host.nix), because the operator can manage serve
 # and funnel targets without sudo.
 #

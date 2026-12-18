@@ -19,8 +19,6 @@
 #
 #   nix eval --raw --no-write-lock-file "path:$PWD#nixosConfigurations.asus.config.system.build.toplevel.drvPath"
 #   nix eval --raw --no-write-lock-file "path:$PWD#homeConfigurations.\"duskyelf@asus\".activationPackage.drvPath"
-#   nix eval --raw --no-write-lock-file "path:$PWD#nixosConfigurations.homelab.config.system.build.toplevel.drvPath"
-#   nix eval --raw --no-write-lock-file "path:$PWD#homeConfigurations.\"duskyelf@homelab\".activationPackage.drvPath"
 #
 # These read the working tree, so a new Nix file needs no `git add`.
 # The rebuild helpers read the live tree, untracked edits included.

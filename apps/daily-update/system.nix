@@ -38,28 +38,11 @@ let
   #     -A nixos.<host> \
   #     --cores <dailyUpdate.cores>
   #
-  # The count is the host's dailyUpdate.cores: 16 on the laptop, 2 on the
-  # homelab.
+  # The count is the host's dailyUpdate.cores: 16 on this laptop.
   #
   # A --target-host run reaches the target's switch-to-configuration directly
   # and cannot take that host's lock, so it still collides with the host's own
   # daily run: ssh in and run this helper there instead.
-  #
-  # The homelab rebuilds on the box, in its own checkout, because that switches
-  # the pins that box's checkout holds:
-  #
-  #   ssh homelab
-  #   cd "$HOME/dotfiles" && git pull --rebase --autostash
-  #   sudo /usr/local/sbin/nixos-switch.sh
-  #   "$HOME/dotfiles/apps/home-switch/hm-switch.sh"
-  #
-  # Building the attribute on the laptop first catches an evaluation error
-  # against the laptop's pin rather than after the pull:
-  #
-  #   nix-build "$dots/nix/entry.nix" --no-out-link \
-  #     -A nixos.homelab.config.system.build.toplevel
-  #
-  # with dots=$HOME/dotfiles.
   #
   # /run/current-system/sw/bin/nixos-rebuild is the copy PATH resolves for a
   # hand run, and the running generation's copy is the one that exists while the
@@ -161,12 +144,11 @@ in
     '';
   };
 
-  # There is no store optimiser on either host, and it should not be added back
+  # There is no store optimiser here, and it should not be added back
   # without a measurement: the last audit found zero files in the store with a
   # second hard link and the GC reports hard linking saving nothing, while each
   # run's .tmp-link-* entries under /nix/store wake auto-cpufreq's config
-  # watcher for that directory on the laptop. That watcher does not exist on
-  # the homelab.
+  # watcher for that directory.
   #
   # The only trigger for root's collection is the marker the user script writes,
   # so if that ever stops, root's generations stop being pruned.
