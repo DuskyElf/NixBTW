@@ -16,18 +16,18 @@ fmt_bytes() {
   }'
 }
 
-# Used and total of a tmpfs mount, in findmnt's own units. Asking findmnt
+# Used space on a tmpfs mount, in findmnt's own units. Asking findmnt
 # about the mountpoint and the fstype is what makes an unmounted path a dash
 # instead of the parent filesystem's numbers, and a /tmp that is a real disk
 # a dash instead of disk usage reported as RAM.
 tmpfs() {
-  local label=$1 mnt=$2 used size
-  read -r used size < <(findmnt -n -o USED,SIZE -t tmpfs --mountpoint "$mnt" 2>/dev/null) || true
+  local label=$1 mnt=$2 used
+  read -r used < <(findmnt -n -o USED -t tmpfs --mountpoint "$mnt" 2>/dev/null) || true
   if [ -z "${used:-}" ]; then
     printf "%s -" "$label"
     return
   fi
-  printf "%s %s/%s" "$label" "$used" "$size"
+  printf "%s %s" "$label" "$used"
 }
 
 # Swap pages stored, then the RAM they cost. TOTAL includes the compression
