@@ -38,8 +38,7 @@ in
   # persisted bind setting: --bind belongs to `orca serve`, not to the app.
   # The firewall is the boundary instead. 6768 is tailnet-only by firewall,
   # allowed on the tailscale interface and never in the global
-  # allowedTCPPorts, so a LAN client reaches no listener. Same shape as the
-  # ssh rule in apps/openssh/system.nix.
+  # allowedTCPPorts, so a LAN client reaches no listener.
   networking.firewall.interfaces.${config.services.tailscale.interfaceName}.allowedTCPPorts =
     lib.mkIf config.services.tailscale.enable
       [ 6768 ];
@@ -162,8 +161,8 @@ in
   services.undervolt = {
     enable = true;
 
-    coreOffset = -135;
-    gpuOffset = -90;
+    coreOffset = -134;
+    gpuOffset = -86;
 
     p1 = {
       window = 28;

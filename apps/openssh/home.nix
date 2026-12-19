@@ -6,7 +6,7 @@
 # link, and the next switch then refuses to clobber it. Add a block through
 # ssh.aliases instead.
 #
-# The server half is apps/openssh/system.nix.
+# There is no server half. No host in this repo runs sshd.
 {
   hostConfig,
   lib,

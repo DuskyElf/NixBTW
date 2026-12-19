@@ -57,8 +57,7 @@
     # No LAN-facing services are declared here on purpose. Remote access goes
     # over the tailnet instead. The local network, which IOT devices share, gets
     # no port from this module. A host that needs a LAN service opens that one
-    # port where it declares the service: ssh.openLanPort in the host schema is
-    # that case for 22.
+    # port where it declares the service.
     firewall.enable = true;
   };
 
