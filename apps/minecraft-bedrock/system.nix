@@ -50,12 +50,15 @@
 # Backup is a copy of the state directory with the server stopped, so
 # no world file changes under the copy. NixOS does not create
 # /var/backups, so create it first. Stop the server first. Stopping
-# sends the server its stop command through console-in (see the unit
-# below), and the server saves the world and exits itself. Tested
-# 2026-12-19 with the built package: the log shows Server stop
-# requested, Stopping server, and Quit correctly, and the exit
-# status is 0. The untouched .mcworld in Downloads stays the clean
-# fallback.
+# writes the stop command into console-in (see the unit below), then
+# waits for the main process to exit before returning success, so
+# systemd stays in the ExecStop phase and sends no signal while the
+# server saves the world and exits itself. Tested 2026-12-19 outside
+# systemd with the built package and the exact ExecStop string: the
+# log shows Server stop requested, Stopping server, and Quit
+# correctly, the main process was gone before ExecStop returned, and
+# ExecStop exited 0. The untouched .mcworld in Downloads stays the
+# clean fallback.
 #
 #   sudo systemctl stop minecraft-bedrock
 #   sudo install -d -m 0755 /var/backups
@@ -219,22 +222,38 @@ in
         # The server reads console commands from stdin for its whole
         # life, and systemd would otherwise give it /dev/null. The
         # unit feeds stdin from the console-in fifo in the state
-        # directory. ExecStartPre creates the fifo when it is absent.
+        # directory. ExecStartPre removes console-in when it exists
+        # and is not a pipe, then creates the fifo when it is absent.
         # ExecStart starts a sleep infinity writer in the background,
         # which holds the fifo open for writing, then replaces the
         # shell with the server reading from it. Opening the fifo for
         # reading waits for that writer, so the two starts pair up.
-        # ExecStop writes stop into the fifo and the server saves the
-        # world and exits itself. The sleep writer dies with the unit,
-        # because systemd cleans up the whole control group on stop.
+        # ExecStop writes stop into the fifo, then polls the main
+        # pid about every 0.1 seconds for up to about 25 seconds and
+        # returns success only once that pid is gone. That wait is
+        # what keeps systemd in the ExecStop phase while the server
+        # saves and exits itself. If systemd returned at once,
+        # systemd would move on and send SIGTERM to the control
+        # group while the server was still saving. The fifo write is
+        # the first step and blocks until a reader opens the fifo,
+        # so TimeoutStopSec bounds it if no reader exists. If the
+        # poll times out, ExecStop exits 1 and systemd proceeds to
+        # its signal fallback inside TimeoutStopSec. The sleep
+        # writer dies with the unit, because systemd cleans up the
+        # whole control group on stop.
         # Tested 2026-12-19 outside systemd with the built package:
-        # the server stayed up past 3 minutes, a stop written to the
-        # fifo logged Server stop requested, Stopping server, and
-        # Quit correctly, and the exit status was 0. A second start
-        # reusing the same fifo also worked.
-        ExecStartPre = "${pkgs.bash}/bin/bash -c '${pkgs.coreutils}/bin/cp -f ${serverProperties} server.properties; if [ ! -e allowlist.json ]; then ${pkgs.coreutils}/bin/cp ${package}/share/bedrock-server/allowlist.json allowlist.json; ${pkgs.coreutils}/bin/chmod 0644 allowlist.json; fi; if [ ! -p console-in ]; then ${pkgs.coreutils}/bin/mkfifo console-in; fi'";
+        # the server stayed up past 3 minutes, the exact ExecStop
+        # string (with MAINPID set to the server pid in place of the
+        # value systemd provides) returned only after the server
+        # logged Server stop requested, Stopping server, and Quit
+        # correctly and exited 0, and no signal was sent. A second
+        # start reusing the same fifo also stopped the same way.
+        # The systemd stop sequencing itself cannot be exercised in
+        # the sandbox, with no user bus bound into the jail, so live
+        # verification happens at activation from the journal.
+        ExecStartPre = "${pkgs.bash}/bin/bash -c '${pkgs.coreutils}/bin/cp -f ${serverProperties} server.properties; if [ ! -e allowlist.json ]; then ${pkgs.coreutils}/bin/cp ${package}/share/bedrock-server/allowlist.json allowlist.json; ${pkgs.coreutils}/bin/chmod 0644 allowlist.json; fi; if [ -e console-in ] && [ ! -p console-in ]; then ${pkgs.coreutils}/bin/rm -f console-in; fi; if [ ! -p console-in ]; then ${pkgs.coreutils}/bin/mkfifo console-in; fi'";
         ExecStart = "${pkgs.bash}/bin/bash -c '${pkgs.coreutils}/bin/sleep infinity > ${dataDir}/console-in & exec ${package}/bin/bedrock_server < ${dataDir}/console-in'";
-        ExecStop = "${pkgs.bash}/bin/bash -c 'echo stop > ${dataDir}/console-in'";
+        ExecStop = "${pkgs.bash}/bin/bash -c 'echo stop > ${dataDir}/console-in; for i in $(${pkgs.coreutils}/bin/seq 1 250); do if ! kill -0 $MAINPID 2>/dev/null; then exit 0; fi; ${pkgs.coreutils}/bin/sleep 0.1; done; exit 1'";
         TimeoutStopSec = "30s";
         WorkingDirectory = dataDir;
         User = "minecraft-bedrock";
@@ -246,8 +265,10 @@ in
         # No KillSignal override. Tested 2026-12-19: SIGINT and SIGTERM
         # both kill 1.26.71.1 at once with no save log, so SIGINT buys
         # nothing over the systemd default SIGTERM. Signals are only
-        # the fallback if the stop command above gets no reply within
-        # TimeoutStopSec.
+        # the fallback if ExecStop gets no reply. ExecStop polls for
+        # about 25 seconds, then exits 1 and systemd sends SIGTERM,
+        # with SIGKILL to follow at TimeoutStopSec. TimeoutStopSec
+        # bounds the total wait, it does not delay the signal.
         # ExecStartPre above also seeds the generated properties and,
         # on first start only, an editable copy of the empty shipped
         # allowlist. It runs in the state directory as the service
