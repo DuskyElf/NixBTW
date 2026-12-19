@@ -23,6 +23,7 @@
     ../../apps/niri/system.nix
     ../../apps/keyd.nix
     ../../apps/tailscale.nix
+    ../../apps/minecraft-bedrock/system.nix
     ../../apps/power.nix
     ../../apps/daily-update/system.nix
   ];
