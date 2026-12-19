@@ -183,8 +183,8 @@ in
   services.undervolt = {
     enable = true;
 
-    coreOffset = -135;
-    gpuOffset = -90;
+    coreOffset = -134;
+    gpuOffset = -86;
 
     p1 = {
       window = 28;
