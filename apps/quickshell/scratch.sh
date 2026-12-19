@@ -1,11 +1,9 @@
 #!/usr/bin/env bash
 # The numbers that say whether the RAM the machine fakes as disk is about to run
-# out: the two tmpfs mounts, the worktrees agents use and /tmp for builds, plus
-# what zram swap is holding. All read /proc and /sys, so a status bar refresh
-# touches no disk.
+# out: /tmp, which builds unpack into, plus what zram swap is holding. findmnt
+# and zramctl read kernel state, so a status bar refresh touches no disk.
 set -euo pipefail
 
-worktrees=/mnt/agent-worktrees
 tmpdir=/tmp
 
 fmt_bytes() {
@@ -47,11 +45,10 @@ swap() {
 }
 
 case "${1:-}" in
-  worktrees) tmpfs wt "$worktrees" ;;
   tmp) tmpfs tmp "$tmpdir" ;;
   swap) swap ;;
   *)
-    printf 'usage: %s worktrees|tmp|swap\n' "${0##*/}" >&2
+    printf 'usage: %s tmp|swap\n' "${0##*/}" >&2
     exit 2
     ;;
 esac

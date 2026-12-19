@@ -113,7 +113,7 @@ let
       cacheRoot = mkOption {
         type = types.str;
         default = "${config.user.home}/.cache/nix-caches";
-        description = "Where the language tool caches (sccache, npm, uv, go) live. A host with a fast scratch mount points it there; the default keeps them in the home directory.";
+        description = "Where the language tool caches (sccache, npm, uv, go) live on disk. The default keeps them in the home directory.";
       };
 
       # What the daily update does on this machine. apps/daily-update/ turns each

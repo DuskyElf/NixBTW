@@ -62,9 +62,8 @@ in
     enable = true;
     algorithm = "zstd";
     # This is the logical size of the swap, not the RAM it costs: only pages
-    # that actually get swapped out are held, compressed. The worktree tmpfs
-    # below spills into it, and with no disk swap behind it the real ceiling on
-    # total usage is the OOM killer.
+    # that actually get swapped out are held, compressed. With no disk swap
+    # behind it the real ceiling on total usage is the OOM killer.
     memoryPercent = 75;
   };
   boot.kernel.sysctl = {
@@ -80,8 +79,7 @@ in
 
   # Build sandboxes unpack under TMPDIR and a chromium or LLVM derivation needs
   # several GB there, so /tmp keeps its full size. Pinned rather than left at
-  # the 50% default: the agent budgets in this file assume 16 GB, and a RAM
-  # change should not move that silently.
+  # the 50% default, so a RAM change does not move it silently.
   boot.tmp.useTmpfs = true;
   boot.tmp.tmpfsSize = "16G";
   # Names, not UUIDs: a reformat changes every UUID, and disko writes these
@@ -114,32 +112,13 @@ in
         "dmask=0077"
       ];
     };
-
-    # Parallel agent worktrees and every build artifact under them. tmpfs on
-    # purpose: the tree is source and object code, so under pressure those
-    # pages swap into zram0 compressed instead of sitting unevictable in RAM,
-    # and a full mount gives ENOSPC instead of corrupting a journal-less
-    # filesystem. Build output has to be executable, so there is no noexec.
-    # Orca points its worktree root here, and nothing prunes it: agents
-    # delete their own worktrees when they are done.
-    "/mnt/agent-worktrees" = {
-      device = "tmpfs";
-      fsType = "tmpfs";
-      options = [
-        "size=24G"
-        "mode=1777"
-        "noatime"
-        "nodev"
-        "nosuid"
-      ];
-    };
   };
 
-  # Everything the language caches write to. Created at boot so the first
-  # sccache or npm start finds it, and so they degrade to the SSD if the mount
-  # is ever missing instead of failing on a root-owned /mnt.
+  # The language caches under hostConfig.cacheRoot. Created at boot, owned by
+  # the login user, so the first sccache or npm start finds a writable
+  # directory on disk instead of needing a scratch mount or a root-owned /mnt.
   systemd.tmpfiles.rules = [
-    "d /mnt/agent-worktrees/caches 1777 root root -"
+    "d ${hostConfig.cacheRoot} 0755 ${hostConfig.user.name} users -"
   ];
 
   # base/core.nix keeps no bootloader: it is hardware. This laptop boots from

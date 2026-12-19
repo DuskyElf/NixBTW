@@ -31,8 +31,6 @@
     };
   };
 
-  cacheRoot = "/mnt/agent-worktrees/caches";
-
   # The laptop runs the whole daily update: the devshell pin and the store
   # collection, tied to the desktop session. Daily pins float
   # every run. The kernel pin only re-locks to the rev pins.toml names, which

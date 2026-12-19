@@ -18,12 +18,10 @@ in
   ];
 
   # Caches live under hostConfig.cacheRoot so parallel worktrees stop rebuilding
-  # the same dependencies and stop writing them to the SSD. The laptop points
-  # that at the agent tmpfs, which is volatile, so every cache there starts cold
-  # after a reboot; the default is a directory in the home, so a host without
-  # such a mount keeps its caches across boots.
+  # the same dependencies. The default is a directory in the home on disk, so
+  # the caches persist across boots and every host shares the same layout.
   home.sessionVariables = {
-    # sccache defaults to a 10G cap, which is most of the laptop's 24G mount.
+    # sccache defaults to a 10G cap, more disk than these caches need.
     SCCACHE_CACHE_SIZE = "4G";
     SCCACHE_DIR = "${cache}/sccache";
     # The store path, not the name: this variable is inherited into nix-shell and
@@ -32,7 +30,7 @@ in
     RUSTC_WRAPPER = lib.getExe pkgs.sccache;
     # Cargo's incremental mode makes every rustc call non-cacheable, so sccache
     # reports the compile and does nothing. Turning it off is what makes the
-    # wrapper do work, and it also keeps the incremental dirs out of the tmpfs.
+    # wrapper do work.
     # The final link of a bin crate is never cached either way.
     CARGO_INCREMENTAL = "0";
 
