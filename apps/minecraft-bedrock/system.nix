@@ -16,8 +16,10 @@
 # State lives in /var/lib/minecraft-bedrock: server.properties (seeded
 # from the options below on every start, so edit the options, not the
 # file), allowlist.json (seeded empty from the package on first start),
-# and worlds/<level-name>/ for the world itself. The pack directories
-# the wrapper links into that directory point into the store.
+# console-in (a named pipe that carries console commands to the
+# server, see the unit below), and worlds/<level-name>/ for the world
+# itself. The pack directories the wrapper links into that directory
+# point into the store.
 #
 # Import a world exported from a phone as a .mcworld file (a zip holding
 # level.dat at its root). The file arrives in ~/Downloads by USB. Keep
@@ -47,12 +49,13 @@
 #
 # Backup is a copy of the state directory with the server stopped, so
 # no world file changes under the copy. NixOS does not create
-# /var/backups, so create it first. Stop the server first and know
-# what stopping does. The 1.26.71.1 binary has no SIGINT or SIGTERM
-# handler (tested 2026-12-19: both signals exit straight away with no
-# save or shutdown log line), so systemctl stop kills it mid-write
-# and a backup may miss recent world state since the last flush to
-# disk. The untouched .mcworld in Downloads stays the clean fallback.
+# /var/backups, so create it first. Stop the server first. Stopping
+# sends the server its stop command through console-in (see the unit
+# below), and the server saves the world and exits itself. Tested
+# 2026-12-19 with the built package: the log shows Server stop
+# requested, Stopping server, and Quit correctly, and the exit
+# status is 0. The untouched .mcworld in Downloads stays the clean
+# fallback.
 #
 #   sudo systemctl stop minecraft-bedrock
 #   sudo install -d -m 0755 /var/backups
@@ -199,8 +202,40 @@ in
       wantedBy = [ "multi-user.target" ];
       after = [ "network.target" ];
 
+      # In online mode the server waits about 60 seconds for the
+      # Minecraft services at startup. If that connection fails, it
+      # logs Could not connect to Minecraft services and stops
+      # itself. The TLS check on that connection needs a CA bundle.
+      # Point the server at the store bundle through SSL_CERT_FILE
+      # instead of whatever default path the binary finds. Tested
+      # 2026-12-19: with this variable set to a CA bundle the
+      # connection succeeds and the server starts, and without one
+      # in an environment with no bundle at the default path the
+      # connection fails and the server stops after about 62 seconds
+      # with exit status 3.
+      environment.SSL_CERT_FILE = "${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt";
+
       serviceConfig = {
-        ExecStart = "${package}/bin/bedrock_server";
+        # The server reads console commands from stdin for its whole
+        # life, and systemd would otherwise give it /dev/null. The
+        # unit feeds stdin from the console-in fifo in the state
+        # directory. ExecStartPre creates the fifo when it is absent.
+        # ExecStart starts a sleep infinity writer in the background,
+        # which holds the fifo open for writing, then replaces the
+        # shell with the server reading from it. Opening the fifo for
+        # reading waits for that writer, so the two starts pair up.
+        # ExecStop writes stop into the fifo and the server saves the
+        # world and exits itself. The sleep writer dies with the unit,
+        # because systemd cleans up the whole control group on stop.
+        # Tested 2026-12-19 outside systemd with the built package:
+        # the server stayed up past 3 minutes, a stop written to the
+        # fifo logged Server stop requested, Stopping server, and
+        # Quit correctly, and the exit status was 0. A second start
+        # reusing the same fifo also worked.
+        ExecStartPre = "${pkgs.bash}/bin/bash -c '${pkgs.coreutils}/bin/cp -f ${serverProperties} server.properties; if [ ! -e allowlist.json ]; then ${pkgs.coreutils}/bin/cp ${package}/share/bedrock-server/allowlist.json allowlist.json; ${pkgs.coreutils}/bin/chmod 0644 allowlist.json; fi; if [ ! -p console-in ]; then ${pkgs.coreutils}/bin/mkfifo console-in; fi'";
+        ExecStart = "${pkgs.bash}/bin/bash -c '${pkgs.coreutils}/bin/sleep infinity > ${dataDir}/console-in & exec ${package}/bin/bedrock_server < ${dataDir}/console-in'";
+        ExecStop = "${pkgs.bash}/bin/bash -c 'echo stop > ${dataDir}/console-in'";
+        TimeoutStopSec = "30s";
         WorkingDirectory = dataDir;
         User = "minecraft-bedrock";
         Group = "minecraft-bedrock";
@@ -210,13 +245,15 @@ in
         RestartSec = "5s";
         # No KillSignal override. Tested 2026-12-19: SIGINT and SIGTERM
         # both kill 1.26.71.1 at once with no save log, so SIGINT buys
-        # nothing over the systemd default SIGTERM.
-        # Seed the generated properties and, on first start only, an
-        # editable copy of the empty shipped allowlist. Both run in the
-        # state directory as the service user, so the files stay owned
-        # by it. The store copy is mode 0444, so chmod the allowlist
-        # copy after seeding it or the service user cannot edit it.
-        ExecStartPre = "${pkgs.bash}/bin/bash -c '${pkgs.coreutils}/bin/cp -f ${serverProperties} server.properties; if [ ! -e allowlist.json ]; then ${pkgs.coreutils}/bin/cp ${package}/share/bedrock-server/allowlist.json allowlist.json; ${pkgs.coreutils}/bin/chmod 0644 allowlist.json; fi'";
+        # nothing over the systemd default SIGTERM. Signals are only
+        # the fallback if the stop command above gets no reply within
+        # TimeoutStopSec.
+        # ExecStartPre above also seeds the generated properties and,
+        # on first start only, an editable copy of the empty shipped
+        # allowlist. It runs in the state directory as the service
+        # user, so the files stay owned by it. The store copy is mode
+        # 0444, so chmod the allowlist copy after seeding it or the
+        # service user cannot edit it.
         NoNewPrivileges = true;
         PrivateTmp = true;
         ProtectHome = true;
