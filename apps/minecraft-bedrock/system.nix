@@ -22,12 +22,19 @@
 # Import a world exported from a phone as a .mcworld file (a zip holding
 # level.dat at its root). The file arrives in ~/Downloads by USB. Keep
 # the original .mcworld file in Downloads untouched as a backup, and
-# unzip a copy of its contents into the level folder:
+# unzip a copy of its contents into the level folder. This module puts
+# unzip in the system packages when enabled, so the command below is
+# there after activation. Unzip runs as the owner into a folder the
+# service user owns, then sudo chown puts the extracted files under
+# minecraft-bedrock:minecraft-bedrock:
 #
 #   sudo systemctl stop minecraft-bedrock
-#   sudo mkdir -p "/var/lib/minecraft-bedrock/worlds/DuskyRose"
-#   sudo -u minecraft-bedrock unzip -o /home/duskyelf/Downloads/DuskyRose.mcworld \
-#     -d "/var/lib/minecraft-bedrock/worlds/DuskyRose"
+#   sudo install -d -o minecraft-bedrock -g minecraft-bedrock -m 0750 \
+#     /var/lib/minecraft-bedrock/worlds/DuskyRose
+#   unzip -o ~/Downloads/DuskyRose.mcworld \
+#     -d /var/lib/minecraft-bedrock/worlds/DuskyRose
+#   sudo chown -R minecraft-bedrock:minecraft-bedrock \
+#     /var/lib/minecraft-bedrock/worlds/DuskyRose
 #   sudo systemctl start minecraft-bedrock
 #
 # DuskyRose is the default level-name below, so the import lands in
@@ -38,9 +45,16 @@
 # level.dat sits directly in worlds/<level-name>/.
 #
 # Backup is a copy of the state directory with the server stopped, so
-# no world file changes under the copy:
+# no world file changes under the copy. NixOS does not create
+# /var/backups, so create it first. Stop the server first and know
+# what stopping does. The 1.26.71.1 binary has no SIGINT or SIGTERM
+# handler (tested 2026-12-19: both signals exit straight away with no
+# save or shutdown log line), so systemctl stop kills it mid-write
+# and a backup may miss recent world state since the last flush to
+# disk. The untouched .mcworld in Downloads stays the clean fallback.
 #
 #   sudo systemctl stop minecraft-bedrock
+#   sudo install -d -m 0755 /var/backups
 #   sudo cp -a /var/lib/minecraft-bedrock /var/backups/minecraft-bedrock-<date>
 #   sudo systemctl start minecraft-bedrock
 {
@@ -76,6 +90,10 @@ let
       "allow-list=${bool cfg.allowList}"
       "level-name=${cfg.levelName}"
       "server-port=${toString cfg.port}"
+      # The upstream default is true, which also binds the UDP 7551
+      # LAN discovery listener. The firewall blocks that port, and
+      # this turns the listener off at the source.
+      "enable-lan-visibility=false"
     ]
   );
 in
@@ -161,6 +179,10 @@ in
   };
 
   config = lib.mkIf cfg.enable {
+    # The import steps in the header unzip a .mcworld by hand, and no
+    # unzip ships in the default system profile, so install it here.
+    environment.systemPackages = [ pkgs.unzip ];
+
     users.users.minecraft-bedrock = {
       isSystemUser = true;
       group = "minecraft-bedrock";
@@ -185,11 +207,20 @@ in
         StateDirectoryMode = "0750";
         Restart = "on-failure";
         RestartSec = "5s";
+        # No KillSignal override. Tested 2026-12-19: SIGINT and SIGTERM
+        # both kill 1.26.71.1 at once with no save log, so SIGINT buys
+        # nothing over the systemd default SIGTERM.
         # Seed the generated properties and, on first start only, an
         # editable copy of the empty shipped allowlist. Both run in the
         # state directory as the service user, so the files stay owned
-        # by it and an import under sudo -u can replace the world.
-        ExecStartPre = "${pkgs.bash}/bin/bash -c '${pkgs.coreutils}/bin/cp -f ${serverProperties} server.properties; if [ ! -e allowlist.json ]; then ${pkgs.coreutils}/bin/cp ${package}/share/bedrock-server/allowlist.json allowlist.json; fi'";
+        # by it. The store copy is mode 0444, so chmod the allowlist
+        # copy after seeding it or the service user cannot edit it.
+        ExecStartPre = "${pkgs.bash}/bin/bash -c '${pkgs.coreutils}/bin/cp -f ${serverProperties} server.properties; if [ ! -e allowlist.json ]; then ${pkgs.coreutils}/bin/cp ${package}/share/bedrock-server/allowlist.json allowlist.json; ${pkgs.coreutils}/bin/chmod 0644 allowlist.json; fi'";
+        NoNewPrivileges = true;
+        PrivateTmp = true;
+        ProtectHome = true;
+        ProtectSystem = "strict";
+        ReadWritePaths = [ dataDir ];
       };
     };
 
