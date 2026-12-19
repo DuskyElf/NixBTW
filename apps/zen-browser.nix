@@ -20,12 +20,22 @@ in
         (xdg-app home "zen")
         (readwrite "${home}/Downloads/")
         (dbus {
+          # org.mozilla.zen.* is Zen's remoting name: the running instance
+          # owns org.mozilla.zen.<profile> and a fresh launch talks to it
+          # to open a link in the running window. Without own the server
+          # never gets the name, and without talk the client cannot reach
+          # it, so the launch falls through to the profile lock and shows
+          # "already running but not responding".
           talk = [
             "org.freedesktop.portal.Desktop"
             "org.freedesktop.portal.Documents"
             "org.mpris.MediaPlayer2.*"
+            "org.mozilla.zen.*"
           ];
-          own = [ "org.mpris.MediaPlayer2.*" ];
+          own = [
+            "org.mpris.MediaPlayer2.*"
+            "org.mozilla.zen.*"
+          ];
         })
       ]
     ))
