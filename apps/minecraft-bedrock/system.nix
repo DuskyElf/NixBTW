@@ -24,14 +24,15 @@
 # the original .mcworld file in Downloads untouched as a backup, and
 # unzip a copy of its contents into the level folder. This module puts
 # unzip in the system packages when enabled, so the command below is
-# there after activation. Unzip runs as the owner into a folder the
-# service user owns, then sudo chown puts the extracted files under
-# minecraft-bedrock:minecraft-bedrock:
+# there after activation. The level folder is 0750 and owned by the
+# service user, so the owner has no write access into it. Unzip runs
+# under sudo, then sudo chown puts the extracted root owned files
+# under minecraft-bedrock:minecraft-bedrock:
 #
 #   sudo systemctl stop minecraft-bedrock
 #   sudo install -d -o minecraft-bedrock -g minecraft-bedrock -m 0750 \
 #     /var/lib/minecraft-bedrock/worlds/DuskyRose
-#   unzip -o ~/Downloads/DuskyRose.mcworld \
+#   sudo unzip -o ~/Downloads/DuskyRose.mcworld \
 #     -d /var/lib/minecraft-bedrock/worlds/DuskyRose
 #   sudo chown -R minecraft-bedrock:minecraft-bedrock \
 #     /var/lib/minecraft-bedrock/worlds/DuskyRose
