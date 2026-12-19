@@ -53,6 +53,14 @@ url = "path:./apps/nvim/neovimBTW"
 [inputs.wallpaper-guardian]
 url = "path:./apps/wallpaper/wallpaper-guardian"
 
+# The Pi agent checkout, like the two path pins above: a switch reads its
+# working tree at apps/pi/agent, so an agent bump lands by moving the
+# submodule commit in this repo, not by a rev edit here or
+# `tack update agent`. The asus host imports its home-manager module
+# through apps/custom-tooling.nix.
+[inputs.agent]
+url = "path:./apps/pi/agent"
+
 [inputs.home-manager]
 url = "gh:nix-community/home-manager/release-26.11"
 
@@ -101,12 +109,6 @@ follows = { nixpkgs = "nixpkgs-unstable-small-daily" }
 # when someone runs that.
 [inputs.nixpkgs-voxtype-fork]
 url = "gh:DuskyElf/nixpkgs/voxtype-1.3.2-realtime"
-
-# Pinned by rev, not branch, so a merged agent change reaches a machine only
-# through a reviewed edit here. The asus host imports the home-manager module
-# through apps/custom-tooling.nix; `tack update agent` locks this exact rev.
-[inputs.agent]
-url = "gh:DuskyElf/agent/d638a94c003a462ab530197afca2a957fa8cc355"
 
 # Orca (Stably AI desktop agent IDE) from numtide/llm-agents.nix, the
 # source of its orca package. Only the asus host imports it

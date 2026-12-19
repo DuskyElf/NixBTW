@@ -21,6 +21,7 @@ The layout is the first thing to read:
 Subrepos own their domains. Read their docs when you work inside them and do not duplicate them here:
 * `apps/nvim/neovimBTW/`
 * `apps/wallpaper/wallpaper-guardian/`
+* `apps/pi/agent/`
 
 Submodule bumps (e.g. `neovimBTW`) reach a switch by themselves: the pins read a submodule as a `path:` pin straight from the checkout, so `git submodule update --init --recursive` is the whole step and no lock moves.
 
@@ -38,7 +39,7 @@ This host has custom kernel config that's heavily fine-tuned for the hardware. I
 
 A host with no helper yet switches with `sudo nixos-rebuild switch --no-flake -f <dots>/nix/entry.nix -A nixos.<host>`, and activates home with `hm-switch.sh`; the plain `home-manager` CLI is also what runs `news` and `generations`, and `home-manager switch --rollback`.
 
-Edits to a live-linked asset go live at once, no rebuild: `apps/quickshell/` is linked to `~/.config/quickshell`, `apps/tmux/tmux.conf` the same way, and `apps/daily-update/active-projects` is read at run time. Exception: `apps/power/power.sh` is store-pinned and symlinked into `/usr/local/sbin`, so it needs a nixos-rebuild, and any root action from a keybind must route through it or sudo hangs the keybind.
+Edits to a live-linked asset go live at once, no rebuild: `apps/quickshell/` is linked to `~/.config/quickshell`, `apps/tmux/tmux.conf` and `apps/pi/agent/` the same way (to `~/.pi/agent`), and `apps/daily-update/active-projects` is read at run time. Exception: `apps/power/power.sh` is store-pinned and symlinked into `/usr/local/sbin`, so it needs a nixos-rebuild, and any root action from a keybind must route through it or sudo hangs the keybind.
 
 Background work is a systemd unit, never a shell daemon.
 

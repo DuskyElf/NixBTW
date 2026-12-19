@@ -365,10 +365,10 @@ else
   esac
 
   # A merged submodule bump moves the gitlink only, so the checkout has to
-  # follow before anything evaluates it. The pins read neovimBTW and
-  # wallpaper-guardian as `path:` pins from this checkout, so the submodule
-  # update alone carries a merged bump into the switch; no lock moves, because
-  # there is no commit to re-resolve.
+  # follow before anything evaluates it. The pins read neovimBTW,
+  # wallpaper-guardian and agent as `path:` pins from this checkout, so the
+  # submodule update alone carries a merged bump into the switch; no lock
+  # moves, because there is no commit to re-resolve.
   if [ "$tree_ok" -eq 1 ] &&
     ! git -C "$dots" submodule update --init --recursive --quiet; then
     log "the submodule checkouts did not follow the pull"
