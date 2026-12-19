@@ -229,16 +229,19 @@ in
         # shell with the server reading from it. Opening the fifo for
         # reading waits for that writer, so the two starts pair up.
         # ExecStop writes stop into the fifo, then polls the main
-        # pid about every 0.1 seconds for up to about 25 seconds and
+        # pid about every 0.1 seconds for up to about 26 seconds and
         # returns success only once that pid is gone. That wait is
         # what keeps systemd in the ExecStop phase while the server
         # saves and exits itself. If systemd returned at once,
         # systemd would move on and send SIGTERM to the control
         # group while the server was still saving. The fifo write is
         # the first step and blocks until a reader opens the fifo,
-        # so TimeoutStopSec bounds it if no reader exists. If the
-        # poll times out, ExecStop exits 1 and systemd proceeds to
-        # its signal fallback inside TimeoutStopSec. The sleep
+        # so the 30 second TimeoutStopSec on the ExecStop phase
+        # bounds that write itself if no reader exists. If the
+        # poll times out after about 26 seconds, ExecStop exits 1,
+        # systemd sends SIGTERM and starts a fresh 30 second
+        # TimeoutStopSec in the stop-sigterm phase, then sends
+        # SIGKILL, so the worst case is about 56 seconds total. The sleep
         # writer dies with the unit, because systemd cleans up the
         # whole control group on stop.
         # Tested 2026-12-19 outside systemd with the built package:
@@ -266,9 +269,12 @@ in
         # both kill 1.26.71.1 at once with no save log, so SIGINT buys
         # nothing over the systemd default SIGTERM. Signals are only
         # the fallback if ExecStop gets no reply. ExecStop polls for
-        # about 25 seconds, then exits 1 and systemd sends SIGTERM,
-        # with SIGKILL to follow at TimeoutStopSec. TimeoutStopSec
-        # bounds the total wait, it does not delay the signal.
+        # about 26 seconds, then exits 1. systemd then sends SIGTERM
+        # and re-arms a fresh 30 second TimeoutStopSec in the
+        # stop-sigterm phase, followed by SIGKILL if the process is
+        # still alive. The worst case is about 56 seconds total.
+        # TimeoutStopSec does not bound the total wait. It bounds
+        # each phase separately and does not delay the SIGTERM.
         # ExecStartPre above also seeds the generated properties and,
         # on first start only, an editable copy of the empty shipped
         # allowlist. It runs in the state directory as the service
