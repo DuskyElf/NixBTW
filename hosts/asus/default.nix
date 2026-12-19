@@ -22,7 +22,6 @@
     ../../apps/auto-cpufreq.nix
     ../../apps/niri/system.nix
     ../../apps/keyd.nix
-    ../../apps/openssh/system.nix
     ../../apps/tailscale.nix
     ../../apps/power.nix
     ../../apps/daily-update/system.nix

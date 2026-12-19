@@ -68,12 +68,6 @@ let
         };
       };
 
-      ssh.openLanPort = mkOption {
-        type = types.bool;
-        default = false;
-        description = "Open 22 on every interface. False keeps sshd on the tailscale interface only, which is the laptop's policy.";
-      };
-
       ssh.aliases = mkOption {
         type = types.attrsOf types.str;
         default = { };
