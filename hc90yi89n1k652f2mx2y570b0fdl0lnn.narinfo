@@ -1,0 +1,10 @@
+StorePath: /nix/store/hc90yi89n1k652f2mx2y570b0fdl0lnn-linux-config-7.3.10
+URL: https://github.com/DuskyElf/NixBTW/releases/download/kernel-7.3.10/02raldn10pihsckqskb9v52xmdmyq047kk2kag2lwj5jmkbx5a09.nar.xz
+Compression: xz
+FileHash: sha256:02raldn10pihsckqskb9v52xmdmyq047kk2kag2lwj5jmkbx5a09
+FileSize: 54952
+NarHash: sha256:0vy25p1fglnkg48v02053f08bxjyg3bshg9fjzz5nglkxci2xn2k
+NarSize: 262064
+References: 
+Deriver: iv9jkl02flj20maizgk6w8499wm7hi9w-linux-config-7.3.10.drv
+Sig: i9-kernel-cache:dfgvV0VSLdgefqv69srBk6QVlQQG4+skirRsB2WMlBoiYKpMQcKtvGA7blaFzKw1q4w2G0DynepT/m3Hg04uBg==
