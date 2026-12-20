@@ -112,7 +112,9 @@ url = "gh:DuskyElf/nixpkgs/voxtype-1.3.2-realtime"
 
 # Orca (Stably AI desktop agent IDE) from numtide/llm-agents.nix, the
 # source of its orca package. Only the asus host imports it
-# (apps/orca/home.nix); the pin itself is host-independent and moves with
-# `tack update llm-agents`.
+# (apps/orca/home.nix); the pin itself is host-independent. Rev-pinned in
+# the URL (Orca 1.4.315 at this rev; the running build was 1.4.312), so a
+# bump names the new rev here and then runs `tack update llm-agents` to
+# relock. The tracked URL is the record, because the lock is gitignored.
 [inputs.llm-agents]
-url = "gh:numtide/llm-agents.nix"
+url = "gh:numtide/llm-agents.nix/413e23fe4d8be2d4316dfb80a2049beefc77c26a"
