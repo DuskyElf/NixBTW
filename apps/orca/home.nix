@@ -4,14 +4,13 @@
 # call (git, ssh, terminals) across the home directory, so a jail here
 # would need broad readwrite binds that defeat the point. First run,
 # sign-in and onboarding are app-owned state under ~/.config.
+#
+# The orca-ide binary no longer sits in home.packages here. The agent
+# whole in the agent repo nix/package.nix carries it as the orcaCli input,
+# and apps/custom-tooling.nix passes this host's llm-agents orca package
+# into services.custom-tooling.orcaPackage, so one pin feeds both.
 {
-  pkgs,
-  inputs,
   ...
 }:
-let
-  orca = inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.orca;
-in
 {
-  home.packages = [ orca ];
 }

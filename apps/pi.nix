@@ -34,13 +34,11 @@ assert lib.assertMsg (builtins.pathExists ./pi/agent/flake.nix) (
     }
   ];
 
-  # bubblewrap sits beside Pi because the jail-tools extension in the agent
-  # submodule finds its bwrap binary in the profile bin dirs. Without this
-  # package every jailed session fails startup before any tool can run.
-  home.packages = [
-    pkgs-unstable-small-daily.pi-coding-agent
-    pkgs-unstable-small-daily.bubblewrap
-  ];
+  # Pi itself no longer sits in home.packages here. services.custom-tooling
+  # in apps/custom-tooling.nix enables the agent whole from the agent repo
+  # package, which carries Pi, Orca, and every runtime tool the agent
+  # spawns. The version assertion above still guards the pin that package
+  # receives as piPackage.
 
   # Pi's config dir is the agent submodule working tree, linked live like
   # tmux.conf in apps/tmux.nix, so an edit there needs no home switch.

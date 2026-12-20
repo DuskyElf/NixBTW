@@ -8,6 +8,8 @@
 {
   inputs,
   lib,
+  pkgs,
+  pkgs-unstable-small-daily,
   ...
 }:
 # An empty submodule has no flake.nix, and tack would then hand back an
@@ -27,5 +29,17 @@ assert lib.assertMsg
 {
   imports = [ inputs.agent.homeManagerModules.default ];
 
-  services.custom-tooling.enable = true;
+  services.custom-tooling = {
+    enable = true;
+
+    # The agent whole: the pi wrapper plus every runtime tool the agent
+    # project spawns, declared in the agent repo nix/package.nix. Pi comes
+    # from the unstable-small-daily pin because stable carries a Pi below
+    # the 0.81 floor the package enforces. Orca comes from the llm-agents
+    # pin this host already carries for apps/orca.
+    agent.enable = true;
+    piPackage = pkgs-unstable-small-daily.pi-coding-agent;
+    orcaPackage =
+      inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.orca;
+  };
 }
