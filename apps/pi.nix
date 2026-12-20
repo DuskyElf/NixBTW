@@ -34,7 +34,13 @@ assert lib.assertMsg (builtins.pathExists ./pi/agent/flake.nix) (
     }
   ];
 
-  home.packages = [ pkgs-unstable-small-daily.pi-coding-agent ];
+  # bubblewrap sits beside Pi because the jail-tools extension in the agent
+  # submodule finds its bwrap binary in the profile bin dirs. Without this
+  # package every jailed session fails startup before any tool can run.
+  home.packages = [
+    pkgs-unstable-small-daily.pi-coding-agent
+    pkgs-unstable-small-daily.bubblewrap
+  ];
 
   # Pi's config dir is the agent submodule working tree, linked live like
   # tmux.conf in apps/tmux.nix, so an edit there needs no home switch.
