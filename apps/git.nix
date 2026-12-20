@@ -27,6 +27,7 @@ in
         email = hostConfig.user.git.email;
       };
       init.defaultBranch = "main";
+      gpg.ssh.allowedSignersFile = "${home}/.ssh/allowed_signers";
     };
   };
 
