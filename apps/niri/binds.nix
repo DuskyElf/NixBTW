@@ -72,7 +72,7 @@ in
       "Mod+F".action = maximize-column;
       "Mod+R".action = switch-preset-column-width;
       "Mod+Shift+R".action = switch-preset-window-height;
-      "Mod+M".action = expand-column-to-available-width;
+      "Mod+Shift+M".action = expand-column-to-available-width;
       "Mod+Minus".action = set-column-width "-10%";
       "Mod+Equal".action = set-column-width "+10%";
       "Mod+Shift+Minus".action = set-window-height "-10%";
@@ -108,14 +108,14 @@ in
         action = spawn "quickshell" "ipc" "call" "vocab" "toggle";
       };
 
-      "Mod+N" = {
+      "Mod+M" = {
         repeat = false;
         action = spawn "quickshell" "ipc" "call" "notifications" "toggle";
       };
 
-      # Wallpaper cycling keeps its neighbour: Mod+N belongs to the
-      # notification history now.
-      "Mod+Shift+N" = {
+      # Mod+N is wallpaper cycling again. The notification history moved
+      # to its neighbour Mod+M, and expand-column kept Mod+Shift+M.
+      "Mod+N" = {
         repeat = false;
         action = spawn "bash" "-c" "${lib.getExe wallpaperGuardian} next";
       };

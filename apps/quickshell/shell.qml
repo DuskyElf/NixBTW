@@ -10,7 +10,7 @@ import QtQuick
 //
 // The same instance hosts VocabPanel, the dictation vocabulary editor that
 // Mod+Shift+Space toggles over IPC, NotificationCenter, the notification
-// daemon, popup stack, and Mod+N history, Osd, the bars the brightness,
+// daemon, popup stack, and Mod+M history, Osd, the bars the brightness,
 // volume, screenpad, and colour-temperature keys show, and PowerMode, the
 // bottom-center pill watching the root-written power status file. Keeping them
 // here means a panel is up the moment its keybind fires, with no process
@@ -265,7 +265,7 @@ Scope {
     id: vocab
   }
 
-  // Notification daemon, top-right popup stack, and the Mod+N history window.
+  // Notification daemon, top-right popup stack, and the Mod+M history window.
   NotificationCenter {
     id: notifications
   }

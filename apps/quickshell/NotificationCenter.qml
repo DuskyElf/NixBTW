@@ -1,6 +1,6 @@
 // Desktop notifications: the org.freedesktop.Notifications daemon, the stack
 // that slides in from the right edge, and the history window behind
-// `quickshell ipc call notifications toggle` (Mod+N).
+// `quickshell ipc call notifications toggle` (Mod+M).
 //
 // This replaces mako, so Quickshell is the only notification daemon. A
 // notification is tracked the moment it arrives: tracked is what keeps the
@@ -129,7 +129,7 @@ Scope {
         return root.defaultTimeoutMs
     }
 
-    // The history window, opened by Mod+N. It owns its own open state so the
+    // The history window, opened by Mod+M. It owns its own open state so the
     // bind only has to call toggle().
     NotificationHistory {
         id: historyPanel

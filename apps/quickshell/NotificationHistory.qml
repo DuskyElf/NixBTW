@@ -1,4 +1,4 @@
-// Notification history, opened by Mod+N through
+// Notification history, opened by Mod+M through
 // `quickshell ipc call notifications toggle`.
 //
 // Same shape as VocabPanel: a dimmed desktop, a centered card, Esc to close.
