@@ -40,6 +40,7 @@
     ../../apps/tmux.nix
     ../../apps/nvim.nix
     ../../apps/languages.nix
+    ../../apps/ffmpeg.nix
     ../../apps/local-llm.nix
     ../../apps/pi.nix
     ../../apps/orca/home.nix
