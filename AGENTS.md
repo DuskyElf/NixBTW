@@ -49,3 +49,13 @@ Checks worth running before a switch: `nix-shell --run treefmt`; the tests besid
 
 What belongs in this file (AGENTS.md):
 A line stays only if every task needs it, a new agent would get it wrong without it, and no comment in the code already says it. When you add a line, name the task that breaks without it; when a behavior changes, prune the line that explains it. Everything else is a comment beside the code it describes, kept in sync with the change; install steps and one-off procedures live beside the code that owns them, and `README.md` stays the overview.
+
+## Agent skills
+
+### Issue tracker
+
+Work for this repo is tracked as Orca Items on this computer (one item per deliverable, each with a one-sentence done-means), not in GitHub Issues. See `docs/agents/issue-tracker.md`.
+
+### Domain docs
+
+Multi-context: a root `GLOSSARY-MAP.md` points to the root dotfiles glossary `GLOSSARY.md` and to each submodule's own glossary in its own repo (`apps/pi/agent`, `apps/nvim/neovimBTW`, `apps/wallpaper/wallpaper-guardian`); ADRs live in root `docs/adr/` for system-wide decisions and in each context's own `docs/adr/`. See `docs/agents/domain.md`.
