@@ -1,11 +1,25 @@
 # NixBTW
 
-NixBTW is my NixOS and home-manager config for `asus`, a UX581GV laptop
-that gets treated like a workstation with opinions. The hardware files and
-the kernel are tuned to this exact machine, GitHub Actions builds that
-kernel into a signed cache the laptop just substitutes from, and the
-switch helpers evaluate `nix/entry.nix` straight out of this checkout.
-Practical and easy to tweak, rather than a polished template.
+My NixOS config in one place :P. Everything is declarative, and most of it
+is defined through home-manager. Apps get jailed with
+[jail.nix](https://git.sr.ht/~alexdavid/jail.nix) via bubblewrap wherever
+possible, through the shared wrapper in [lib/jail.nix](lib/jail.nix). The
+kernel is fine-tuned for this machine in
+[hosts/asus/system.nix](hosts/asus/system.nix), and GitHub Actions builds
+it into a signed cache the laptop substitutes from.
+
+My stack:
+
+- **[niri](apps/niri/home.nix)** — the Wayland desktop, compositor plus
+  home config
+- **[Zen Browser](apps/zen-browser.nix)** — daily browser
+- **[foot](apps/foot.nix)** — terminal
+- **[Neovim](apps/nvim.nix)** — editor
+- **[Quickshell](apps/quickshell.nix)** — shell widgets
+- **[voxtype](apps/voxtype.nix)** — voice typing
+- **[Pi and Orca bots](apps/pi.nix)** — the agent setup, with
+  [custom-tooling](apps/custom-tooling.nix) for search and fetch
+- **[tmux](apps/tmux.nix) and [zsh](apps/zsh.nix)** — shell life
 
 It fixed the annoying parts of running a rolling laptop for years. Kernel
 updates stopped meaning a long compile on the machine I was trying to use,
