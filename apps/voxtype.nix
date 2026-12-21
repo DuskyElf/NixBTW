@@ -14,6 +14,14 @@
 # CPU through ONNX Runtime and does not need the card, and no power mode
 # starts or stops this unit.
 #
+# Postponed 2026-12-21 by owner instruction. The daemon stays down until
+# voxtype is maintained properly in nixpkgs and the CUDA work resumes
+# from there (item 59 plan). programs.voxtype.service.enable is false
+# and neither unit below carries a WantedBy, so a switch neither
+# enables nor starts anything, and the vocabulary path unit cannot
+# restart a daemon that is not running. The package, settings, and
+# Mod+Space bind stay configured so re-enabling is one switch back.
+#
 # Output is native realtime streaming. With parakeet.streaming on, voxtype
 # uses the parakeet-rs ParakeetUnified cache-aware pipeline and emits a
 # partial per chunk while recording. This replaces the Whisper sliding
@@ -142,7 +150,7 @@ assert lib.assertMsg (builtins.pathExists (osdQml + "/shell.qml")) (
     # No model.name here. That option is Whisper only, and the module
     # asserts against setting it for an ONNX engine. The Parakeet model is
     # the name in settings.parakeet.model below.
-    service.enable = true;
+    service.enable = false;
 
     settings = {
       # Mod+Space is the only trigger, through the niri bind. niri has no
@@ -235,10 +243,9 @@ assert lib.assertMsg (builtins.pathExists (osdQml + "/shell.qml")) (
       X-Restart-Triggers = [ template ];
     };
 
-    # Login autostart through the graphical session target, the same target
-    # the upstream Home Manager module uses. Parakeet runs on the CPU, so
-    # the start does not depend on dGPU state.
-    Install.WantedBy = lib.mkForce [ "graphical-session.target" ];
+    # No WantedBy while postponed. The unit stays defined so the
+    # ExecStart wiring above survives untouched until it is switched
+    # back on; without a WantedBy a switch enables and starts nothing.
 
     Service.ExecStart = lib.mkForce "${package}/bin/voxtype --config ${runtimeConfig} daemon";
     # Render before every start so the daemon never reads a stale copy after a
@@ -272,7 +279,9 @@ assert lib.assertMsg (builtins.pathExists (osdQml + "/shell.qml")) (
   systemd.user.paths.voxtype-vocabulary = {
     Unit.Description = "Watch the dictation vocabulary list";
     Path.PathChanged = vocabularyFile;
-    Install.WantedBy = [ "default.target" ];
+    # No WantedBy while postponed, for the same reason as the daemon
+    # unit above. A manually started path unit could still restart
+    # the daemon through the sync script, so leave it stopped too.
   };
 
   systemd.user.services.voxtype-vocabulary = {
