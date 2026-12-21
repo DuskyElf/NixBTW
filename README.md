@@ -10,16 +10,15 @@ it into a signed cache the laptop substitutes from.
 
 My stack:
 
-- **[niri](apps/niri/home.nix)** — the Wayland desktop, compositor plus
-  home config
-- **[Zen Browser](apps/zen-browser.nix)** — daily browser
-- **[foot](apps/foot.nix)** — terminal
-- **[Neovim](apps/nvim.nix)** — editor
-- **[Quickshell](apps/quickshell.nix)** — shell widgets
-- **[voxtype](apps/voxtype.nix)** — voice typing
-- **[Pi and Orca bots](apps/pi.nix)** — the agent setup, with
+- [niri](apps/niri/home.nix): the Wayland desktop
+- [Zen Browser](apps/zen-browser.nix): daily browser
+- [foot](apps/foot.nix): terminal
+- [Neovim](apps/nvim.nix): editor
+- [Quickshell](apps/quickshell.nix): shell widgets
+- [voxtype](apps/voxtype.nix): voice typing
+- [Pi and Orca bots](apps/pi.nix): the agent setup, with
   [custom-tooling](apps/custom-tooling.nix) for search and fetch
-- **[tmux](apps/tmux.nix) and [zsh](apps/zsh.nix)** — shell life
+- [tmux](apps/tmux.nix) and [zsh](apps/zsh.nix): shell
 
 It fixed the annoying parts of running a rolling laptop for years. Kernel
 updates stopped meaning a long compile on the machine I was trying to use,
