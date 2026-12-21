@@ -35,7 +35,7 @@ An ad-hoc eval of the flake needs an explicit `path:` reference, because a git f
 
 A few paths are not obvious from the import list: `apps/niri/system.nix` needs the system helper while the rest of `apps/niri/` is a home module, `apps/tailscale.nix` is system because the tailnet service is system-wide, and a change to `flake.nix` or `lib/` reaches both the system and home configurations, so run the system half first.
 
-This host has custom kernel config that's heavily fine-tuned for the hardware. It's built on Github actions and released on github & gh-pages and then used as cache. There's Github CI for checking for kernel update daily independent of the host. The CI creates a PR, when merged starts to build the kernel on github. Nothing is built locally in normal use; the code documents two exceptions, a kernel no cache holds yet (the laptop compiles it) and the NVIDIA driver's userspace closure, which builds once on the laptop.
+This host has custom kernel config that's heavily fine-tuned for the hardware. It's built on Github actions and released on github & gh-pages and then used as cache. There's Github CI for checking for kernel update daily independent of the host. The CI creates a PR, when merged starts to build the kernel on github. Nothing is built locally in normal use; the code documents one exception, a kernel no cache holds yet (the laptop compiles it).
 
 A host with no helper yet switches with `sudo nixos-rebuild switch --no-flake -f <dots>/nix/entry.nix -A nixos.<host>`, and activates home with `hm-switch.sh`; the plain `home-manager` CLI is also what runs `news` and `generations`, and `home-manager switch --rollback`.
 

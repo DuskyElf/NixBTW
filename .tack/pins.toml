@@ -6,9 +6,8 @@
 # `import ./.tack` returns these as flake-shaped inputs: nix/entry.nix hands them to the switch helpers, flake.nix to anything that asks with --flake.
 #
 # Three tracks. Daily pins float every run: nixpkgs-stable,
-# nixpkgs-unstable-small-daily and zen-browser. The T3 tag moves by its own
-# updater on hosts with t3 enabled. Gated is nixpkgs-kernel-update, moved by
-# kernel CI only. Frozen moves by hand: nixpkgs-unstable-frozen (tack plus
+# nixpkgs-unstable-small-daily and zen-browser. Gated is nixpkgs-kernel-update,
+# moved by kernel CI only. Frozen moves by hand: nixpkgs-unstable-frozen (tack plus
 # the zen-browser build base), niri, jail-nix. home-manager, stylix and
 # disko track their 26.11 refs, voxtype its tag.
 

@@ -41,7 +41,9 @@ name: "Compile Optimized Kernel"
 #
 # The driver module is published because nothing upstream can ever hold it: it
 # compiles against this kernel's dev output, which exists only after this run
-# builds it, and the laptop pins a driver release newer than nixpkgs knows.
+# builds it. The driver is the stock 620.73.04 from nixpkgs 26.11, so its
+# userspace substitutes from cache.nixos.org and only this out-of-tree kernel
+# module comes from the signed cache.
 # Leaving it out made it the one thing a kernel bump still compiled on the
 # laptop, during the switch, and the only compile that could fail after the
 # merge. Built here, a driver that no longer knows the kernel is a red run at
