@@ -41,6 +41,7 @@
     ../../apps/nvim.nix
     ../../apps/languages.nix
     ../../apps/ffmpeg.nix
+    ../../apps/ardia.nix
     ../../apps/local-llm.nix
     ../../apps/pi.nix
     ../../apps/orca/home.nix
