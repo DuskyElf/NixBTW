@@ -1,4 +1,5 @@
 {
+  inputs,
   lib,
   pkgs,
   hostConfig,
@@ -17,6 +18,13 @@ in
     # Nix profile bin dirs, and the agent package no longer carries it,
     # so the home profile must carry bubblewrap itself.
     bubblewrap
+    # Item 58: jailed bots and workers resolve orca, uv and uvx by name,
+    # and the jail guest PATH is only the user and system profile bin
+    # dirs, so both belong in the user profile beside nodejs and
+    # bubblewrap. Orca is the llm-agents pin package apps/custom-tooling.nix
+    # passes to the agent whole as its orcaCli, never the nixpkgs namesake.
+    uv
+    inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.orca
     python3
     sccache
   ];
