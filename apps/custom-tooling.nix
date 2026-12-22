@@ -36,10 +36,16 @@ assert lib.assertMsg
     # project spawns, declared in the agent repo nix/package.nix. Pi comes
     # from the unstable-small-daily pin because stable carries a Pi below
     # the 0.81 floor the package enforces. Orca comes from the llm-agents
-    # pin this host already carries for apps/orca.
+    # pin this host already carries for apps/orca. The Ardia app comes
+    # through the agent pin's own ardia input (the official flake, rev
+    # pinned in the agent repo), so a submodule bump moves app and
+    # whole together and no pin here can drift from it. With it set, the
+    # profile-installed agent whole carries the app on its PATH behind
+    # the CLI, and apps/ardia.nix points its one desktop entry at this
+    # same derivation.
     agent.enable = true;
     piPackage = pkgs-unstable-small-daily.pi-coding-agent;
-    orcaPackage =
-      inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.orca;
+    orcaPackage = inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.orca;
+    ardiaPackage = inputs.agent.inputs.ardia.packages.${pkgs.stdenv.hostPlatform.system}.ardia;
   };
 }
