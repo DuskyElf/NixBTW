@@ -24,6 +24,9 @@ in
         # the non-device parts of gpu, and its render node is resolved
         # through the by-path link at launch because the kernel assigns
         # the renderD number (see render_node in apps/power/power.sh).
+        # Launch fails closed when that link does not resolve to an
+        # existing renderD node, rather than falling back to software
+        # rendering with no GPU device bound.
         (set-env "LIBVA_DRIVER_NAME" "iHD")
         (set-env "VK_ICD_FILENAMES" "/run/opengl-driver/share/vulkan/icd.d/intel_icd.x86_64.json")
         (readonly "/sys/dev/char")
@@ -31,9 +34,11 @@ in
         (runtime-deep-ro-bind (noescape "/run/opengl-driver"))
         (add-runtime ''
           ZEN_IGPU_RENDER=$(basename "$(readlink /dev/dri/by-path/pci-0000:00:02.0-render 2>/dev/null)")
-          if [ -n "$ZEN_IGPU_RENDER" ] && [ -e "/dev/dri/$ZEN_IGPU_RENDER" ]; then
-            RUNTIME_ARGS+=(--dev-bind "/dev/dri/$ZEN_IGPU_RENDER" "/dev/dri/$ZEN_IGPU_RENDER")
+          if ! [[ "$ZEN_IGPU_RENDER" =~ ^renderD[0-9]+$ ]] || [ ! -e "/dev/dri/$ZEN_IGPU_RENDER" ]; then
+            echo "zen jail: Intel render node /dev/dri/by-path/pci-0000:00:02.0-render did not resolve to an existing renderD node; refusing to launch without the Intel GPU" >&2
+            exit 1
           fi
+          RUNTIME_ARGS+=(--dev-bind "/dev/dri/$ZEN_IGPU_RENDER" "/dev/dri/$ZEN_IGPU_RENDER")
         '')
         network
         notifications
