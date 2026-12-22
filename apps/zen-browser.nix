@@ -14,7 +14,27 @@ in
     (jail "zen-beta" zen-browser (
       c: with c; [
         gui
-        gpu
+        # The gpu combinator dev-binds all of /dev/dri and every PCI GPU
+        # sysfs dir, so in performance mode (RTX bound) EGL, Vulkan and
+        # WebGPU enumeration in Zen can probe or pick the NVIDIA card.
+        # Env pins alone cannot fix that: they steer the VA-API and Vulkan
+        # loaders, but EGL and dmabuf device selection in WebRender walk
+        # /dev/dri and sysfs themselves. Bind only the Intel device:
+        # its PCI sysfs dir, /sys/dev/char and the opengl driver tree are
+        # the non-device parts of gpu, and its render node is resolved
+        # through the by-path link at launch because the kernel assigns
+        # the renderD number (see render_node in apps/power/power.sh).
+        (set-env "LIBVA_DRIVER_NAME" "iHD")
+        (set-env "VK_ICD_FILENAMES" "/run/opengl-driver/share/vulkan/icd.d/intel_icd.x86_64.json")
+        (readonly "/sys/dev/char")
+        (try-ro-bind "/sys/devices/pci0000:00/0000:00:02.0" "/sys/devices/pci0000:00/0000:00:02.0")
+        (runtime-deep-ro-bind (noescape "/run/opengl-driver"))
+        (add-runtime ''
+          ZEN_IGPU_RENDER=$(basename "$(readlink /dev/dri/by-path/pci-0000:00:02.0-render 2>/dev/null)")
+          if [ -n "$ZEN_IGPU_RENDER" ] && [ -e "/dev/dri/$ZEN_IGPU_RENDER" ]; then
+            RUNTIME_ARGS+=(--dev-bind "/dev/dri/$ZEN_IGPU_RENDER" "/dev/dri/$ZEN_IGPU_RENDER")
+          fi
+        '')
         network
         notifications
         (xdg-app home "zen")
