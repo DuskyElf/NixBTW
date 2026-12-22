@@ -1,5 +1,9 @@
 # NixBTW
 
+![NixBTW banner, a terminal window over the stack list](assets/nixbtw-banner.png)
+
+Nix snowflake pixel artwork from NixOS artwork, designed by Simon Frankau and revised by Tim Cuthbertson, CC BY 4.0. zsh mark by Reblaze, art direction Justin Dorfman, designed by Guist, CC BY-SA 4.0. Tool marks in the banner identify each tool and are not NixBTW logos.
+
 My NixOS config in one place :P. Everything is declarative, and most of it
 is defined through home-manager. Apps get jailed with
 [jail.nix](https://git.sr.ht/~alexdavid/jail.nix) via bubblewrap wherever
