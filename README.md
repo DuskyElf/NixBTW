@@ -2,8 +2,6 @@
 
 ![NixBTW banner, a terminal window over the stack list](assets/nixbtw-banner.png)
 
-Banner designed by Designer with Muse Ember 1.1 and DeepSeek v4.1 flash. The pixel Nix snowflake in it comes from NixOS artwork, the snowflake Simon Frankau drew for a 2009 Haskell logo contest and Tim Cuthbertson redesigned in hexagon form in 2015, CC BY 4.0. zsh mark by Reblaze, art direction Justin Dorfman, designed by Guist, CC BY-SA 4.0. Tool marks in the banner identify each tool and are not NixBTW logos.
-
 My NixOS config in one place :P. Everything is declarative, and most of it
 is defined through home-manager. Apps get jailed with
 [jail.nix](https://git.sr.ht/~alexdavid/jail.nix) via bubblewrap wherever
