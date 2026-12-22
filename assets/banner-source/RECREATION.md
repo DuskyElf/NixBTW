@@ -52,3 +52,24 @@ Paste that output over the two paths in the .snowcol svg block in index.html.
 Everything else in VarT stays fixed by owner approval: layout, palette,
 wordmark, tagline, tiles and proof discipline. Inspect regenerated stills
 at full size before replacing assets/nixbtw-banner.png.
+
+## Proof run from this repo (2026-12-22)
+
+Ran from inside assets/banner-source:
+
+    ./shoot.sh index.html stills/varT-1280x640.png 1280 640
+
+Headless Chromium 159.0.8154.112, throwaway profile under _tmp (removed
+with stills/ after the compare). PNG header reads 1280x640. SHA-256:
+
+    6ee4ea6272e63f950a0e086139115ee8d90e50e1e512e22ea0e8c62e1468c1c5  stills/varT-1280x640.png
+    6ee4ea6272e63f950a0e086139115ee8d90e50e1e512e22ea0e8c62e1468c1c5  assets/nixbtw-banner.png
+
+Byte-identical: the committed index.html, fonts, icons and flake source
+recreate assets/nixbtw-banner.png exactly on this machine. The fonts.conf
+DejaVu fallback dir exists here; on another machine repoint that dir line
+(see fonts.conf portability above) or missing-glyph fallback may differ.
+
+The daily check-banner-versions workflow compares these version strings
+against the pinned flake and opens a review PR when one moves; see
+.github/workflows/check-banner-versions.yml.

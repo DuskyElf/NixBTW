@@ -1,0 +1,154 @@
+name: "Check Banner Versions"
+
+# Daily: compare the version strings baked into the VarT banner source
+# (assets/banner-source/index.html: NixOS release and codename, kernel, zsh,
+# tmux) against the versions the pinned flake resolves from the channels. When
+# any one moves, stage the edit on the banner-bump branch and open or update a
+# PR to main. When nothing moves, exit green and stage nothing.
+#
+# The versions come from the flake, never from a list repeated here: after
+# `tack update` resolves the floating pins, one eval of the asus configuration
+# answers release, codename, kernel, zsh and tmux. That is the same
+# tack-then-eval shape as check-kernel-update.yml. The banner names asus
+# (nixbtw@asus) and ships one image for the repo, so the eval asks for asus.
+#
+# The edit goes through banner-bump.py so the fact lines and the aria-label
+# copies near the top of the stage div move together, and an unexpected
+# index.html shape fails without writing a partial edit. The compare step is
+# rehearsed against fixtures in test-banner-compare.sh before nix is installed,
+# because a wrong answer is silent: no PR at all, or the wrong strings rewritten.
+#
+# Nothing lands on main by itself: merging the PR is the manual gate. Merging
+# moves only index.html; assets/nixbtw-banner.png still shows the old text until
+# a person regenerates it from assets/banner-source. The PR body names every old
+# and new value and says how to regenerate the still.
+
+on:
+  schedule:
+    - cron: "0 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: check-banner-versions
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      # Seconds, no nix eval. A wrong answer in the step below is silent (no
+      # PR, or a staged edit for a version that did not move), so it is
+      # rehearsed against fixtures first.
+      - name: Rehearse The Compare Step
+        run: ./.github/test-banner-compare.sh
+
+      - name: Install Nix
+        uses: cachix/install-nix-action@v31
+        with:
+          extra_nix_config: |
+            experimental-features = nix-command flakes
+
+      # tack turns .tack/pins.toml into the lock this fresh checkout does not
+      # carry. Profile-installed so every later step can just call `tack`.
+      - name: Install Tack
+        run: nix profile install github:NixOS/nixpkgs/nixos-unstable#tack
+
+      - name: Compare Banner Versions With Pinned Flake
+        id: check
+        env:
+          # Outside the checkout: the file carries nothing to commit, and a
+          # stray `git add -A` cannot pick it up.
+          CHANGES: ${{ runner.temp }}/banner-changes
+          # tack's github: pins need this or an anonymous rate limit fails them.
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          # The checkout has no pin lock (it is gitignored), so resolve one
+          # before anything evaluates. Floating channel pins move to the tip
+          # here, which is the candidate channel the banner is compared with.
+          tack update
+
+          # One eval, every banner version at once: the flake already knows
+          # which kernel asus runs and which nixpkgs-stable channel carries the
+          # rest, so no selection rule is duplicated in this workflow. path: is
+          # required: a git flake reads tracked files only and cannot see the
+          # ignored lock. An eval failure (unrelated pin or module break) fails
+          # this run before a merge, not a switch afterwards.
+          VERSIONS=$(nix eval --json "path:$PWD#nixosConfigurations.asus" --apply \
+            'c: { release = c.config.system.nixos.release; codeName = c.config.system.nixos.codeName; kernel = c.config.boot.kernelPackages.kernel.version; zsh = c.pkgs.zsh.version; tmux = c.pkgs.tmux.version; }')
+          # An empty answer is a broken output, not an up-to-date banner:
+          # without this the helper would fail anyway, but say why here.
+          [ -n "$VERSIONS" ] || { echo "the flake returned no banner versions" >&2; exit 1; }
+
+          # Validate index.html and apply every moved string in one write. On no
+          # movement this prints nothing and leaves index.html untouched.
+          MOVED=$(python3 .github/banner-bump.py apply \
+            --html assets/banner-source/index.html --versions "$VERSIONS")
+          if [ -z "$MOVED" ]; then
+            echo "banner versions still current, nothing to do"
+            exit 0
+          fi
+          printf '%s\n' "$MOVED" > "$CHANGES"
+          echo "moved=true" >> "$GITHUB_OUTPUT"
+
+      - name: Stage Banner Bump PR
+        if: steps.check.outputs.moved == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CHANGES: ${{ runner.temp }}/banner-changes
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git checkout -B banner-bump
+
+          # The compare step already edited index.html; do not edit it again.
+          # Caution: that file must be the ONLY thing the step left dirty, and
+          # every changed line must be a replacement (same adds and deletes).
+          CHANGED_FILES=$(git diff --name-only)
+          [ "$CHANGED_FILES" = "assets/banner-source/index.html" ] \
+            || { echo "unexpected changed files: ${CHANGED_FILES:-none}" >&2; git diff --stat >&2; exit 1; }
+          git diff --numstat -- assets/banner-source/index.html | awk '
+            { if ($1 == 0 || $1 != $2) { bad = 1 } }
+            END { exit bad ? 1 : 0 }
+          ' || { echo "banner edit is not a line-for-line replacement" >&2; git diff -- assets/banner-source/index.html >&2; exit 1; }
+
+          # The wording lives in banner-bump.py, where the fixture test can
+          # reach it. The commit subject and the PR title are one string, so a
+          # bump cannot name one value in git and another on GitHub.
+          TITLE=$(python3 .github/banner-bump.py message title "$CHANGES")
+          BODY=$(python3 .github/banner-bump.py message body "$CHANGES")
+
+          git add assets/banner-source/index.html
+          # No fallback on failure: moved=true only exists because a string
+          # changed, so a commit that cannot happen is a broken run, not a
+          # re-bump of the same values.
+          git commit -m "$TITLE"
+          # Forced because the branch is a bot-owned staging area: a re-bump
+          # replaces the previous one rather than stacking on it.
+          git push -f origin banner-bump
+
+          # Only an OPEN PR may be edited. gh resolves a head branch whatever
+          # its state, so the merged PR from an earlier bump still answers to
+          # banner-bump; editing it renames a dead PR and leaves this bump with
+          # no PR at all.
+          OPEN_PR=$(gh pr list --head banner-bump --state open --json number -q '.[0].number' || true)
+          if [ -n "$OPEN_PR" ]; then
+            # Re-bumps move the branch, so the title and body have to follow or
+            # the PR keeps advertising the versions it was first opened for.
+            gh pr edit "$OPEN_PR" --title "$TITLE" --body "$BODY"
+          else
+            # The previous bump's PR is merged or closed: this push to the
+            # staging branch is a fresh diff against main, so open a new PR.
+            # Requesting review guarantees a notification for the merge gate.
+            gh pr create --base main --head banner-bump --reviewer DuskyElf \
+              --title "$TITLE" --body "$BODY"
+          fi
