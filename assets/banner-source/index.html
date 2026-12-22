@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NixBTW banner · VarT VarQ-fixed, correct pixel flake</title>
+<style>
+  @font-face {
+    font-family: "JetBrains Mono";
+    src: url("fonts/jb-var.woff2") format("woff2");
+    font-weight: 100 800;
+    font-style: normal;
+    font-display: block;
+  }
+  :root {
+    /* gruvbox-material-dark-hard base16 (same verified scheme values varE used) */
+    --ground: #171412;
+    --panel-hi: #2a2521;
+    --panel: #211d1a;
+    --panel-lo: #1b1816;
+    --line: rgba(235, 219, 178, 0.16);
+    --cream: #ebdbb2;
+    --tan: #ddc7a1;
+    --tan-dim: #bdae93;
+    --sage: #a9b665;
+    --teal: #7daea3;
+    --orange: #e78a4e;
+    --muted: #8f8574;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--ground); }
+  body {
+    display: flex; align-items: center; justify-content: center; overflow: hidden;
+    font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision;
+  }
+  #fit { position: relative; flex: none; }
+  .stage {
+    position: absolute; left: 0; top: 0; width: 1280px; height: 640px; overflow: hidden;
+    background: var(--ground); color: var(--cream); transform-origin: 0 0;
+  }
+  .grid {
+    position: absolute; inset: 0; pointer-events: none;
+    background-image:
+      linear-gradient(to right, rgba(235,219,178,0.035) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(235,219,178,0.035) 1px, transparent 1px);
+    background-size: 48px 48px; background-position: center center;
+    -webkit-mask-image: radial-gradient(ellipse 78% 96% at 50% 50%, #000 0%, rgba(0,0,0,.65) 52%, transparent 100%);
+    mask-image: radial-gradient(ellipse 78% 96% at 50% 50%, #000 0%, rgba(0,0,0,.65) 52%, transparent 100%);
+  }
+
+  /* ---- recreated foot + tmux window (code only, no screenshot) ---- */
+  .term {
+    position: absolute; left: 176px; top: 64px; width: 928px; height: 464px; z-index: 2;
+    border-radius: 16px; overflow: hidden;
+    border: 1px solid rgba(235,219,178,0.20);
+    background: linear-gradient(180deg, var(--panel) 0%, var(--panel-lo) 100%);
+    box-shadow: 0 34px 80px -22px rgba(0,0,0,0.88), 0 4px 18px rgba(0,0,0,0.5);
+  }
+  .titlebar {
+    height: 38px; display: flex; align-items: center; justify-content: space-between;
+    padding: 0 16px; background: var(--panel-hi); border-bottom: 1px solid #38312a;
+    font-size: 12.5px; color: var(--muted); position: relative;
+  }
+  .dots { display: flex; gap: 8px; align-items: center; }
+  .dots i { width: 11px; height: 11px; border-radius: 50%; display: block; }
+  .dots i:nth-child(1) { background: #c65d54; }
+  .dots i:nth-child(2) { background: #d8a657; }
+  .dots i:nth-child(3) { background: #a9b665; }
+  .titlebar .app { margin-left: 14px; color: var(--tan-dim); letter-spacing: 0.03em; }
+  .titlebar .who { position: absolute; left: 50%; transform: translateX(-50%); letter-spacing: 0.02em; }
+  .titlebar .chrome { font-size: 11.5px; color: #776f60; letter-spacing: 0.04em; }
+
+  .tmuxbar {
+    height: 32px; display: flex; align-items: center; justify-content: space-between;
+    padding: 0 14px; background: #262b20; border-bottom: 1px solid #39402e;
+    font-size: 12px; color: #93a07a;
+  }
+  .tabs { display: flex; gap: 6px; }
+  .tab { padding: 3px 10px; border-radius: 4px; color: #9aa583; }
+  .tab.on { background: var(--sage); color: #20241a; font-weight: 700; }
+
+  .body { padding: 22px 36px 18px; }
+  .cmd { font-size: 14.5px; color: var(--tan); }
+  .cmd .chev { color: var(--sage); font-weight: 800; margin-right: 8px; }
+
+  .row { display: flex; gap: 30px; margin-top: 16px; }
+  .snowcol { flex: none; width: 238px; }
+  .snowcol svg { display: block; width: 238px; height: 238px; }
+  .palette { display: flex; height: 13px; margin-top: 12px; border-radius: 2px; overflow: hidden; }
+  .palette i { flex: 1; display: block; }
+
+  .info { flex: 1; padding-top: 4px; min-width: 0; }
+  .wordmark { margin: 0; font-size: 84px; font-weight: 800; line-height: 0.95; letter-spacing: -0.045em; color: var(--cream); white-space: nowrap; }
+  .tagline { margin: 15px 0 0; font-size: 21px; font-weight: 500; color: var(--tan); white-space: nowrap; }
+  .tagline .cursor { display: inline-block; width: 11px; height: 20px; margin-left: 10px; background: var(--orange); vertical-align: -3px; }
+  .rule { height: 1px; background: rgba(235,219,178,0.14); margin: 22px 0 14px; }
+  .fact { display: flex; font-size: 15.5px; line-height: 1.92; white-space: nowrap; }
+  .fact .k { width: 94px; flex: none; color: var(--sage); font-weight: 600; }
+  .fact .v { color: var(--tan); }
+
+  .footline { display: flex; align-items: center; justify-content: space-between; margin-top: 16px; font-size: 12.5px; }
+  .footline .chev { color: var(--sage); font-weight: 800; margin-right: 9px; }
+  .footline .block { display: inline-block; width: 9px; height: 17px; background: var(--orange); vertical-align: -3px; }
+  .footline .repo { color: #857a66; letter-spacing: 0.04em; }
+
+  /* ---- real-logo tiles floating around the window ---- */
+  .tile {
+    position: absolute; left: var(--x); top: var(--y); width: 88px; height: 88px; z-index: 3;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+    border-radius: 24%; border: 1px solid var(--line);
+    background: linear-gradient(180deg, #2e2a26 0%, #26221f 100%);
+    box-shadow: inset 0 1px 0 rgba(235,219,178,0.07), 0 14px 30px -14px rgba(0,0,0,0.9), 0 2px 8px rgba(0,0,0,0.35);
+    transform: rotate(var(--r));
+  }
+  .tile .ico { height: 46px; display: flex; align-items: center; justify-content: center; }
+  .tile .ico img { display: block; object-fit: contain; transform: scale(var(--z,1)); }
+  .tile .ico img.single { width: 42px; height: 42px; }
+  .tile .ico.duo { gap: 5px; }
+  .tile .ico.duo img { width: 29px; height: 29px; }
+  .tile.light { background: linear-gradient(180deg, #4b453c 0%, #3d3830 100%); }
+  .tile .lab { font-size: 10.5px; color: #cbbd9d; letter-spacing: 0.02em; line-height: 1; }
+</style>
+</head>
+<body>
+<div id="fit">
+  <div class="stage" id="stage" role="img"
+       aria-label="NixBTW banner. A recreated foot and tmux terminal window showing a pixel snowflake, the word NixBTW, the line A Nix config that maintains itself, and three facts: NixOS 26.11, kernel 7.3.10, zsh 5.9.2. Real logos for niri, foot, Neovim, Quickshell, zsh, Zen Browser, tmux, voxtype, Pi and Orca float around the window.">
+    <div class="grid" aria-hidden="true"></div>
+
+    <div class="term" aria-hidden="true">
+      <div class="titlebar">
+        <span class="dots"><i></i><i></i><i></i><span class="app">foot</span></span>
+        <span class="who">nixbtw@asus · zsh</span>
+        <span class="chrome">recreated chrome</span>
+      </div>
+      <div class="tmuxbar">
+        <span class="tabs"><span class="tab on">0:zsh*</span><span class="tab">1:nvim</span><span class="tab">2:rustc</span></span>
+        <span>tmux 3.8</span>
+      </div>
+      <div class="body">
+        <div class="cmd"><span class="chev">❯</span>fastfetch</div>
+        <div class="row">
+          <div class="snowcol">
+            <!-- pixel Nix snowflake: VarL gen_flake.py grid (47 cols x 5px cells =
+                 235x205, IoU 0.886) derived from the official NixOS arm polygons in
+                 flake-source/ (CC-BY 4.0, Simon Frankau / Tim Cuthbertson),
+                 sage #89b482 / teal #7daea3. Secondary motif only, not a NixBTW logo. -->
+            <svg class="flake" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 235 205" width="235" height="205" shape-rendering="crispEdges" role="img" aria-label="Pixelated NixOS snowflake">
+  <path class="flake-sage" fill="#89b482" d="M55 0h20v5h-20zM55 5h20v5h-20zM50 10h30v5h-30zM55 15h25v5h-25zM60 20h25v5h-25zM60 25h25v5h-25zM65 30h25v5h-25zM65 35h30v5h-30zM35 40h90v5h-90zM30 45h100v5h-100zM195 45h10v5h-10zM30 50h105v5h-105zM195 50h10v5h-10zM25 55h110v5h-110zM190 55h20v5h-20zM190 60h20v5h-20zM185 65h25v5h-25zM180 70h30v5h-30zM180 75h25v5h-25zM175 80h30v5h-30zM175 85h25v5h-25zM170 90h60v5h-60zM170 95h60v5h-60zM165 100h70v5h-70zM70 105h5v5h-5zM160 105h70v5h-70zM65 110h10v5h-10zM160 110h70v5h-70zM65 115h15v5h-15zM155 115h30v5h-30zM60 120h20v5h-20zM155 120h25v5h-25zM60 125h25v5h-25zM150 125h25v5h-25zM60 130h30v5h-30zM145 130h30v5h-30zM65 135h25v5h-25zM145 135h25v5h-25zM65 140h30v5h-30zM70 145h25v5h-25zM75 150h25v5h-25zM75 155h25v5h-25zM70 160h35v5h-35zM65 165h45v5h-45zM65 170h45v5h-45zM60 175h55v5h-55zM60 180h25v5h-25zM90 180h25v5h-25zM55 185h25v5h-25zM95 185h25v5h-25zM50 190h30v5h-30zM95 190h25v5h-25zM55 195h20v5h-20zM100 195h25v5h-25zM60 200h15v5h-15zM100 200h30v5h-30z"/>
+  <path class="flake-teal" fill="#7daea3" d="M105 0h30v5h-30zM160 0h15v5h-15zM110 5h25v5h-25zM160 5h20v5h-20zM115 10h25v5h-25zM155 10h30v5h-30zM115 15h25v5h-25zM155 15h25v5h-25zM120 20h25v5h-25zM150 20h25v5h-25zM120 25h55v5h-55zM125 30h45v5h-45zM125 35h45v5h-45zM130 40h35v5h-35zM135 45h25v5h-25zM135 50h25v5h-25zM140 55h25v5h-25zM140 60h30v5h-30zM65 65h25v5h-25zM145 65h25v5h-25zM60 70h30v5h-30zM150 70h25v5h-25zM60 75h25v5h-25zM150 75h25v5h-25zM55 80h25v5h-25zM155 80h20v5h-20zM50 85h30v5h-30zM155 85h15v5h-15zM5 90h70v5h-70zM160 90h10v5h-10zM5 95h70v5h-70zM160 95h5v5h-5zM0 100h70v5h-70zM5 105h60v5h-60zM5 110h60v5h-60zM35 115h25v5h-25zM30 120h30v5h-30zM30 125h25v5h-25zM25 130h30v5h-30zM25 135h25v5h-25zM25 140h20v5h-20zM25 145h20v5h-20zM100 145h110v5h-110zM30 150h10v5h-10zM100 150h105v5h-105zM30 155h10v5h-10zM105 155h100v5h-100zM110 160h90v5h-90zM140 165h30v5h-30zM145 170h25v5h-25zM150 175h25v5h-25zM150 180h25v5h-25zM155 185h25v5h-25zM155 190h30v5h-30zM160 195h20v5h-20zM160 200h15v5h-15z"/>
+</svg>
+            <div class="palette" aria-hidden="true">
+              <i style="background:#3a332c"></i><i style="background:#ea6962"></i><i style="background:#a9b665"></i><i style="background:#e78a4e"></i><i style="background:#7daea3"></i><i style="background:#d3869b"></i><i style="background:#89b482"></i><i style="background:#ebdbb2"></i>
+            </div>
+          </div>
+          <div class="info">
+            <h1 class="wordmark">NixBTW</h1>
+            <p class="tagline">A Nix config that maintains itself<span class="cursor"></span></p>
+            <div class="rule"></div>
+            <div class="fact"><span class="k">OS</span><span class="v">NixOS 26.11 (Zokor) x86_64</span></div>
+            <div class="fact"><span class="k">Kernel</span><span class="v">Linux 7.3.10</span></div>
+            <div class="fact"><span class="k">Shell</span><span class="v">zsh 5.9.2</span></div>
+          </div>
+        </div>
+        <div class="footline">
+          <span><span class="chev">❯</span><span class="block"></span></span>
+          <span class="repo">github.com/DuskyElf/NixBTW</span>
+        </div>
+      </div>
+    </div>
+
+    <span class="tile" role="img" aria-label="foot" title="foot" style="--x:44px;--y:104px;--r:-5deg"><span class="ico"><img class="single" src="icons/foot.svg" alt="" style="--z:1.15"></span><span class="lab">foot</span></span>
+    <span class="tile" role="img" aria-label="niri" title="niri" style="--x:44px;--y:252px;--r:4deg"><span class="ico"><img class="single" src="icons/niri.svg" alt="" style="--z:1.08"></span><span class="lab">niri</span></span>
+    <span class="tile" role="img" aria-label="Neovim" title="Neovim" style="--x:44px;--y:400px;--r:-4deg"><span class="ico"><img class="single" src="icons/neovim.png" alt="" style="--z:1"></span><span class="lab">Neovim</span></span>
+
+    <span class="tile" role="img" aria-label="Zen Browser" title="Zen Browser" style="--x:1148px;--y:104px;--r:5deg"><span class="ico"><img class="single" src="icons/zen-browser.png" alt="" style="--z:.94"></span><span class="lab">Zen Browser</span></span>
+    <span class="tile" role="img" aria-label="tmux" title="tmux" style="--x:1148px;--y:252px;--r:-4deg"><span class="ico"><img class="single" src="icons/tmux.svg" alt="" style="--z:1.05"></span><span class="lab">tmux</span></span>
+    <span class="tile" role="img" aria-label="voxtype" title="voxtype" style="--x:1148px;--y:400px;--r:5deg"><span class="ico"><img class="single" src="icons/voxtype.svg" alt="" style="--z:1.1"></span><span class="lab">voxtype</span></span>
+
+    <span class="tile" role="img" aria-label="Quickshell" title="Quickshell" style="--x:352px;--y:20px;--r:-6deg"><span class="ico"><img class="single" src="icons/quickshell.svg" alt="" style="--z:.92"></span><span class="lab">Quickshell</span></span>
+    <span class="tile" role="img" aria-label="zsh" title="zsh" style="--x:840px;--y:20px;--r:6deg"><span class="ico"><img class="single" src="icons/zsh.svg" alt="" style="--z:1.1"></span><span class="lab">zsh</span></span>
+    <span class="tile" role="img" aria-label="Pi" title="Pi" style="--x:468px;--y:504px;--r:5deg"><span class="ico"><img class="single" src="icons/pi.svg" alt="" style="--z:1.05"></span><span class="lab">Pi</span></span>
+    <span class="tile light" role="img" aria-label="Orca" title="Orca" style="--x:724px;--y:504px;--r:-5deg"><span class="ico"><img class="single" src="icons/orca.png" alt="" style="--z:.98"></span><span class="lab">Orca</span></span>
+  </div>
+</div>
+<script>
+  (function () {
+    var stage = document.getElementById('stage');
+    var fit = document.getElementById('fit');
+    var crop = new URLSearchParams(location.search).has('crop');
+    function layout() {
+      var vw = window.innerWidth, vh = window.innerHeight;
+      if (crop) {
+        fit.style.width = vw + 'px'; fit.style.height = vh + 'px';
+        stage.style.transform = 'none';
+        stage.style.left = ((vw - 1280) / 2) + 'px';
+        stage.style.top = ((vh - 640) / 2) + 'px';
+        return;
+      }
+      var s = Math.min(1, vw / 1280, vh / 640);
+      fit.style.width = (1280 * s) + 'px'; fit.style.height = (640 * s) + 'px';
+      stage.style.left = '0px'; stage.style.top = '0px';
+      stage.style.transform = 'scale(' + s + ')';
+    }
+    layout(); window.addEventListener('resize', layout);
+  })();
+</script>
+</body>
+</html>
