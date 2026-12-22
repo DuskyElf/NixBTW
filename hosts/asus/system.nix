@@ -162,7 +162,7 @@ in
     enable = true;
 
     coreOffset = -134;
-    gpuOffset = -86;
+    gpuOffset = 0;
 
     p1 = {
       window = 28;
