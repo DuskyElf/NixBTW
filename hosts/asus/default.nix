@@ -44,6 +44,7 @@
     ../../apps/ardia.nix
     ../../apps/local-llm.nix
     ../../apps/pi.nix
+    ../../apps/opencode.nix
     ../../apps/orca/home.nix
     ../../apps/custom-tooling.nix
     ../../apps/foot.nix
