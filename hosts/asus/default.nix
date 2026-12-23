@@ -18,6 +18,7 @@
   system = [
     ../../base/workstation.nix
     ./system.nix
+    ./kernel.nix
 
     ../../apps/auto-cpufreq.nix
     ../../apps/niri/system.nix
