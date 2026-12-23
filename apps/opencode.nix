@@ -15,12 +15,12 @@
   pkgs-unstable-small-daily,
   ...
 }:
-# The skills links below point into the apps/pi/agent submodule. An empty
-# checkout would leave dangling skill symlinks, so fail the switch here, at
-# evaluation, instead of creating them, mirroring apps/pi.nix.
-assert lib.assertMsg (builtins.pathExists ./pi/agent/skills) (
-  "Pi agent submodule at apps/pi/agent is not checked out (apps/pi/agent/skills is missing); "
-  + "run `git submodule update --init apps/pi/agent`"
+# OpenCode skills live in ./opencode/skills (this repo, not the Pi submodule).
+# They started as a copy of Pi's tree in apps/pi/agent/skills; from here they
+# diverge independently. Fail evaluation if that tree is missing, instead of
+# creating dangling symlinks at switch time.
+assert lib.assertMsg (builtins.pathExists ./opencode/skills) (
+  "OpenCode skills at apps/opencode/skills are missing"
 );
 {
   programs.opencode = {
@@ -38,14 +38,14 @@ assert lib.assertMsg (builtins.pathExists ./pi/agent/skills) (
     config.lib.file.mkOutOfStoreSymlink "${hostConfig.dotsDir}/apps/opencode/AGENTS.md";
 
   # Skills. OpenCode searches ~/.config/opencode/skills plus the global
-  # compatibility dirs ~/.claude/skills and ~/.agents/skills, so all three
-  # link the one Pi skills tree (the apps/pi/agent submodule, already live
-  # at ~/.pi/agent/skills through apps/pi.nix). Symlinking the populated
-  # directory itself means a Pi skill update is an OpenCode skill update,
-  # with no copy step.
+  # compatibility dirs ~/.claude/skills and ~/.agents/skills.
+  # ~/.config/opencode/skills is OpenCode's own tree (apps/opencode/skills,
+  # copied from Pi to start, now independent). The compatibility dirs still
+  # link Pi's tree for now; decide their fate when curating the OpenCode
+  # list, since OpenCode also searches them.
   xdg.configFile."opencode/skills" = {
     recursive = true;
-    source = config.lib.file.mkOutOfStoreSymlink "${hostConfig.dotsDir}/apps/pi/agent/skills";
+    source = config.lib.file.mkOutOfStoreSymlink "${hostConfig.dotsDir}/apps/opencode/skills";
   };
 
   home.file.".agents/skills" = {
