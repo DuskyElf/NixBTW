@@ -53,7 +53,7 @@ A line stays only if every task needs it, a new agent would get it wrong without
 
 ### Issue tracker
 
-Work for this repo is tracked as Orca Items on this computer (one item per deliverable, each with a one-sentence done-means), not in GitHub Issues. See `docs/agents/issue-tracker.md`.
+Work for this repo is tracked as GitHub issues in `DuskyElf/NixBTW` (one issue per deliverable). See `docs/agents/issue-tracker.md`.
 
 ### Domain docs
 
