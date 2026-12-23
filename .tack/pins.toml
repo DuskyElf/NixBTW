@@ -117,3 +117,10 @@ url = "gh:DuskyElf/nixpkgs/voxtype-1.3.2-realtime"
 # relock. The tracked URL is the record, because the lock is gitignored.
 [inputs.llm-agents]
 url = "gh:numtide/llm-agents.nix/413e23fe4d8be2d4316dfb80a2049beefc77c26a"
+
+# Sunbird, the Discord Phoenix client mod, from its own flake. Only the asus
+# host imports it (apps/sunbird.nix), and only its patcher package: upstream
+# ships no home-manager or NixOS module, and the desktop loader is fetched by
+# upstream's installer script, not built by the flake.
+[inputs.sunbird]
+url = "gh:sunbird-tools/sunbird"

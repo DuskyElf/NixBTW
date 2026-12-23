@@ -57,5 +57,6 @@
     ../../apps/quickshell.nix
     ../../apps/voxtype.nix
     ../../apps/gammarelay.nix
+    ../../apps/sunbird.nix
   ];
 }
