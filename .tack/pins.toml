@@ -124,3 +124,11 @@ url = "gh:numtide/llm-agents.nix/413e23fe4d8be2d4316dfb80a2049beefc77c26a"
 # upstream's installer script, not built by the flake.
 [inputs.sunbird]
 url = "gh:sunbird-tools/sunbird"
+
+# OpenBot, a local-first multi-agent desktop workspace, from its own flake.
+# Only the asus host imports it (apps/openbot.nix), and only its openbot
+# package: upstream ships no home-manager or NixOS module, so the pin's
+# package (the flake's default) is the install. The tracked URL is the
+# record, because the lock is gitignored.
+[inputs.openbot]
+url = "gh:openbot-hub/openbot"

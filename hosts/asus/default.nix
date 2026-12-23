@@ -60,5 +60,6 @@
     ../../apps/gammarelay.nix
     ../../apps/sunbird.nix
     ../../apps/discord-phoenix/home.nix
+    ../../apps/openbot.nix
   ];
 }
