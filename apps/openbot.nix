@@ -11,12 +11,40 @@
 # state under the home directory, so a sandbox around the launcher would
 # only break the agents it exists to run.
 {
+  config,
   inputs,
   pkgs,
   ...
 }:
+let
+  openbotPkg = inputs.openbot.packages.${pkgs.stdenv.hostPlatform.system}.openbot;
+in
 {
-  home.packages = [
-    inputs.openbot.packages.${pkgs.stdenv.hostPlatform.system}.openbot
-  ];
+  home.packages = [ openbotPkg ];
+
+  # At launch the app installs its own desktop entry into
+  # ~/.local/share/applications, pointing Exec at the extracted AppImage
+  # binary in the store. That binary cannot run on NixOS (dynamic linker
+  # stub, exit 127), and the local entry shadows the profile one, so
+  # launchers that read the local dir first, fuzzel included, fail
+  # silently while `openbot` in a terminal still works through the
+  # wrapper. The managed entry below lands in the same local dir as a
+  # read-only store link the app cannot rewrite, with Exec at the
+  # wrapper by absolute profile path.
+  xdg.dataFile."applications/openbot.desktop" = {
+    force = true;
+    text = ''
+      [Desktop Entry]
+      Type=Application
+      Name=OpenBot
+      Comment=A local-first multi-agent desktop workspace.
+      Exec=${config.home.profileDirectory}/bin/openbot %U
+      Icon=openbot
+      Terminal=false
+      Categories=Development;
+      MimeType=x-scheme-handler/openbot;
+    '';
+  };
+  home.file.".local/share/icons/hicolor/256x256/apps/openbot.png".source =
+    "${openbotPkg}/share/pixmaps/openbot.png";
 }
