@@ -162,7 +162,6 @@ in
     enable = true;
 
     coreOffset = -133;
-    cacheOffset = -133;
     gpuOffset = -133;
 
     p1 = {
