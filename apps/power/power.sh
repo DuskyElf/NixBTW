@@ -654,7 +654,7 @@ screenpad_mode() {
     local device=${SCREENPAD_DEVICE:-}
     local bl_power=${SCREENPAD_BL_POWER:-}
     if [ -z "$device" ] || [ -z "$bl_power" ]; then
-        echo "SCREENPAD_DEVICE is unset; use the root copy at /usr/local/sbin/power.sh" >&2
+        echo "screenpad device or backlight path is unset; use the root copy at /usr/local/sbin/power.sh" >&2
         exit 1
     fi
     local value
@@ -671,7 +671,7 @@ screenpad_mode() {
         ;;
     esac
     if [ -z "$value" ]; then
-        echo "SCREENPAD_$state has no baked value; use the root copy at /usr/local/sbin/power.sh" >&2
+        echo "no baked value for $state; use the root copy at /usr/local/sbin/power.sh" >&2
         exit 1
     fi
     # The path encoding is the contract's: 0 unblanks (the panel is lit), 4

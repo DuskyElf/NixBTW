@@ -88,7 +88,7 @@ let
     { takeLock, report }:
     pkgs.writeShellScriptBin "osd-screenpad" ''
       ${takeLock}
-      ${report "screenpad" " -d ${device}"}
+      ${report "screenpad" " -d ${lib.escapeShellArg device}"}
     '';
 
   # The bind fragments. binds.nix stays the one place that lists every keybind

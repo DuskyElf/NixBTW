@@ -17,9 +17,10 @@
 # override instead of mounting over /run, which would hide the profile
 # binaries the namespace still needs.
 #
-# Run: apps/power/test-power.sh  (about a minute: the hanging-stub scenario
-# spends the script's real 30 second auto-cpufreq timeout, and the unbound
-# and mismatch scenarios spend their bounded bind/unbind poll windows.)
+# Run: apps/power/test-power.sh  (about two minutes: the hanging-stub scenario
+# spends the script's real 30 second auto-cpufreq timeout, the no-settle
+# screenpad scenario spends three full readback windows, and the unbound and
+# mismatch scenarios spend their bounded bind/unbind poll windows.)
 
 set -uo pipefail
 
@@ -279,6 +280,12 @@ case "$path" in
     exit 0
     ;;
 */bl_power)
+    if [ -f "$STUB_STATE/no_settle_bl_power" ]; then
+        # Accept the write but leave the file unchanged, so the readback poll
+        # never sees the wanted value.
+        cat >/dev/null
+        exit 0
+    fi
     if [ -f "$STUB_STATE/fail_bl_power" ]; then
         cat >/dev/null
         echo "tee: $path: Permission denied" >&2
@@ -578,6 +585,16 @@ check screenpad-refuse "rc nonzero" rc_is 1
 check screenpad-refuse "bl_power unchanged" file_is "$SCEN/backlight/asus_fake/bl_power" "0"
 check screenpad-refuse "error names the unsettled value" contains "$SCEN/script.err" "did not settle bl_power to 4"
 
+echo "== screenpad write lands but never settles =="
+prepare screenpad-no-settle
+mkdir -p "$SCEN/backlight/asus_fake"
+printf '0\n' >"$SCEN/backlight/asus_fake/bl_power"
+: >"$SCEN/stubstate/no_settle_bl_power"
+run_scen screenpad off
+check screenpad-no-settle "rc nonzero" rc_is 1
+check screenpad-no-settle "bl_power unchanged" file_is "$SCEN/backlight/asus_fake/bl_power" "0"
+check screenpad-no-settle "error names the unsettled value" contains "$SCEN/script.err" "did not settle bl_power to 4"
+
 echo "== screenpad with no baked values refuses =="
 prepare screenpad-inert
 run_scen screenpad-inert
@@ -599,6 +616,13 @@ check unit "starter uses systemctl --no-block" contains "$POWER_SH" "systemctl s
 check unit "unbind path present" contains "$POWER_SH" "nvidia/unbind"
 check unit "fast find scan present" contains "$POWER_SH" "-lname '/dev/nvidia*'"
 check unit "write_state is atomic via mv" contains "$POWER_SH" 'mv -f "$tmp" "$STATE_FILE"'
+# The bash scenarios inject the encodings, so they prove power.sh's mapping but
+# not the values it is handed. These pin the one declaration and its baking: a
+# swap here would blank the panel on "on" while every scenario still passed.
+check unit "contract keeps 0 lit" grep -q 'lit = 0;' "$SCRIPT_DIR/../screenpad/default.nix"
+check unit "contract keeps 4 blanked" grep -q 'blanked = 4;' "$SCRIPT_DIR/../screenpad/default.nix"
+check unit "root copy takes lit from the contract" grep -q 'SCREENPAD_LIT=${toString screenpad.lit}' "$SCRIPT_DIR/../power.nix"
+check unit "root copy takes blanked from the contract" grep -q 'SCREENPAD_BLANKED=${toString screenpad.blanked}' "$SCRIPT_DIR/../power.nix"
 
 printf '\n%d passed, %d failed\n' "$PASS" "$FAIL"
 [ "$FAIL" = 0 ]
