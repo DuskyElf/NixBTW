@@ -1,5 +1,15 @@
 # VarT VarQ-fixed — correct pixel flake, tmux tab 2:rustc
 
+## 2026-12-23 owner-approved tile change
+
+After this session the floating logo tiles changed: Pi -> OpenBot, Orca ->
+T3 Code, voxtype -> OpenCode. Tile positions and rotations are unchanged; the
+per-icon optical scale (`--z`) was retuned for each new mark, and the former
+Orca tile keeps its `light` background. Only the three tile spans (src,
+aria-label, title, visible label) and the stage aria-label's logo sentence
+moved in `index.html`. `SOURCES.md` carries the new origins, licences and
+hashes. The flake and tmux tab changes recorded below are untouched.
+
 Goal as briefed: build VarQ-fixed, the owner-approved mutation of VarQ
 (`taste/nixbtw-variants/varQ-terminal-muse/` loved exactly as designed, floating
 real logos, terminal text justified LEFT in terminal style, never centred),
