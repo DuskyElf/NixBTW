@@ -31,6 +31,10 @@
     };
   };
 
+  # The t3code app runs as this user and publishes its server on 3773 with
+  # `tailscale serve`, so this account operates tailscaled.
+  tailscale.operator = true;
+
   # The laptop runs the whole daily update: the devshell pin and the store
   # collection, tied to the desktop session. Daily pins float
   # every run. The kernel pin only re-locks to the rev pins.toml names, which

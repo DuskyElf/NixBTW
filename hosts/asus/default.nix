@@ -43,6 +43,7 @@
     ../../apps/ffmpeg.nix
     ../../apps/ardia.nix
     ../../apps/local-llm.nix
+    ../../apps/t3code/home.nix
     ../../apps/pi.nix
     ../../apps/opencode.nix
     ../../apps/orca/home.nix
