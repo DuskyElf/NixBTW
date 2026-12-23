@@ -115,22 +115,15 @@ stdenvNoCC.mkDerivation {
   installPhase = ''
     runHook preInstall
 
-    mkdir -p $out/lib/discord-phoenix $out/bin $out/share/applications
+    mkdir -p $out/lib/discord-phoenix $out/bin
     cp -r bin lib share Discord $out/lib/discord-phoenix/
 
     makeWrapper $out/lib/discord-phoenix/bin/discord-phoenix $out/bin/discord-phoenix \
       --prefix LD_LIBRARY_PATH : ${lib.makeLibraryPath runtimeLibs}
 
-    # The tarball ships no desktop entry or icon, so this one is ours.
-    cat > $out/share/applications/discord-phoenix.desktop <<EOF
-    [Desktop Entry]
-    Name=Discord Phoenix
-    Exec=discord-phoenix %U
-    Terminal=false
-    Type=Application
-    Categories=Network;InstantMessaging;
-    StartupWMClass=com.discord.libdiscord
-    EOF
+    # No desktop entry on purpose. A plain entry would start Phoenix
+    # without Sunbird and hit its select-users gate, so the only menu
+    # entries are Sunbird's own, which launch this binary with the loader.
 
     runHook postInstall
   '';
