@@ -17,9 +17,10 @@
 # override instead of mounting over /run, which would hide the profile
 # binaries the namespace still needs.
 #
-# Run: apps/power/test-power.sh  (about a minute: the hanging-stub scenario
-# spends the script's real 30 second auto-cpufreq timeout, and the unbound
-# and mismatch scenarios spend their bounded bind/unbind poll windows.)
+# Run: apps/power/test-power.sh  (about two minutes: the hanging-stub scenario
+# spends the script's real 30 second auto-cpufreq timeout, the no-settle
+# screenpad scenario spends three full readback windows, and the unbound and
+# mismatch scenarios spend their bounded bind/unbind poll windows.)
 
 set -uo pipefail
 
@@ -54,7 +55,16 @@ if [ "${1:-}" = "--inner" ]; then
         echo $? >"$SCEN/rc"
         ;;
     screenpad)
-        SCREENPAD_DEVICE=asus_fake bash "$POWER_SH" screenpad off >"$SCEN/script.out" 2>"$SCEN/script.err"
+        SCREENPAD_DEVICE=asus_fake \
+            SCREENPAD_BL_POWER=/sys/class/backlight/asus_fake/bl_power \
+            SCREENPAD_LIT=0 \
+            SCREENPAD_BLANKED=4 \
+            bash "$POWER_SH" screenpad "$INNER_MODE" >"$SCEN/script.out" 2>"$SCEN/script.err"
+        echo $? >"$SCEN/rc"
+        ;;
+    screenpad-inert)
+        # The checkout copy with no baked values: it must refuse, not guess.
+        bash "$POWER_SH" screenpad off >"$SCEN/script.out" 2>"$SCEN/script.err"
         echo $? >"$SCEN/rc"
         ;;
     concurrent)
@@ -267,6 +277,21 @@ case "$path" in
     if [ -f "$STUB_STATE/bind_auto" ] && [ "$(cat "$path")" = "0000:01:00.0" ]; then
         ln -sfn ../../../bus/pci/drivers/nvidia "$FAKE_DEVICE_DIR/driver"
     fi
+    exit 0
+    ;;
+*/bl_power)
+    if [ -f "$STUB_STATE/no_settle_bl_power" ]; then
+        # Accept the write but leave the file unchanged, so the readback poll
+        # never sees the wanted value.
+        cat >/dev/null
+        exit 0
+    fi
+    if [ -f "$STUB_STATE/fail_bl_power" ]; then
+        cat >/dev/null
+        echo "tee: $path: Permission denied" >&2
+        exit 1
+    fi
+    cat >"$path"
     exit 0
     ;;
 esac
@@ -534,13 +559,47 @@ check concurrent "auto-cpufreq never ran twice at once" file_is "$SCEN/stubstate
 check concurrent "both units started through systemctl" bash -c "grep -q 'systemd-start performance' '$SCEN/stub.log' && grep -q 'systemd-start powersave' '$SCEN/stub.log'"
 check concurrent "no remove or rescan write" no_remove_write
 
-echo "== screenpad off writes bl_power 4 =="
-prepare screenpad
+echo "== screenpad off writes the blanked value =="
+prepare screenpad-off
 mkdir -p "$SCEN/backlight/asus_fake"
 printf '0\n' >"$SCEN/backlight/asus_fake/bl_power"
-run_scen screenpad
-check screenpad "rc 0" rc_is 0
-check screenpad "bl_power reads 4" file_is "$SCEN/backlight/asus_fake/bl_power" "4"
+run_scen screenpad off
+check screenpad-off "rc 0" rc_is 0
+check screenpad-off "bl_power reads 4" file_is "$SCEN/backlight/asus_fake/bl_power" "4"
+
+echo "== screenpad on writes the lit value =="
+prepare screenpad-on
+mkdir -p "$SCEN/backlight/asus_fake"
+printf '4\n' >"$SCEN/backlight/asus_fake/bl_power"
+run_scen screenpad on
+check screenpad-on "rc 0" rc_is 0
+check screenpad-on "bl_power reads 0" file_is "$SCEN/backlight/asus_fake/bl_power" "0"
+
+echo "== screenpad refused write reports failure =="
+prepare screenpad-refuse
+mkdir -p "$SCEN/backlight/asus_fake"
+printf '0\n' >"$SCEN/backlight/asus_fake/bl_power"
+: >"$SCEN/stubstate/fail_bl_power"
+run_scen screenpad off
+check screenpad-refuse "rc nonzero" rc_is 1
+check screenpad-refuse "bl_power unchanged" file_is "$SCEN/backlight/asus_fake/bl_power" "0"
+check screenpad-refuse "error names the unsettled value" contains "$SCEN/script.err" "did not settle bl_power to 4"
+
+echo "== screenpad write lands but never settles =="
+prepare screenpad-no-settle
+mkdir -p "$SCEN/backlight/asus_fake"
+printf '0\n' >"$SCEN/backlight/asus_fake/bl_power"
+: >"$SCEN/stubstate/no_settle_bl_power"
+run_scen screenpad off
+check screenpad-no-settle "rc nonzero" rc_is 1
+check screenpad-no-settle "bl_power unchanged" file_is "$SCEN/backlight/asus_fake/bl_power" "0"
+check screenpad-no-settle "error names the unsettled value" contains "$SCEN/script.err" "did not settle bl_power to 4"
+
+echo "== screenpad with no baked values refuses =="
+prepare screenpad-inert
+run_scen screenpad-inert
+check screenpad-inert "rc nonzero" rc_is 1
+check screenpad-inert "error points at the root copy" contains "$SCEN/script.err" "use the root copy"
 
 echo "== unit shape in apps/power.nix =="
 check unit "TimeoutStartSec 90" grep -q "TimeoutStartSec = 90" "$SCRIPT_DIR/../power.nix"
@@ -557,6 +616,13 @@ check unit "starter uses systemctl --no-block" contains "$POWER_SH" "systemctl s
 check unit "unbind path present" contains "$POWER_SH" "nvidia/unbind"
 check unit "fast find scan present" contains "$POWER_SH" "-lname '/dev/nvidia*'"
 check unit "write_state is atomic via mv" contains "$POWER_SH" 'mv -f "$tmp" "$STATE_FILE"'
+# The bash scenarios inject the encodings, so they prove power.sh's mapping but
+# not the values it is handed. These pin the one declaration and its baking: a
+# swap here would blank the panel on "on" while every scenario still passed.
+check unit "contract keeps 0 lit" grep -q 'lit = 0;' "$SCRIPT_DIR/../screenpad/default.nix"
+check unit "contract keeps 4 blanked" grep -q 'blanked = 4;' "$SCRIPT_DIR/../screenpad/default.nix"
+check unit "root copy takes lit from the contract" grep -q 'SCREENPAD_LIT=${toString screenpad.lit}' "$SCRIPT_DIR/../power.nix"
+check unit "root copy takes blanked from the contract" grep -q 'SCREENPAD_BLANKED=${toString screenpad.blanked}' "$SCRIPT_DIR/../power.nix"
 
 printf '\n%d passed, %d failed\n' "$PASS" "$FAIL"
 [ "$FAIL" = 0 ]

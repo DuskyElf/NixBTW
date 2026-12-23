@@ -14,14 +14,16 @@
 # the same level and only one of them counts.
 #
 # The panel and screenpad come from the host config. A host without a screenpad
-# gets no screenpad command, and binds.nix adds no screenpad binds.
+# gets no screenpad command, and binds.nix adds no screenpad binds. The
+# screenpad app's contract owns the device and the guard.
 {
   pkgs,
   lib,
   brightness,
-  screenpad,
+  hostConfig,
 }:
 let
+  screenpad = import ../screenpad/default.nix { inherit lib pkgs hostConfig; };
   # The session runtime dir: the state file the bar watches and the lock sit
   # beside each other, and go away with the session. Refused rather than
   # defaulted, so a missing runtime dir can never put the lock in a shared
@@ -92,9 +94,9 @@ in
     printf 'temperature %s false\n' "$kelvin" > "${stateFile}"
   '';
 }
-// lib.optionalAttrs (screenpad != null) {
-  screenpad = pkgs.writeShellScriptBin "osd-screenpad" ''
-    ${takeLock}
-    ${reportBrightness "screenpad" " -d ${screenpad.device}"}
-  '';
+// lib.optionalAttrs screenpad.enabled {
+  screenpad = screenpad.osd {
+    inherit takeLock;
+    report = reportBrightness;
+  };
 }

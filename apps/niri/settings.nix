@@ -13,7 +13,18 @@
   ...
 }:
 let
-  screenpad = hostConfig.hardware.screenpad;
+  screenpad = import ../screenpad/default.nix { inherit lib pkgs hostConfig; };
+
+  # The host's output block carries geometry only; the screenpad contract owns
+  # whether the output is mapped, so the pair cannot drift. A host that
+  # declares a panel but no output block still gets one, forced off.
+  outputs =
+    hostConfig.niri.outputs
+    // lib.optionalAttrs screenpad.enabled {
+      "${screenpad.output}" = (hostConfig.niri.outputs.${screenpad.output} or { }) // {
+        enable = false;
+      };
+    };
 
   # Render nodes are host paths. Only niri's debug block names them, and only
   # when the host has an opinion; an empty block is not valid KDL.
@@ -42,7 +53,7 @@ in
         warp-mouse-to-focus.enable = true;
       };
 
-      outputs = hostConfig.niri.outputs;
+      outputs = outputs;
 
       cursor = {
         size = 48;
@@ -80,20 +91,12 @@ in
         }
         { argv = [ "foot" ]; }
       ]
-      ++ lib.optionals (screenpad != null) [
-        # The output config keeps DP-2 unmapped at every compositor start, but
-        # a niri restart does not run screenpad-off.service, so without this the
-        # backlight would stay lit on a panel nothing is showing. Blanking here
-        # is the same default as boot; Mod+1 turns it back on.
-        {
-          argv = [
-            "sudo"
-            "-n"
-            hostConfig.powerScriptPath
-            "screenpad"
-            "off"
-          ];
-        }
+      ++ lib.optionals screenpad.enabled [
+        # The output config keeps the panel unmapped at every compositor start,
+        # but a niri restart does not run screenpad-off.service, so without
+        # this the backlight would stay lit on a panel nothing is showing.
+        # Blanking here is the same operation as boot; Mod+1 turns it back on.
+        { argv = screenpad.blankArgv; }
       ];
     }
     // lib.optionalAttrs (hostConfig.niri.env != { }) {

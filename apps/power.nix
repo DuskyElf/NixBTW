@@ -29,6 +29,8 @@
   ...
 }:
 let
+  screenpad = import ./screenpad/default.nix { inherit lib pkgs hostConfig; };
+
   powerScript = pkgs.writeShellApplication {
     name = "power.sh";
     inheritPath = false;
@@ -44,24 +46,24 @@ let
       pkgs.systemd
       pkgs.util-linux
     ];
-    # The screenpad and dGPU devices are host data, so bake them into this
-    # root-only copy instead of accepting them as arguments. The NOPASSWD
-    # rule allows power.sh with any arguments, and a device argument would
-    # let that rule blank any backlight or poke any PCI device. The writable
-    # checkout copy has no baked values and stays inert for both. No session
-    # user is baked here: root writes the status file 0644 and the Quickshell
-    # pill reads it, so nothing in the apply path runs a user-manager command.
+    # The screenpad contract owns the device, the backlight path, and the lit
+    # and blanked values, so this root-only copy receives them instead of
+    # spelling any of them itself. The NOPASSWD rule allows power.sh with any
+    # arguments, and a device argument would let that rule blank any backlight
+    # or poke any PCI device. The writable checkout copy has no baked values
+    # and stays inert for both. No session user is baked here: root writes the
+    # status file 0644 and the Quickshell pill reads it, so nothing in the
+    # apply path runs a user-manager command.
     text = ''
       GPU_PCI_PATH=${
         lib.escapeShellArg (
           if hostConfig.hardware.gpu.pciPath == null then "" else hostConfig.hardware.gpu.pciPath
         )
       }
-      SCREENPAD_DEVICE=${
-        lib.escapeShellArg (
-          if hostConfig.hardware.screenpad == null then "" else hostConfig.hardware.screenpad.device
-        )
-      }
+      SCREENPAD_DEVICE=${lib.escapeShellArg screenpad.device}
+      SCREENPAD_BL_POWER=${lib.escapeShellArg screenpad.blPower}
+      SCREENPAD_LIT=${toString screenpad.lit}
+      SCREENPAD_BLANKED=${toString screenpad.blanked}
     ''
     + lib.removePrefix "#!/usr/bin/env bash\n" (builtins.readFile ./power/power.sh);
   };
