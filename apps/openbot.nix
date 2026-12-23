@@ -17,7 +17,21 @@
   ...
 }:
 let
-  openbotPkg = inputs.openbot.packages.${pkgs.stdenv.hostPlatform.system}.openbot;
+  upstream = inputs.openbot.packages.${pkgs.stdenv.hostPlatform.system}.openbot;
+
+  # Electron only reports desktop notifications as supported when it can
+  # dlopen libnotify, which the upstream FHS env does not include. The
+  # wrapper puts it on the loader path, and bwrap passes the environment
+  # through to the app.
+  openbotPkg = pkgs.symlinkJoin {
+    name = "openbot";
+    paths = [ upstream ];
+    nativeBuildInputs = [ pkgs.makeWrapper ];
+    postBuild = ''
+      wrapProgram $out/bin/openbot \
+        --prefix LD_LIBRARY_PATH : ${pkgs.libnotify}/lib
+    '';
+  };
 in
 {
   home.packages = [ openbotPkg ];
