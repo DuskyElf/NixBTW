@@ -26,7 +26,6 @@
   inputs,
   pkgs,
   jail,
-  kernel,
 }:
 {
   host,
@@ -102,7 +101,6 @@ in
         ;
       pkgs-unstable-frozen = pkgs.unstable-frozen;
       pkgs-kernel-update = pkgs.kernel-update;
-      stableKernel = kernel;
     };
     modules = [
       # One nixpkgs instance for the whole flake (lib/pkgs.nix), so the platform

@@ -1,6 +1,6 @@
 # The internals both entry points share: nixpkgs instances, the jail wrapper,
-# the kernel selection, the host builder, and the host list. flake.nix and
-# nix/entry.nix import this and only wire outputs.
+# the host builder, and the host list. flake.nix and nix/entry.nix import this
+# and only wire outputs.
 { inputs }:
 let
   pkgs = import ./pkgs.nix { inherit inputs; };
@@ -9,7 +9,6 @@ let
       pkgs = pkgs.stable;
       jail-nix = inputs.jail-nix;
     }).jail;
-  kernel = import ./kernel.nix { pkgs-kernel-update = pkgs.kernel-update; };
   lib = inputs.nixpkgs-stable.lib;
 
   # Every directory under hosts/ is one machine. The directory name is what is
@@ -26,7 +25,6 @@ let
       inputs
       pkgs
       jail
-      kernel
       ;
   };
 in
@@ -34,7 +32,6 @@ in
   inherit
     pkgs
     jail
-    kernel
     mkHost
     ;
 
