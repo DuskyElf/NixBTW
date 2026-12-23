@@ -26,6 +26,12 @@ assert lib.assertMsg (builtins.pathExists ./opencode/skills) (
   programs.opencode = {
     enable = true;
     package = pkgs-unstable-small-daily.opencode;
+
+    # OpenCode 2 reads cli.json, not tui.json. Stylix's opencode target
+    # still sets tui.theme (and generates themes.stylix, which we keep),
+    # so clear tui with mkForce and select that same theme through cli.
+    cli.theme.name = "stylix";
+    tui = lib.mkForce { };
   };
 
   # Global instructions. OpenCode loads ~/.config/opencode/AGENTS.md in every
