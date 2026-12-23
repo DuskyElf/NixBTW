@@ -7,6 +7,3 @@
 [submodule "wallpaper-guardian"]
 	path = apps/wallpaper/wallpaper-guardian
 	url = https://github.com/DuskyElf/wallpaper-guardian
-[submodule "agent"]
-	path = apps/pi/agent
-	url = https://github.com/DuskyElf/agent

@@ -41,13 +41,9 @@
     ../../apps/nvim.nix
     ../../apps/languages.nix
     ../../apps/ffmpeg.nix
-    ../../apps/ardia.nix
     ../../apps/local-llm.nix
     ../../apps/t3code/home.nix
-    ../../apps/pi.nix
     ../../apps/opencode.nix
-    ../../apps/orca/home.nix
-    ../../apps/custom-tooling.nix
     ../../apps/foot.nix
     ../../apps/zen-browser.nix
     ../../apps/chromium.nix

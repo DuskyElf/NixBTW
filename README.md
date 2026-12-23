@@ -18,8 +18,6 @@ My stack:
 - [Neovim](apps/nvim.nix): editor
 - [Quickshell](apps/quickshell.nix): shell widgets
 - [voxtype](apps/voxtype.nix): voice typing
-- [Pi and Orca bots](apps/pi.nix): the agent setup, with
-  [custom-tooling](apps/custom-tooling.nix) for search and fetch
 - [tmux](apps/tmux.nix) and [zsh](apps/zsh.nix): shell
 
 It fixed the annoying parts of running a rolling laptop for years. Kernel

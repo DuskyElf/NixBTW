@@ -31,4 +31,4 @@ description. The other 58 skills already carry that flag upstream.
 
 Earlier Orca and Pi adaptations of these skills were removed when the
 folders were restored verbatim from this pin. Those adapted copies
-remain only in Pi's tree (apps/pi/agent/skills), not here.
+lived only in Pi's tree, which is no longer part of this repo, not here.

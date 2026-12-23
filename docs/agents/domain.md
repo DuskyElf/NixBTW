@@ -4,8 +4,8 @@ How the engineering skills should consume this repo's domain documentation when 
 
 ## Before exploring, read these
 
-- **`GLOSSARY-MAP.md`** at the repo root: it points at one `GLOSSARY.md` per bounded context. Read each one relevant to the topic. The contexts are the root dotfiles context and each git submodule (`apps/pi/agent`, `apps/nvim/neovimBTW`, `apps/wallpaper/wallpaper-guardian`), reached by path from the map, never copied into the superproject.
-- **`docs/adr/`**: read ADRs that touch the area you're about to work in. For context-scoped decisions, also check that context's own `docs/adr/` inside its own repo (for example `apps/pi/agent/docs/adr/` in the agent repo).
+- **`GLOSSARY-MAP.md`** at the repo root: it points at one `GLOSSARY.md` per bounded context. Read each one relevant to the topic. The contexts are the root dotfiles context and each git submodule (`apps/nvim/neovimBTW`, `apps/wallpaper/wallpaper-guardian`), reached by path from the map, never copied into the superproject.
+- **`docs/adr/`**: read ADRs that touch the area you're about to work in. For context-scoped decisions, also check that context's own `docs/adr/` inside its own repo (for example `apps/nvim/neovimBTW/docs/adr/` in the neovimBTW repo).
 - Root `AGENTS.md` and `README.md` remain the overview and the every-task rules; they are not the glossary. Subrepos own their domains: read a submodule's docs when working inside it and do not duplicate them at the root.
 
 If any of these files don't exist, **proceed silently**. Don't flag their absence; don't suggest creating them upfront. The `/domain-modeling` skill (reached via `/grill-with-docs` and `/improve-codebase-architecture`) creates them lazily when terms or decisions actually get resolved.
@@ -21,7 +21,6 @@ Multi-context repo (presence of `GLOSSARY-MAP.md` at the root):
 ├── docs/adr/                            <- system-wide (whole-machine) decisions
 ├── hosts/asus/
 ├── apps/
-│   ├── pi/agent/                        <- submodule, own repo: own GLOSSARY.md + docs/adr/ there
 │   ├── nvim/neovimBTW/                  <- submodule, own repo: own GLOSSARY.md + docs/adr/ there
 │   └── wallpaper/wallpaper-guardian/    <- submodule, own repo: own GLOSSARY.md + docs/adr/ there
 └── lib/, base/, nix/

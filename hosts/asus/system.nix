@@ -34,15 +34,6 @@ in
 {
   networking.useDHCP = lib.mkDefault true;
 
-  # Orca's desktop runtime listens on 6768 on every interface. It has no
-  # persisted bind setting: --bind belongs to `orca serve`, not to the app.
-  # The firewall is the boundary instead. 6768 is tailnet-only by firewall,
-  # allowed on the tailscale interface and never in the global
-  # allowedTCPPorts, so a LAN client reaches no listener.
-  networking.firewall.interfaces.${config.services.tailscale.interfaceName}.allowedTCPPorts =
-    lib.mkIf config.services.tailscale.enable
-      [ 6768 ];
-
   # The binary cache CI publishes the tuned kernel to. The key name must match
   # the NIX_SECRET_KEY signer exactly or lookups miss silently and the kernel
   # builds here instead. This laptop runs a CI kernel and trusts this cache;
