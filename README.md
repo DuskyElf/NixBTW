@@ -89,6 +89,6 @@ has its own `shell.nix` with the Neovim plugin environment.
 
 ## This is not a template
 
-The asus hardware files (disk layout, BIOS offsets, undervolt values, the
-screenpad quirk, and the kernel tuning) describe this one laptop. A second
-machine gets its own `hosts/<name>` and a real hardware config.
+The asus hardware files (disk layout, BIOS offsets, undervolt values, and the
+kernel tuning) describe this one laptop. A second machine gets its own
+`hosts/<name>` and a real hardware config.

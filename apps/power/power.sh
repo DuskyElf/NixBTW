@@ -647,31 +647,36 @@ start_mode() {
 
 screenpad_mode() {
     local state=${1:-}
-    # Baked into the root-only copy by apps/power.nix from the host config, so
-    # no argument can point the NOPASSWD rule at another backlight. The
-    # writable checkout copy has no value here and always takes the error
-    # branch; run the root copy instead.
+    # Baked into the root-only copy by apps/power.nix from the screenpad
+    # contract, so no argument can point the NOPASSWD rule at another
+    # backlight and no number is spelled here. The writable checkout copy has
+    # no values and always takes the error branch; run the root copy instead.
     local device=${SCREENPAD_DEVICE:-}
-    if [ -z "$device" ]; then
+    local bl_power=${SCREENPAD_BL_POWER:-}
+    if [ -z "$device" ] || [ -z "$bl_power" ]; then
         echo "SCREENPAD_DEVICE is unset; use the root copy at /usr/local/sbin/power.sh" >&2
         exit 1
     fi
     local value
     case "$state" in
     off)
-        value=4
+        value=${SCREENPAD_BLANKED:-}
         ;;
     on)
-        value=0
+        value=${SCREENPAD_LIT:-}
         ;;
     *)
         echo "Usage: $0 screenpad <on|off>" >&2
         exit 1
         ;;
     esac
-    # bl_power follows the backlight class: 0 unblanks (the panel is lit),
-    # 4 blanks it (dark). Verified by polling the readback, not one write.
-    if retry_write_verify "/sys/class/backlight/$device/bl_power" "$value" "$SETTLE_POLLS"; then
+    if [ -z "$value" ]; then
+        echo "SCREENPAD_$state has no baked value; use the root copy at /usr/local/sbin/power.sh" >&2
+        exit 1
+    fi
+    # The path encoding is the contract's: 0 unblanks (the panel is lit), 4
+    # blanks it (dark). Verified by polling the readback, not one write.
+    if retry_write_verify "$bl_power" "$value" "$SETTLE_POLLS"; then
         exit 0
     fi
     echo "power.sh: screenpad $state did not settle bl_power to $value" >&2

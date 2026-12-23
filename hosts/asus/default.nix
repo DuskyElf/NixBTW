@@ -1,6 +1,7 @@
-# Everything specific to this laptop: firmware, kernel tuning, nvidia, the
-# screenpad. The shared machine config is base/, app modules are in apps/, and
-# lib/mkHost.nix is what joins them.
+# Everything specific to this laptop: firmware, kernel tuning, nvidia. The
+# screenpad app is shared, so it is imported here like any other app. The
+# shared machine config is base/, app modules are in apps/, and lib/mkHost.nix
+# is what joins them.
 #
 # config.nix holds the values modules read (user, panels, battery); system.nix
 # holds the driver, kernel, and firmware work that only this machine needs.
@@ -25,6 +26,7 @@
     ../../apps/tailscale.nix
     ../../apps/minecraft-bedrock/system.nix
     ../../apps/power.nix
+    ../../apps/screenpad/system.nix
     ../../apps/daily-update/system.nix
   ];
   home = [
@@ -51,6 +53,7 @@
     ../../apps/gnucash.nix
     ../../apps/idle.nix
     ../../apps/niri/home.nix
+    ../../apps/screenpad/home.nix
     ../../apps/wallpaper.nix
     ../../apps/quickshell.nix
     ../../apps/voxtype.nix

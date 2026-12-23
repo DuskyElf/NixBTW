@@ -54,7 +54,16 @@ if [ "${1:-}" = "--inner" ]; then
         echo $? >"$SCEN/rc"
         ;;
     screenpad)
-        SCREENPAD_DEVICE=asus_fake bash "$POWER_SH" screenpad off >"$SCEN/script.out" 2>"$SCEN/script.err"
+        SCREENPAD_DEVICE=asus_fake \
+            SCREENPAD_BL_POWER=/sys/class/backlight/asus_fake/bl_power \
+            SCREENPAD_LIT=0 \
+            SCREENPAD_BLANKED=4 \
+            bash "$POWER_SH" screenpad "$INNER_MODE" >"$SCEN/script.out" 2>"$SCEN/script.err"
+        echo $? >"$SCEN/rc"
+        ;;
+    screenpad-inert)
+        # The checkout copy with no baked values: it must refuse, not guess.
+        bash "$POWER_SH" screenpad off >"$SCEN/script.out" 2>"$SCEN/script.err"
         echo $? >"$SCEN/rc"
         ;;
     concurrent)
@@ -267,6 +276,15 @@ case "$path" in
     if [ -f "$STUB_STATE/bind_auto" ] && [ "$(cat "$path")" = "0000:01:00.0" ]; then
         ln -sfn ../../../bus/pci/drivers/nvidia "$FAKE_DEVICE_DIR/driver"
     fi
+    exit 0
+    ;;
+*/bl_power)
+    if [ -f "$STUB_STATE/fail_bl_power" ]; then
+        cat >/dev/null
+        echo "tee: $path: Permission denied" >&2
+        exit 1
+    fi
+    cat >"$path"
     exit 0
     ;;
 esac
@@ -534,13 +552,37 @@ check concurrent "auto-cpufreq never ran twice at once" file_is "$SCEN/stubstate
 check concurrent "both units started through systemctl" bash -c "grep -q 'systemd-start performance' '$SCEN/stub.log' && grep -q 'systemd-start powersave' '$SCEN/stub.log'"
 check concurrent "no remove or rescan write" no_remove_write
 
-echo "== screenpad off writes bl_power 4 =="
-prepare screenpad
+echo "== screenpad off writes the blanked value =="
+prepare screenpad-off
 mkdir -p "$SCEN/backlight/asus_fake"
 printf '0\n' >"$SCEN/backlight/asus_fake/bl_power"
-run_scen screenpad
-check screenpad "rc 0" rc_is 0
-check screenpad "bl_power reads 4" file_is "$SCEN/backlight/asus_fake/bl_power" "4"
+run_scen screenpad off
+check screenpad-off "rc 0" rc_is 0
+check screenpad-off "bl_power reads 4" file_is "$SCEN/backlight/asus_fake/bl_power" "4"
+
+echo "== screenpad on writes the lit value =="
+prepare screenpad-on
+mkdir -p "$SCEN/backlight/asus_fake"
+printf '4\n' >"$SCEN/backlight/asus_fake/bl_power"
+run_scen screenpad on
+check screenpad-on "rc 0" rc_is 0
+check screenpad-on "bl_power reads 0" file_is "$SCEN/backlight/asus_fake/bl_power" "0"
+
+echo "== screenpad refused write reports failure =="
+prepare screenpad-refuse
+mkdir -p "$SCEN/backlight/asus_fake"
+printf '0\n' >"$SCEN/backlight/asus_fake/bl_power"
+: >"$SCEN/stubstate/fail_bl_power"
+run_scen screenpad off
+check screenpad-refuse "rc nonzero" rc_is 1
+check screenpad-refuse "bl_power unchanged" file_is "$SCEN/backlight/asus_fake/bl_power" "0"
+check screenpad-refuse "error names the unsettled value" contains "$SCEN/script.err" "did not settle bl_power to 4"
+
+echo "== screenpad with no baked values refuses =="
+prepare screenpad-inert
+run_scen screenpad-inert
+check screenpad-inert "rc nonzero" rc_is 1
+check screenpad-inert "error points at the root copy" contains "$SCEN/script.err" "use the root copy"
 
 echo "== unit shape in apps/power.nix =="
 check unit "TimeoutStartSec 90" grep -q "TimeoutStartSec = 90" "$SCRIPT_DIR/../power.nix"

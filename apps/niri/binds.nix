@@ -4,7 +4,9 @@
 # trusts.
 #
 # Binds that need a screenpad are added only when the host declares one, so a
-# laptop without that panel does not carry keys that quietly do nothing.
+# laptop without that panel does not carry keys that quietly do nothing. The
+# screenpad app's contract owns the fragments, the output and device names, and
+# the one guard.
 {
   config,
   hostConfig,
@@ -14,28 +16,20 @@
   ...
 }:
 let
-  screenpad = hostConfig.hardware.screenpad;
+  screenpad = import ../screenpad/default.nix { inherit lib pkgs hostConfig; };
 
   osd = import ./osd.nix {
-    inherit pkgs lib brightness;
-    screenpad = hostConfig.hardware.screenpad;
-  };
-
-  # Only forced when a host declares a screenpad, so a null never reaches the
-  # script's text.
-  screenpadToggle = import ./screenpad.nix {
-    inherit pkgs;
-    screenpad = hostConfig.hardware.screenpad;
-    inherit (hostConfig) powerScriptPath;
+    inherit
+      pkgs
+      lib
+      brightness
+      hostConfig
+      ;
   };
 
   wallpaperGuardian = config.services.wallpaper-guardian.package;
 in
 {
-  # The binary Mod+1 runs, also reachable from a terminal so the panel can be
-  # blanked when a bind or niri misbehaves.
-  home.packages = lib.optional (screenpad != null) screenpadToggle;
-
   programs.niri.settings.binds =
     with config.lib.niri.actions;
     {
@@ -191,29 +185,10 @@ in
 
       "Mod+Shift+E".action = quit;
     }
-    // lib.optionalAttrs (screenpad != null) {
-      "Shift+XF86MonBrightnessUp" = {
-        allow-when-locked = true;
-        action = spawn (lib.getExe osd.screenpad) "+10%";
-      };
-      "Shift+XF86MonBrightnessDown" = {
-        allow-when-locked = true;
-        action = spawn (lib.getExe osd.screenpad) "10%-";
-      };
-
-      "Mod+Shift+TouchpadScrollDown" = {
-        allow-when-locked = true;
-        action = spawn (lib.getExe osd.screenpad) "+1%";
-      };
-      "Mod+Shift+TouchpadScrollUp" = {
-        allow-when-locked = true;
-        action = spawn (lib.getExe osd.screenpad) "1%-";
-      };
-
-      "Mod+1" = {
-        allow-when-locked = true;
-        repeat = false;
-        action = spawn "${lib.getExe screenpadToggle}";
-      };
-    };
+    // lib.optionalAttrs screenpad.enabled (
+      screenpad.binds {
+        actions = config.lib.niri.actions;
+        osdCommand = osd.screenpad;
+      }
+    );
 }

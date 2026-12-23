@@ -221,7 +221,7 @@ let
             }
           );
           default = null;
-          description = "A second panel behind its own backlight switch. Null means the host has none. A host that runs niri also sets that output's enable = false in niri.outputs, so the compositor leaves it unmapped until screenpad-toggle asks.";
+          description = "A second panel behind its own backlight switch. Null means the host has none. apps/screenpad owns the rest of the contract: it forces the declared output unmapped in the niri config, so the host supplies only this device and output plus the output's geometry.";
         };
 
         battery = mkOption {
