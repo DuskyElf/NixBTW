@@ -3,9 +3,11 @@
 # the pin's patcher package is the install: it is the flake's default and the
 # CLI upstream documents for `nix build`.
 #
-# The desktop mod on Linux is not this package. Upstream's installer script
-# downloads Discord Phoenix and the loader into ~/.local/share/sunbird and
-# updates them from there, so nothing here starts Discord with the mod loaded.
+# The desktop mod on Linux is not this package either. Upstream's desktop
+# launcher keeps the loader in ~/.local/share/sunbird and updates it from
+# there, and it finds Discord by looking for `discord-phoenix` on PATH
+# first. apps/discord-phoenix puts the Nix-built Phoenix there, so that is
+# the copy the launcher starts.
 {
   inputs,
   pkgs,

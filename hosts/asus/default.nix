@@ -58,5 +58,6 @@
     ../../apps/voxtype.nix
     ../../apps/gammarelay.nix
     ../../apps/sunbird.nix
+    ../../apps/discord-phoenix/home.nix
   ];
 }
