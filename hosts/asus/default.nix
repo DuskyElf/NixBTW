@@ -49,6 +49,7 @@
     ../../apps/opencode.nix
     ../../apps/foot.nix
     ../../apps/zen-browser.nix
+    ../../apps/obsidian.nix
     ../../apps/chromium.nix
     ../../apps/blender.nix
     ../../apps/gnucash.nix

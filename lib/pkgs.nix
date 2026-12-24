@@ -34,7 +34,10 @@ in
   };
 
   # Frozen newer tools missing in stable, moves by hand.
-  unstable-frozen = inputs.nixpkgs-unstable-frozen.legacyPackages.${system};
+  unstable-frozen = import inputs.nixpkgs-unstable-frozen {
+    inherit system;
+    config.allowUnfree = true;
+  };
   # Fast daily tools, moves daily on the laptop.
   unstable-small-daily = inputs.nixpkgs-unstable-small-daily.legacyPackages.${system};
 
