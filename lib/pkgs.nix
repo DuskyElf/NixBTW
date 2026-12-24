@@ -5,7 +5,10 @@ let
 
   # `overlays` is a top level argument to `import`, not a config key: inside
   # `config` it is ignored without a warning.
-  overlays = [ (import ./overlays/perl-cpants.nix) ];
+  overlays = [
+    (import ./overlays/perl-cpants.nix)
+    inputs.obsidian-extensions.overlays.default
+  ];
 
   # What this machine's own packages get.
   config = {

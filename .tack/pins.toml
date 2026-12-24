@@ -115,3 +115,9 @@ url = "gh:sunbird-tools/sunbird"
 # record, because the lock is gitignored.
 [inputs.openbot]
 url = "gh:openbot-hub/openbot"
+
+# Obsidian community plugin and theme packages from the official registry,
+# scraped daily upstream. Only the asus host uses its overlay to install
+# obsidian-local-rest-api declaratively via programs.obsidian.
+[inputs.obsidian-extensions]
+url = "gh:karaolidis/nix-obsidian-extensions"
