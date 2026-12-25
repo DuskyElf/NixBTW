@@ -69,7 +69,6 @@ let
     else
       host;
 
-
   nixos = lib.nixosSystem {
     inherit (pkgs) system;
     specialArgs = {
