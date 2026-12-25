@@ -1,9 +1,8 @@
 # The flake-free entry point for the switch helpers.
 #
 # `import ./.tack` reads the pin lock straight off disk, so this file is
-# evaluated impurely against the working tree: uncommitted edits apply, the
-# gitignored lock is visible, and nothing is copied to the store. That is what a
-# git flake could not do, and why there is no deploy wrapper any more.
+# evaluated impurely against the working tree: uncommitted edits apply and
+# nothing is copied to the store. That is why there is no deploy wrapper.
 #
 #   nixos-rebuild switch --no-flake -f nix/entry.nix -A nixos.asus
 #   nix-instantiate nix/entry.nix -A 'home."duskyelf@asus".activationPackage'

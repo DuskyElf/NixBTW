@@ -13,7 +13,7 @@ A dependency named in `.tack/pins.toml`, which states intent publicly in this re
 _Avoid_: Flake input for a tack pin outside the `inputs` access shape
 
 **Pin lock**:
-The generated `.tack/pins.lock.json` naming exact commits for the **Tack pins**. It is not tracked in this repository, so a fresh clone runs `tack update` once before anything evaluates.
+The generated `.tack/pins.lock.json` naming exact commits for the **Tack pins**. It is tracked in this repository and committed by the daily CI run after a successful build and publish, so a fresh clone evaluates immediately.
 _Avoid_: flake.lock
 
 **Pin track**:

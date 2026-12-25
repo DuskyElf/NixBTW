@@ -1,15 +1,16 @@
 # Dependency pins for the dotfiles.
 #
-# pins.toml states what we pull and how it is wired. The lock it produces, .tack/pins.lock.json, names exact commits and stays out of this repo. Nothing versions it: the daily run rewrites it in place, and `tack undo` is the local rollback.
+# pins.toml states what we pull and how it is wired. The lock it produces, .tack/pins.lock.json, names exact commits and is tracked: the daily CI run commits the lock it built and published, so a fresh clone evaluates immediately.
 #
 # `tack update` resolves the floating pins and writes the lock.
 # `import ./.tack` returns these as flake-shaped inputs: nix/entry.nix hands them to the switch helpers, flake.nix to anything that asks with --flake.
 #
 # Three tracks. Daily pins float every run: nixpkgs-stable,
-# nixpkgs-unstable-small-daily and zen-browser. Gated is nixpkgs-kernel-update,
-# moved by kernel CI only. Frozen moves by hand: nixpkgs-unstable-frozen (tack plus
-# the zen-browser build base), niri, jail-nix. home-manager, stylix and
-# disko track their 26.11 refs, voxtype its tag.
+# nixpkgs-unstable-small-daily, zen-browser and nixpkgs-kernel-update (the
+# kernel pin floats on its release branch, held forward-only by CI). Frozen
+# moves by hand: nixpkgs-unstable-frozen (tack plus the zen-browser build
+# base), niri, jail-nix. home-manager, stylix and disko track their 26.11
+# refs, voxtype its tag.
 
 [tack]
 # Set so a tack project that consumes the dotfiles can override these pins.
@@ -36,11 +37,12 @@ url = "gh:NixOS/nixpkgs/nixos-unstable"
 [inputs.nixpkgs-unstable-small-daily]
 url = "gh:NixOS/nixpkgs/nixos-unstable-small"
 
-# Pinned by rev, not branch, so GitHub Actions builds the exact kernel closure the laptop substitutes. CI has no lock of its own, so a floating ref would drift and every signed cache lookup would miss. The laptop's series comes from hosts/asus/stable-kernel.nix at this rev. The kernel check compares it with the channel tip and moves the pin only when that moves the kernel forward. Because the URL names a commit, naming this pin in dailyUpdate.pins only ever re-locks it to that commit, which is how a merged kernel PR reaches the machine. It cannot float.
-#
-# Only the kernel PR moves this pin. A hand move makes local builds miss the signed cache, because CI built the closure from the rev in main.
+# The kernel toolchain pin tracks its release branch. The tracked lock records
+# the exact rev, and the laptop's series comes from hosts/asus/stable-kernel.nix
+# at that rev. CI compares candidate and current kernel versions for every host
+# and holds this pin at its locked rev when any host would go backwards.
 [inputs.nixpkgs-kernel-update]
-url = "gh:NixOS/nixpkgs/d2e51f67d787ed4a073f4da9f7e8c7ee0351e1fb"
+url = "gh:NixOS/nixpkgs/release-26.05"
 
 [inputs.jail-nix]
 url = "git+https://git.sr.ht/~alexdavid/jail.nix"
@@ -112,7 +114,7 @@ url = "gh:sunbird-tools/sunbird"
 # Only the asus host imports it (apps/openbot.nix), and only its openbot
 # package: upstream ships no home-manager or NixOS module, so the pin's
 # package (the flake's default) is the install. The tracked URL is the
-# record, because the lock is gitignored.
+# record; the tracked lock names the exact rev.
 [inputs.openbot]
 url = "gh:openbot-hub/openbot"
 

@@ -152,7 +152,7 @@ let
         pins = mkOption {
           type = types.listOf types.str;
           default = [ "nixpkgs-stable" ];
-          description = "The .tack/pins.toml pins `tack update` re-locks on every run. A pin not named keeps its locked rev, and a path: pin is read from the checkout so it has nothing to move.";
+          description = "The .tack/pins.toml pins the daily CI run re-locks on every run. A pin not named keeps its locked rev, and a path: pin is read from the checkout so it has nothing to move.";
         };
         kernelCache = mkOption {
           type = types.nullOr types.str;
