@@ -5,7 +5,7 @@
 #   nix-shell --run ./check.sh
 #
 # Sized to minutes (evaluation only, no closure builds). The daily run
-# stays the build-and-publish gate.
+# stays the declared-build-and-publish gate.
 set -euo pipefail
 
 cd "$(dirname "$0")"
@@ -31,7 +31,7 @@ find . -name '*.sh' \
 echo "== tests"
 for test in \
   .github/test-banner-compare.sh \
-  .github/test-classify-heavy.sh \
+  .github/test-declared-packages.sh \
   .github/test-collect-publish.sh \
   .github/test-daily-workflow.sh \
   .github/test-kernel-hold.sh \

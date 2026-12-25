@@ -21,8 +21,22 @@
         }) hosts
       );
 
-      # Each host's kernel version from its stable-kernel.nix, so CI never
-      # re-derives the selection: nix eval --json "path:$PWD#kernelVersions"
+      # Packages the daily run builds and publishes, per host, as derivation
+      # paths: selected kernel and nvidia driver, plus every package marked
+      # passthru.declaredForCache where defined (lib/mkHost.nix aggregates).
+      # One declaration decides build list and publish list:
+      #   nix eval --json ".#declaredPackages"
+      declaredPackages = builtins.listToAttrs (
+        map (host: {
+          name = host.hostConfig.hostName;
+          value = host.declaredPackages;
+        }) hosts
+      );
+
+      # Each host's kernel version, so CI never re-derives the selection:
+      #   nix eval --json "path:$PWD#kernelVersions"
+      # after the daily run re-locks nixpkgs-kernel-update. The value comes
+      # from hosts/asus/stable-kernel.nix, which reads that pin.
       kernelVersions = builtins.listToAttrs (
         map (host: {
           name = host.hostConfig.hostName;

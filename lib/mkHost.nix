@@ -53,7 +53,12 @@ let
         throw "${hostConfig.hostName}: ${lib.removePrefix repoDir (toString module)} is a ${half} module, imported into the ${kind} list"
     ) modules;
 
-  # Mistakes that would evaluate clean yet install nothing fail here.
+  # Packages CI builds and publishes: selected kernel and nvidia driver,
+  # plus packages marked passthru.declaredForCache (flake declaredPackages).
+  isDeclared = pkg: (pkg.passthru.declaredForCache or false) == true;
+
+  # Mistakes that would evaluate clean yet install nothing fail here: the
+  # old host.apps block, and ssh.aliases without the module rendering it.
   opensshHome = ../apps/openssh/home.nix;
 
   host' =
@@ -63,9 +68,7 @@ let
       throw "${hostConfig.hostName}: ssh.aliases is set, so ${lib.removePrefix repoDir (toString opensshHome)} belongs in the home list"
     else
       host;
-in
-{
-  inherit hostConfig;
+
 
   nixos = lib.nixosSystem {
     inherit (pkgs) system;
@@ -109,4 +112,27 @@ in
       pkgs-voxtype-fork = pkgs.voxtype-fork;
     };
   };
+
+  declaredPackages =
+    let
+      s = nixos.config;
+      h = home.config;
+      listed = map (pkg: pkg.drvPath) (
+        builtins.filter isDeclared (s.environment.systemPackages ++ h.home.packages)
+      );
+      explicit = [
+        s.boot.kernelPackages.kernel.drvPath
+      ]
+      ++ lib.optional ((s.hardware.nvidia.package or null) != null) s.hardware.nvidia.package.drvPath;
+    in
+    lib.unique (explicit ++ listed);
+in
+{
+  # flake.nix names its outputs from these.
+  inherit
+    hostConfig
+    nixos
+    home
+    declaredPackages
+    ;
 }

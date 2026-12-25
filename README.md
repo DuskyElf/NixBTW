@@ -29,7 +29,8 @@ current that week.
 ## The cool part
 
 **Kernel bumps build themselves.** One daily GitHub Actions run moves the
-pins, builds both closures, publishes heavy compilations to the
+pins, instantiates both closures, builds and publishes only the
+[declared packages](docs/adr/0014-publish-by-declaration.md) to the
 [signed cache](docs/adr/0013-one-daily-ci-workflow-commit-last.md), and only
 then commits the lock to main. The laptop run applies it and builds nothing.
 The one exception is a kernel no cache holds yet, where the daily run

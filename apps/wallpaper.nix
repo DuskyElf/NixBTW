@@ -11,6 +11,15 @@
 
   services.wallpaper-guardian = {
     enable = true;
+    # Declared for the daily cache at this reference site; the definition
+    # lives in the submodule, which this repo does not edit.
+    package =
+      (pkgs.callPackage (inputs.wallpaper-guardian.outPath + "/nix/package.nix") { }).overrideAttrs
+        (old: {
+          passthru = (old.passthru or { }) // {
+            declaredForCache = true;
+          };
+        });
     waylandDisplay = hostConfig.waylandDisplay;
     # Guardian waits for its own spawned daemon; no unit to order after.
     startup.after = [ ];

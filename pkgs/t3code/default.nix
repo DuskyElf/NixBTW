@@ -1,5 +1,5 @@
 # T3 Code from upstream's tag; hashes in ./lock.nix relearned per tag. Two
-# nixpkgs meet here on purpose (ADR 0014): recipe from unstable-small-daily,
+# nixpkgs meet here on purpose (ADR 0015): recipe from unstable-small-daily,
 # packages from stable (electron cache). Never the nixpkgs t3code attribute.
 {
   # The package set every dependency is taken from. Callers pass the stable
@@ -27,7 +27,7 @@ let
   base = pkgs.callPackage (recipeSrc + "/pkgs/by-name/t3/t3code/package.nix") { };
 
   # v0.1.15/16 forgot the lockfile-only install, so undici mismatches the
-  # manifest's `catalog:` (ADR 0014). Gated to those tags; self-disables when
+  # manifest's `catalog:` (ADR 0015). Gated to those tags; self-disables when
   # the recipe already rewrites the manifest specifier.
   recipeHandlesUndici = lib.hasInfix "undici" (base.unwrapped.prePnpmInstall or "");
   lockfilePatches =
@@ -70,11 +70,17 @@ let
     cargoHash = lock.cargoHash;
   });
 in
-base.override {
-  # Codex unused here: off keeps its CLI (and version) out of the pin; its
-  # health check failing is the expected state.
+# Declared for the daily cache (wrapper itself unpublished). Codex off:
+# unused provider, keeps its CLI out of the pin; health check failing is
+# the expected state.
+(base.override {
   enableCodex = false;
   codex = null;
   t3code-unwrapped = unwrapped;
   t3code-resource-monitor = resourceMonitor;
-}
+}).overrideAttrs
+  (old: {
+    passthru = (old.passthru or { }) // {
+      declaredForCache = true;
+    };
+  })

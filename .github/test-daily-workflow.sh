@@ -1,6 +1,11 @@
 #!/usr/bin/env bash
-# A backwards kernel holds its pin while the other pins move, and the needs
-# graph keeps the lock commit after the cache deploys and verifies.
+# Rehearse daily-relock.sh against stubbed nix, tack and git, and pin the
+# workflow's job order: publish needs build-publish, commit needs publish,
+# so the lock commit cannot land before the cache deploys and verifies.
+#
+# Cases: a forward kernel move stands; a backwards candidate holds the
+# kernel pin at its locked rev in the candidate lock while the other pins
+# still move; the named pin list reaches tack exactly, kernel pin included.
 set -euo pipefail
 
 here=$(cd -- "$(dirname -- "$0")" && pwd)
@@ -42,6 +47,7 @@ cat > "$bin/tack" << SHIM
 #!/usr/bin/env bash
 set -euo pipefail
 [ "\${1:-}" = update ] || { echo "stub tack: unsupported: \$*" >&2; exit 1; }
+printf '%s\n' "\$*" >> "$work/tack.log"
 cp "\$FAKE_CANDIDATE_LOCK" .tack/pins.lock.json
 printf 'candidate' > "$work/state"
 SHIM
@@ -79,6 +85,7 @@ run_case() { # <name> <pinned.json> <candidate.json> <want-kernel-rev> <want-sta
   make_lock "$work/head.lock" stable-old kernel-old
   make_lock "$work/candidate.lock" "$5" kernel-new
   cp "$work/head.lock" "$dir/.tack/pins.lock.json"
+  : > "$work/tack.log"
   printf 'pinned' > "$work/state"
   (
     cd "$dir"
@@ -91,6 +98,9 @@ run_case() { # <name> <pinned.json> <candidate.json> <want-kernel-rev> <want-sta
     cat "$dir/log"
     return
   }
+  grep -qx 'update nixpkgs-stable nixpkgs-kernel-update' "$work/tack.log" &&
+    ok "$name: tack named exactly the daily pins" ||
+    bad "$name: tack log is: $(cat "$work/tack.log")"
   kernel_rev=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["nixpkgs-kernel-update"]["rev"])' "$dir/.tack/pins.lock.json")
   stable_rev=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["nixpkgs-stable"]["rev"])' "$dir/.tack/pins.lock.json")
   frozen_rev=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["nixpkgs-unstable-frozen"]["rev"])' "$dir/.tack/pins.lock.json")
@@ -99,8 +109,8 @@ run_case() { # <name> <pinned.json> <candidate.json> <want-kernel-rev> <want-sta
     bad "$name: lock kernel=$kernel_rev stable=$stable_rev frozen=$frozen_rev"
 }
 
-# Forward stands; backwards holds the kernel pin in the lock while stable moves.
 run_case forward '{"asus":"7.3.5"}' '{"asus":"7.3.6"}' kernel-new stable-new
+run_case unchanged '{"asus":"7.3.6"}' '{"asus":"7.3.6"}' kernel-new stable-new
 run_case backwards '{"asus":"7.3.7"}' '{"asus":"7.3.6"}' kernel-old stable-new
 
 # The workflow's structure is the commit-last guarantee: check the needs
@@ -118,6 +128,56 @@ print(n.group(1) if n else "")
 PY
 }
 [ "$(needs_of publish)" = "build-publish" ] && ok "publish needs build-publish" || bad "publish job does not need build-publish"
+python3 - "$workflow" << 'PY' && ok "publish job has no if: override, so needs gates it" || bad "publish job overrides the needs gate"
+import re, sys
+text = open(sys.argv[1]).read()
+m = re.search(r"^  publish:\n(.*?)(?=^  [A-Za-z0-9_-]+:\n|\Z)", text, re.M | re.S)
+sys.exit(1 if (m and re.search(r"^\s+if:", m.group(1), re.M)) else 0)
+PY
 [ "$(needs_of commit)" = "publish" ] && ok "commit needs publish" || bad "commit job does not need publish"
+grep -q 'uses: ./.github/workflows/publish-cache.yml' "$workflow" &&
+  ok "publish calls the reusable cache deploy" || bad "publish job lost its cache deploy call"
+
+# Publish by declaration: full instantiation first, declared builds only,
+# and no classifier anywhere in the gate.
+inst_at=$(grep -n 'name: Instantiate Both Closures' "$workflow" | cut -d: -f1)
+decl_at=$(grep -n 'name: Build Declared Packages' "$workflow" | cut -d: -f1)
+[ -n "$inst_at" ] && [ -n "$decl_at" ] && [ "$inst_at" -lt "$decl_at" ] &&
+  ok "instantiation precedes declared builds" || bad "instantiation is not before declared builds"
+grep -q 'name: Build Both Closures' "$workflow" &&
+  bad "full closure build still in the workflow" || ok "no full closure build step"
+grep -q '#declaredPackages' "$workflow" &&
+  ok "declared build reads the declaredPackages output" || bad "declared build does not read declaredPackages"
+grep -q 'nix-store --realise' "$workflow" &&
+  ok "declared build realises derivations (nix build on a drv builds nothing)" || bad "declared build does not realise"
+grep -q 'collect-heavy.sh "$RUNNER_TEMP/declared-drvs" "$RUNNER_TEMP/root-drvs"' "$workflow" &&
+  ok "collect takes declared and root derivations" || bad "collect step arguments changed"
+grep -q 'classify-heavy' "$workflow" &&
+  bad "classifier still referenced by the workflow" || ok "classifier absent from the workflow"
+[ ! -f "$repo/.github/classify-heavy.sh" ] && [ ! -f "$repo/.github/test-classify-heavy.sh" ] &&
+  ok "classifier and its fixtures deleted" || bad "classifier files still exist"
+
+# Resource bounds: a runner that loses comms mid-build (2026-12-25) keeps
+# no log at all, so the disk reclaim and the nix caps stay pinned here.
+grep -q 'name: Free Runner Disk Space' "$workflow" &&
+  ok "runner disk is reclaimed before the build" ||
+  bad "Free Runner Disk Space step missing"
+free_at=$(grep -n 'name: Free Runner Disk Space' "$workflow" | cut -d: -f1)
+nix_at=$(grep -n 'name: Install Nix' "$workflow" | cut -d: -f1)
+[ -n "$free_at" ] && [ -n "$nix_at" ] && [ "$free_at" -lt "$nix_at" ] &&
+  ok "disk reclaim runs before Install Nix" ||
+  bad "disk reclaim is not before Install Nix"
+grep -Eq '^\s+max-jobs = 2$' "$workflow" &&
+  ok "nix local build jobs capped at 2" ||
+  bad "nix max-jobs cap missing"
+grep -Eq '^\s+cores = 2$' "$workflow" &&
+  ok "nix cores per job capped at 2" ||
+  bad "nix cores cap missing"
+
+# The old three daily workflows are gone: one schedule owns the rotation.
+for old in check-kernel-update check-banner-versions compile-kernel; do
+  [ ! -f "$repo/.github/workflows/$old.yml" ] &&
+    ok "$old.yml retired" || bad "$old.yml still exists"
+done
 
 exit "$fail"

@@ -10,7 +10,7 @@
 let
   screenpad = import ../screenpad/default.nix { inherit lib pkgs hostConfig; };
 
-  # Screenpad output forced off here; geometry-only host block (ADR 0014).
+  # Screenpad output forced off here; geometry-only host block (ADR 0015).
   outputs =
     hostConfig.niri.outputs
     // lib.optionalAttrs screenpad.enabled {

@@ -1,0 +1,13 @@
+# Publish by declaration: the daily run builds and publishes only declared packages
+
+Supersedes the full-build and build-log decisions of [0013](0013-one-daily-ci-workflow-commit-last.md); its commit-last ordering and two-release retention stand, as do the forward-only kernel relock, the kernel config check, and the banner step.
+
+The daily run used to build both full closures and decide published paths by scanning build logs for compiler evidence. Two runs died inside that build with the runner lost, and the scan re-derived a fact the configuration already knows. Now one declaration at the package definition site decides both: the flake's `declaredPackages` output lists, per host, the kernel and nvidia driver the host selected and every package marked `passthru.declaredForCache` where it is defined (`lib/mkHost.nix` aggregates). The run instantiates every derivation in both closures (a dry run, so a lock that does not evaluate still fails red), builds only the declared derivations, and publishes their closure paths that were built locally, that neither cache.nixos.org nor the signed cache serves, and that are not fixed-output downloads, buildenv wrappers or generated config. A declared derivation in no closure fails the run before anything publishes. The build-log classifier and its fixtures are deleted; a local build log existing is the whole proof a path was built on CI.
+
+Bootstrap declared set, from configuration knowledge: the tuned kernel, the out-of-tree nvidia module, voxtype (the fork build in `apps/voxtype.nix`), t3code (`pkgs/t3code`), and wallpaper-guardian (declared at its reference site in `apps/wallpaper.nix`; the definition lives in the submodule). Deliberate exceptions, reconciled at bootstrap: zen-browser, discord-phoenix and the minecraft-bedrock server are downloads CI would only fetch; awww substitutes from cache.nixos.org; screenpad is scripts. First declared runs' built closures are the continuing reconciliation: an omitted heavy package shows up as a local build on the laptop and gets declared in the same edit that next touches it.
+
+## Consequences
+
+- A lock whose undeclared packages evaluate but do not build can now commit and fail on the laptop first. That risk is accepted: no full build, no audit, no weekly backstop, because the runner could not survive them.
+- Adding a heavy package forces one publish-or-not decision in the defining edit; the build list and publish list cannot drift apart because they are the same list.
+- The daily run finishes in declared-build time instead of full-closure time, and CI stops spending it re-deriving publishing intent from logs.

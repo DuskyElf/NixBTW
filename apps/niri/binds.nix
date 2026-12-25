@@ -1,4 +1,4 @@
-# Every keybind; screenpad binds only when the host declares a panel (ADR 0014).
+# Every keybind; screenpad binds only when the host declares a panel (ADR 0015).
 {
   config,
   hostConfig,

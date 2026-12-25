@@ -1,6 +1,6 @@
 # Root keybind helper, store-pinned into the only path sudo matches (ADR 0010);
 # edits to apps/power/power.sh reach root only on the next rebuild. Screenpad is
-# a short direct write here, never through the service (ADR 0014).
+# a short direct write here, never through the service (ADR 0015).
 {
   lib,
   pkgs,
@@ -23,7 +23,7 @@ let
       pkgs.systemd
       pkgs.util-linux
     ];
-    # Screenpad device/values baked in (ADR 0014): the NOPASSWD rule allows any
+    # Screenpad device/values baked in (ADR 0015): the NOPASSWD rule allows any
     # arguments, so a device argument could blank any backlight or poke any PCI
     # device. Root writes the status file 0644 for the Quickshell pill to read.
     text = ''

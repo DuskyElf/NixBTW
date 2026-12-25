@@ -1,5 +1,5 @@
 # Live-links hm-switch.sh from this checkout, so edits need no rebuild; only
-# daily-update hosts need it. Generation/activated semantics: ADR 0014.
+# daily-update hosts need it. Generation/activated semantics: ADR 0015.
 {
   config,
   hostConfig,

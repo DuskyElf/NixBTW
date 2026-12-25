@@ -1,4 +1,4 @@
-# The one screenpad definition (ADR 0014): a plain function over host data,
+# The one screenpad definition (ADR 0015): a plain function over host data,
 # consumed thinly by niri, the OSD, the root power helper and the boot unit.
 # bl_power 0 is lit, 4 is blanked (driver inverts ACPI), stated once here.
 {
@@ -34,7 +34,7 @@ let
   blankCommand = "${powerScript} ${lib.concatStringsSep " " blank}";
 
   # A script, not a one-liner: the DP link needs time to train, so the first
-  # map can fail EINVAL while exiting 0; retry until really mapped (ADR 0014).
+  # map can fail EINVAL while exiting 0; retry until really mapped (ADR 0015).
   toggle =
     if !enabled then
       null
