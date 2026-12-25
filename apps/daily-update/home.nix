@@ -9,7 +9,6 @@
 {
   lib,
   hostConfig,
-  pkgs-unstable-frozen,
   ...
 }:
 let
@@ -32,10 +31,6 @@ let
     "${hostConfig.dotsDir}/apps/home-switch/hm-switch.sh"
     (flag daily.devshells "devshells")
     (flag daily.collect "collect")
-    # The host's dailyUpdate.pins, set in hosts/<name>/config.nix: only pins
-    # .tack/pins.toml declares can be named here.
-    "--pins"
-    (lib.concatStringsSep " " daily.pins)
   ]
   # A host whose kernel comes from its own CI names the substituter that has to
   # hold it before the switch; the alternative is compiling a kernel on the
@@ -51,14 +46,11 @@ let
   );
 in
 {
-  # tack is the pin mover the unit calls, and every tool there comes from the
-  # user manager's PATH, so it has to be installed rather than cobbled together
-  # from a store path.
-  home.packages = [ pkgs-unstable-frozen.tack ];
-
-  # One daily run. apps/daily-update/daily-update.sh pulls merged work, moves the
-  # floating pins, rebuilds the system and this configuration, pins the devshells
-  # the collection has to keep, and collects the user store.
+  # One daily run. apps/daily-update/daily-update.sh pulls merged work
+  # (pin moves and the lock commit land on main from the daily CI run),
+  # rebuilds the system and this configuration, pins the devshells the
+  # collection has to keep, and collects the user store. Apply-only: it
+  # never re-locks a pin and needs no GitHub token.
   # The marker it writes on exit wakes the root half of the collection
   # (apps/daily-update/system.nix). The pin had to run before the collection and
   # the collection after the switch; three timers used to encode that with clock

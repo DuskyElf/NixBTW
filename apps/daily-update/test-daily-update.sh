@@ -3,7 +3,7 @@
 #
 # The script runs in a fake tree. Its two sibling scripts (hm-switch and
 # projects) are stubs that check the environment they are handed and record
-# their call, and tack, nix-collect-garbage, git, sudo, curl, systemctl,
+# their call, and nix-collect-garbage, git, sudo, curl, systemctl,
 # notify-send, sleep and readlink are shims first in PATH. The sleep shim does nothing, so the 60-probe
 # network loop is free, and the collection shim refuses to run once the marker
 # exists, which is what proves the collection comes first. The sudo shim checks
@@ -12,8 +12,8 @@
 # notification daemon.
 #
 # Cases:
-#   1. happy path      pull, submodules, tack update, system switch,
-#                      home switch, devshell pin, collection
+#   1. happy path      pull, submodules, system switch, home switch,
+#                      devshell pin, collection (tack is never called)
 #   2. network wait    two failed probes, then an answer: the run proceeds
 #   3. no network      sixty failed probes: critical notify, no pull, no tack
 #                      call, the collection still runs, exit 1
@@ -27,7 +27,6 @@
 #   8. autostash       the pull exits 0 but leaves unmerged paths: no submodule
 #                      update, no switch, critical notify, exit 1
 #   9. submodules      fail to follow: no update, no switch, exit 1
-#  10. pin update fails tack update fails: no switches, collection still runs,
 #                      exit 1
 #  11. system switch   fails: critical notify, no home switch, collection still
 #                      runs, exit 1
@@ -45,13 +44,12 @@
 #  19. full flags      the unit's whole command line, including a custom home
 #                      switch path and a shorter pin list
 #  20. bad option      an unknown option exits 2 before touching anything
-#  21. empty pins      --pins "" exits 2 instead of updating every pin
+#  21. retired pins    --pins exits 2 as an unknown option
 #  22. switch collides the system switch fails with the generation already
 #                      moved (a hand run won the race): the run switches again
 #                      and carries on to home instead of reporting a failure
 #  23. switch fails twice the retry runs and fails too: reported, home skipped
-#  24. gh token        tack sees the logged-in account's token, and none when
-#                      gh is logged out
+#  24. no pin mover    the run never calls tack and needs no gh token
 #  25. self update     the pull rewrites this script: the run hands over to the
 #                      new copy as a child, whose new line runs, and finishes
 #                      there. Last, because it rewrites the copy under test.
@@ -104,34 +102,10 @@ chmod +x "$tree/apps/home-switch/hm-switch.sh" \
 
 cat >"$bin/tack" <<'SHIM'
 #!/usr/bin/env bash
-set -euo pipefail
-[ "${1:-}" = update ] || { echo "bad tack arguments: $*" >&2; exit 4; }
-shift
-[ "$#" -gt 0 ] || { echo "tack update with no pins" >&2; exit 4; }
-# The pins are the checkout's, so the update has to run there.
-[ "$PWD" = "$T_TREE" ] || {
-  echo "tack update ran in $PWD, wanted $T_TREE" >&2
-  exit 4
-}
-[ "$*" = "$T_PINS" ] || {
-  echo "tack update $*, wanted $T_PINS" >&2
-  exit 4
-}
-# The script hands tack a gh token when gh has one, and nothing when it does not.
-[ "${GH_TOKEN:-}" = "${T_GH_TOKEN:-}" ] || {
-  echo "tack saw GH_TOKEN=${GH_TOKEN:-unset}, wanted ${T_GH_TOKEN:-unset}" >&2
-  exit 4
-}
-printf 'tack update %s\n' "$*" >> "$T_CALLS"
-exit "${T_TACK:-0}"
-SHIM
-# A gh that answers like a logged-out account unless the case sets a token, so
-# both branches of the script's token handoff are exercised.
-cat >"$bin/gh" <<'SHIM'
-#!/usr/bin/env bash
-[ "${1:-}" = "auth" ] && [ "${2:-}" = "token" ] || exit 4
-[ -n "${T_GH_TOKEN:-}" ] || exit 1
-printf '%s\n' "$T_GH_TOKEN"
+# Tripwire: the laptop run is apply-only and must never re-lock a pin.
+printf 'tack called: %s\n' "$*" >> "$T_CALLS"
+echo "tack must not run in the laptop daily update" >&2
+exit 4
 SHIM
 cat >"$bin/nix-collect-garbage" <<'SHIM'
 #!/usr/bin/env bash
@@ -357,9 +331,7 @@ export T_UNMERGED="$work/unmerged" T_GITDIR="$gitdir" T_HEAD=$'abc1234\n'
 export T_SWITCH_HELPER="$switch_helper" T_CALLS="$work/calls" T_NOTIFY="$work/notify"
 export T_ACTIVE_STATES="$work/active-states" T_ACTIVE_CALLS="$work/active-calls"
 export T_CURL_COUNT="$work/curl-count"
-# The laptop's dailyUpdate.pins, which is what a hand run's default has to be.
-laptop_pins="nixpkgs-stable nixpkgs-unstable-small-daily zen-browser nixpkgs-kernel-update"
-export T_PINS="$laptop_pins"
+# Apply-only: no pin list reaches the script any more. CI moves the pins.
 
 reset() {
   : >"$T_CALLS"
@@ -367,7 +339,7 @@ reset() {
   rm -f "$T_CURL_COUNT" "$T_PULL_APPLIED" "$T_UNMERGED"
   rm -rf "$home/.local/state" "$gitdir"
   mkdir -p "$home" "$gitdir"
-  export T_TACK=0 T_SWITCH=0 T_SYSTEM_SWITCH=0 T_PIN=0 T_GC=0
+  export T_SWITCH=0 T_SYSTEM_SWITCH=0 T_PIN=0 T_GC=0
   export T_FETCH=0 T_SUBMODULE=0 T_PULL=1 T_SELF_UPDATE=0
   export T_CURL_FAILS=0 T_CURRENT_SYSTEM="$work/current-system"
   # A fake generation, so a case never reads the real one and a real switch
@@ -376,7 +348,6 @@ reset() {
   rm -f "$T_CURRENT_SYSTEM.second" "$T_CURRENT_SYSTEM.moved"
   : >"$T_ACTIVE_STATES"
   : >"$T_ACTIVE_CALLS"
-  export T_PINS="$laptop_pins"
 }
 
 run() {
@@ -440,7 +411,6 @@ git rev-list"
 settled="$pull_full
 git submodule update"
 up_to_system="$settled
-tack update $laptop_pins
 sudo switch"
 home_calls="switch"
 tail_calls="projects pin
@@ -455,7 +425,7 @@ $home_calls
 $tail_calls"
 expect_notified "Update successful"
 expect_marker
-ok "pull, submodules, tack update, pin, both switches, devshell pin, collection, marker"
+ok "pull, submodules, both switches, devshell pin, collection, marker; tack never called"
 
 case="2 network wait"
 reset
@@ -489,7 +459,6 @@ git merge-base
 git pull
 git rebase abort
 git submodule update
-tack update $laptop_pins
 sudo switch
 $home_calls
 $tail_calls"
@@ -504,7 +473,6 @@ run
 expect_status 1
 expect_calls "git fetch
 git submodule update
-tack update $laptop_pins
 sudo switch
 $home_calls
 $tail_calls"
@@ -519,7 +487,6 @@ expect_status 0
 expect_calls "git fetch
 git merge-base
 git submodule update
-tack update $laptop_pins
 sudo switch
 $home_calls
 $tail_calls"
@@ -560,19 +527,6 @@ $tail_calls"
 expect_notified "Could not update the submodule checkouts"
 expect_marker
 ok "no update, no switch"
-
-case="10 pin update fails"
-reset
-export T_TACK=1
-run
-expect_status 1
-expect_calls "$settled
-tack update $laptop_pins
-$tail_calls"
-expect_notified "Failed to update pins"
-expect_not_notified "Update successful"
-expect_marker
-ok "skipped both switches, still collected"
 
 case="11 system switch fails"
 reset
@@ -661,7 +615,6 @@ reset
 run_with "$marker" "$switch_helper" --no-devshells --no-collect
 expect_status 0
 expect_calls "$settled
-tack update $laptop_pins
 sudo switch
 $home_calls"
 expect_notified "Update successful"
@@ -677,22 +630,18 @@ cat >"$other_switch" <<'STUB'
 printf 'other switch\n' >> "$T_CALLS"
 STUB
 chmod +x "$other_switch"
-export T_PINS="nixpkgs-stable neovimBTW"
 run_with "$marker" "$switch_helper" \
   --home-switch "$other_switch" \
-  --devshells --collect \
-  --pins "nixpkgs-stable neovimBTW"
-export T_PINS="$laptop_pins"
+  --devshells --collect
 expect_status 0
 expect_calls "$settled
-tack update nixpkgs-stable neovimBTW
 sudo switch
 other switch
 projects pin
 nix-collect-garbage"
 expect_notified "Update successful"
 expect_marker
-ok "ran the unit's whole command line, with its own switch and pin list"
+ok "ran the unit's whole command line, with its own switch"
 
 case="20 bad option"
 reset
@@ -703,14 +652,14 @@ expect_no_marker
 expect_output "unknown option"
 ok "refused the option before touching anything"
 
-case="21 empty pins"
+case="21 retired pins flag"
 reset
 run_with "$marker" "$switch_helper" --pins ""
 expect_status 2
 expect_calls ""
 expect_no_marker
-expect_output "at least one pin"
-ok "refused an empty pin list instead of updating every pin"
+expect_output "unknown option"
+ok "refused the retired --pins flag instead of re-locking pins"
 
 case="22 system switch collides"
 reset
@@ -751,15 +700,13 @@ expect_not_notified "Update successful"
 expect_marker
 ok "reported the second failure and skipped home, still pinned and collected"
 
-case="24 gh token"
+case="24 no pin mover"
 reset
-export T_GH_TOKEN=ghs_testtoken
 run
 expect_status 0
-grep -qx 'tack update '"$laptop_pins" "$T_CALLS" ||
-  fail "the token case never reached tack"
-unset T_GH_TOKEN
-ok "handed the gh token to tack, and nothing when gh was logged out"
+grep -q '^tack called' "$T_CALLS" && fail "tack ran in the laptop daily update"
+grep -qx 'tack update.*' "$T_CALLS" && fail "tack ran in the laptop daily update"
+ok "never called tack, so no pin update and no gh token lookup happened"
 
 # Last on purpose: the pull rewrites the copy of the script under test, so every
 # case after this one would run the modified file.
@@ -772,7 +719,6 @@ expect_calls "$pull_full
 git fetch
 git merge-base
 git submodule update
-tack update $laptop_pins
 sudo switch
 $home_calls
 $tail_calls
