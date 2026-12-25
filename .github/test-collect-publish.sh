@@ -94,6 +94,7 @@ case "\${1:-}" in
     [ "\$2" = sign ] || { echo "stub nix: unsupported store \$*" >&2; exit 1; }
     printf 'sign %s\n' "\${@:4}" >> "$work/calls" ;;
   copy)
+    printf 'copy %s\n' "$*" >> "$work/calls"
     dest=\${3#file://}; dest=\${dest%% *}
     for p in "\${@:3}"; do :; done
     for p in "\$@"; do
@@ -118,6 +119,16 @@ if [ "\$1 \$2" = "release list" ]; then
   exit 0
 fi
 if [ "\$1 \$2" = "release download" ]; then
+  # A --dir download (the prune carry) copies the seeded fixture release.
+  dir=
+  prev=
+  for a in "\$@"; do [ "\$prev" = --dir ] && dir=\$a; prev=\$a; done
+  if [ -n "\$dir" ]; then
+    tag=\$3
+    src="$work/carry-fixtures/\$tag"
+    [ -d "\$src" ] && cp "\$src"/* "\$dir/"
+    exit 0
+  fi
   # PACKAGED exists only when the test pre-seeded the release directory.
   [ -f "$work/packaged-fixture" ] || exit 1
   out=
@@ -138,6 +149,15 @@ got=$(cd "$work" && PATH="$bin:$PATH" CACHE_URL=https://example.invalid "$here/c
 if [ "$got" = "$rust" ]; then ok "collect publishes only the rust path"; else bad "collect got: $got"; fi
 
 # --- publish ---------------------------------------------------------------
+# Prune fixtures: the oldest daily release is the only copy of a carried
+# kernel path; the next holds only the rust path this run also publishes.
+carried=$store/eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee-kernel-7.3.11
+mkdir -p "$carried" "$work/carry-fixtures/daily-2026-12-20" "$work/carry-fixtures/daily-2026-12-21"
+printf '%s\n' "$carried" >"$work/carry-fixtures/daily-2026-12-20/PACKAGED"
+printf 'fake nar\n' >"$work/carry-fixtures/daily-2026-12-20/eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.nar.xz"
+{ printf 'URL: https://github.com/owner/repo/releases/download/daily-2026-12-20/eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.nar.xz\n'
+  printf 'Sig: kernel-cache-name:fake\n'; } >"$work/carry-fixtures/daily-2026-12-20/eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.narinfo"
+printf '%s\n' "$rust" >"$work/carry-fixtures/daily-2026-12-21/PACKAGED"
 printf '%s\n' "$rust" >"$work/heavy"
 (
   cd "$work"
@@ -147,6 +167,15 @@ printf '%s\n' "$rust" >"$work/heavy"
 ) || { bad "publish failed"; cat "$work/publish.log"; }
 
 grep -q '^sign ' "$work/calls" && ok "paths signed before copy" || bad "no sign call"
+sign_line=$(grep -n '^sign ' "$work/calls" | head -n1 | cut -d: -f1)
+copy_line=$(grep -n '^copy ' "$work/calls" | head -n1 | cut -d: -f1)
+[ -n "$sign_line" ] && [ -n "$copy_line" ] && [ "$sign_line" -lt "$copy_line" ] \
+  && ok "signing precedes copying" || bad "copy ran before signing (sign=$sign_line copy=$copy_line)"
+nar_up=$(grep -n 'release upload.*\.nar\.xz' "$work/calls" | head -n1 | cut -d: -f1)
+info_up=$(grep -n 'release upload.*\.narinfo' "$work/calls" | head -n1 | cut -d: -f1)
+packaged_up=$(grep -n 'release upload.*PACKAGED' "$work/calls" | tail -n1 | cut -d: -f1)
+[ -n "$nar_up" ] && [ -n "$info_up" ] && [ -n "$packaged_up" ] && [ "$nar_up" -lt "$packaged_up" ] && [ "$info_up" -lt "$packaged_up" ] \
+  && ok "nar and narinfo uploads precede the final PACKAGED" || bad "asset uploads missing or after PACKAGED (nar=$nar_up info=$info_up packaged=$packaged_up)"
 # PACKAGED uploaded after the nars and narinfos.
 last_upload=$(grep '^gh release upload' "$work/calls" | tail -n1)
 case $last_upload in *./PACKAGED*) ok "PACKAGED uploaded last" ;; *) bad "last upload is not PACKAGED: $last_upload" ;; esac
@@ -161,6 +190,33 @@ grep -q 'release delete daily-2026-12-22' "$work/calls" && bad "newest daily wro
 grep -q 'release delete daily-2026-12-23' "$work/calls" && bad "second-newest daily wrongly pruned" || ok "second-newest daily kept"
 grep -q 'release delete kernel-7.3.1' "$work/calls" && bad "kernel release pruned by daily prune" || ok "kernel releases untouched by daily prune"
 grep -q 'release delete daily-2026-12-25' "$work/calls" && bad "current release pruned" || ok "current release kept"
+grep -q "release upload daily-2026-12-25 ./carry-daily-2026-12-20/eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.nar.xz" "$work/calls" \
+  && ok "doomed release's unique path carried into the survivor" || bad "carried kernel path was not uploaded to the survivor"
+carry_line=$(grep -n 'carry-daily-2026-12-20' "$work/calls" | head -n1 | cut -d: -f1)
+delete_line=$(grep -n 'release delete daily-2026-12-20' "$work/calls" | head -n1 | cut -d: -f1)
+[ -n "$carry_line" ] && [ -n "$delete_line" ] && [ "$carry_line" -lt "$delete_line" ] \
+  && ok "carry happens before the delete" || bad "release deleted before its paths were carried"
+grep -qxF "$carried" "$work/PACKAGED" \
+  && ok "survivor manifest gained the carried path" || bad "survivor PACKAGED lacks the carried path"
+grep -qx "URL: https://github.com/owner/repo/releases/download/daily-2026-12-25/eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.nar.xz" \
+  "$work/carried-narinfos/eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.narinfo" \
+  && ok "carried narinfo points at the survivor release" || bad "carried narinfo URL not rewritten"
+
+# --- same-day rerun unions the manifest -------------------------------------
+# A second publish under a tag that already carries the kernel path must
+# write the union, not replace the manifest with only today's paths.
+: >"$work/calls"
+printf '%s\n' "$carried" >"$work/packaged-fixture"
+printf 'sign-baseline\n' >>"$work/calls"
+(
+  cd "$work"
+  PATH="$bin:$PATH" RELEASE_REPO=owner/repo CACHE_URL=https://example.invalid \
+    CACHE_KEY_NAME=kernel-cache-name NIX_SECRET_KEY=fake GH_TOKEN=fake \
+    "$here/publish-heavy.sh" daily-2026-12-25 "$work/heavy" >publish3.log 2>&1
+) || { bad "same-day publish failed"; cat "$work/publish3.log"; }
+grep -qxF "$carried" "$work/PACKAGED" && grep -qxF "$rust" "$work/PACKAGED" \
+  && ok "same-day manifest is the union of old and new paths" || bad "same-day PACKAGED is not the union: $(cat "$work/PACKAGED")"
+rm -f "$work/packaged-fixture"
 
 # --- reuse a complete release ----------------------------------------------
 printf '%s\n' "$rust" >"$work/packaged-fixture"

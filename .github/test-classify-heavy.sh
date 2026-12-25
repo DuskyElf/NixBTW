@@ -49,6 +49,27 @@ export CFLAGS="-march=x86-64-v3"
 @subst@ replaced in config.ini
 EOF
 
+check untraced-rust-compiling 0 <<'EOF'
+cargoBuildHook flags: --release
+   Compiling voxtype v1.3.2 (/nix/store/src/voxtype)
+    Finished release [optimized] target(s) in 4m 2s
+EOF
+
+check make-install-only 1 <<'EOF'
++ make install DESTDIR=/nix/store/out
+cp -r build/lib /nix/store/out/lib
+EOF
+
+check pnpm-install-only 1 <<'EOF'
++ pnpm install --frozen-lockfile
+Progress: resolved 412, downloaded 412, added 412
+EOF
+
+check compiler-in-prose 1 <<'EOF'
+echo gcc will be used by the next step
+not running gcc today
+EOF
+
 check bun-build 0 <<'EOF'
 + bun build src/index.ts --outdir dist
 EOF

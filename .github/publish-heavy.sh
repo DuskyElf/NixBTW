@@ -25,23 +25,77 @@ mapfile -t PATHS < <(grep . "$paths_file" 2>/dev/null || true)
 
 hash_of() { local h=${1##*/}; printf '%s' "${h%%-*}"; }
 
+# Releases hold only the paths that run published, so deleting a release can
+# delete the only surviving copy of a path both kept locks still need. Before
+# anything is pruned, every path in a doomed release that the survivor does
+# not already carry is copied into the survivor release (nar asset first,
+# rewritten narinfo, then the survivor manifest gains the path, uploaded
+# last). Carrying is what makes "keep the newest two" actually keep the
+# current and previous locks substitutable.
 prune() {
   gh release list --repo "$RELEASE_REPO" --limit 100 --json tagName \
     -q '.[] | select(.tagName | test("^daily-")) | .tagName' \
-    | sort -Vr | tail -n "+$((KEEP_DAILY + 1))" > ./prune-list
+    | sort -Vr > ./daily-releases
+  tail -n "+$((KEEP_DAILY + 1))" ./daily-releases | grep -vxF "$tag" > ./prune-list || true
+  [ -s ./prune-list ] || return 0
+
+  # The survivor is this run's release when it has a manifest; a run that
+  # published nothing today carries into the newest kept release instead.
+  survivor_tag=$tag
+  if [ ! -f ./PACKAGED ] && [ ! -f ./PACKAGED.published ]; then
+    survivor_tag=$(grep -vxF -f ./prune-list ./daily-releases | head -n1)
+  fi
+  [ -n "$survivor_tag" ] || { echo "no release survives to carry paths into" >&2; exit 1; }
+  survivor_manifest=./survivor-PACKAGED
+  if [ -f ./PACKAGED ]; then
+    cp ./PACKAGED "$survivor_manifest"
+  elif [ -f ./PACKAGED.published ] && [ "$survivor_tag" = "$tag" ]; then
+    cp ./PACKAGED.published "$survivor_manifest"
+  else
+    gh release download "$survivor_tag" --repo "$RELEASE_REPO" \
+      --pattern PACKAGED --output "$survivor_manifest" --clobber 2>/dev/null || : >"$survivor_manifest"
+  fi
+
+  gained=0
   while read -r old; do
     [ -n "$old" ] || continue
-    [ "$old" = "$tag" ] && continue
+    dir="./carry-$old"
+    rm -rf "$dir" && mkdir -p "$dir"
+    gh release download "$old" --repo "$RELEASE_REPO" \
+      --pattern PACKAGED --pattern '*.narinfo' --pattern '*.nar.xz' \
+      --dir "$dir" --clobber || { echo "could not download $old to carry its paths" >&2; exit 1; }
+    ASSET_BASE_SURVIVOR="https://github.com/$RELEASE_REPO/releases/download/$survivor_tag"
+    while read -r carried; do
+      [ -n "$carried" ] || continue
+      grep -qxF "$carried" "$survivor_manifest" && continue
+      h=$(hash_of "$carried")
+      narinfo="$dir/$h.narinfo"
+      [ -f "$narinfo" ] || { echo "$old carries no narinfo for $carried; refusing to prune its only copy" >&2; exit 1; }
+      nar=$(sed -n 's|^URL: .*\/||p' "$narinfo")
+      [ -f "$dir/$nar" ] || { echo "$old carries no asset $nar for $carried; refusing to prune its only copy" >&2; exit 1; }
+      mkdir -p ./carried-narinfos
+      sed "s|^URL: .*|URL: $ASSET_BASE_SURVIVOR/$nar|" "$narinfo" > "./carried-narinfos/$h.narinfo"
+      gh release upload "$survivor_tag" "$dir/$nar" --repo "$RELEASE_REPO" --clobber
+      gh release upload "$survivor_tag" "./carried-narinfos/$h.narinfo" --repo "$RELEASE_REPO" --clobber
+      printf '%s\n' "$carried" >> "$survivor_manifest"
+      gained=1
+      echo "carried $carried from $old into $survivor_tag"
+    done < "$dir/PACKAGED"
+  done < ./prune-list
+
+  if [ "$gained" = 1 ]; then
+    sort -u "$survivor_manifest" -o "$survivor_manifest"
+    cp "$survivor_manifest" ./PACKAGED
+    # The survivor manifest goes up last, after every asset it now names.
+    gh release upload "$survivor_tag" ./PACKAGED --repo "$RELEASE_REPO" --clobber
+  fi
+
+  while read -r old; do
+    [ -n "$old" ] || continue
     echo "pruning $old"
     gh release delete "$old" --repo "$RELEASE_REPO" --yes --cleanup-tag
   done < ./prune-list
 }
-
-if [ "${#PATHS[@]}" -eq 0 ]; then
-  echo "no heavy paths to publish"
-  prune
-  exit 0
-fi
 
 # A rerun whose PACKAGED manifest already covers every planned path uploads
 # nothing. A push failure after publishing leaves this release orphaned, and
@@ -99,7 +153,10 @@ gh release view "$tag" --repo "$RELEASE_REPO" >/dev/null 2>&1 \
        --notes "Nar assets for the signed cache at $CACHE_URL, mirrored as narinfos on gh-pages. Read by .github/workflows/daily.yml. Deleting this while a generation still runs these paths turns its rollback into a local build."
 gh release upload "$tag" "${nars[@]}" --repo "$RELEASE_REPO" --clobber
 gh release upload "$tag" ./narinfos/*.narinfo --repo "$RELEASE_REPO" --clobber
-printf '%s\n' "${PATHS[@]}" > ./PACKAGED
+# Union with any manifest this tag already carries: a second run the same
+# day adds paths, it does not replace the earlier ones.
+{ [ -f ./PACKAGED.published ] && cat ./PACKAGED.published; printf '%s\n' "${PATHS[@]}"; } \
+  | sort -u > ./PACKAGED
 # PACKAGED last: a half-finished upload never looks complete to the next run.
 gh release upload "$tag" ./PACKAGED --repo "$RELEASE_REPO" --clobber
 echo "uploaded ${#nars[@]} nars to $tag"
