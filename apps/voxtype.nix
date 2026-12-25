@@ -1,51 +1,14 @@
 # Voice-to-text on Mod+Space, transcribed by Parakeet through ONNX on the CPU.
+# Postponed 2026-12-21: service.enable is false and no unit carries a
+# WantedBy, so a switch starts nothing. Package and settings stay so
+# re-enabling is one switch back.
 #
-# The package is our nixpkgs fork build (DuskyElf/nixpkgs branch
-# voxtype-1.3.2-realtime, the voxtype-1.3.2-realtime pin) with
-# vulkanSupport. The fork package defaults onnxSupport to vulkanSupport,
-# so this build carries parakeet-load-dynamic, the ONNX backend the
-# cache-aware streaming pipeline runs on, plus the system onnxruntime it
-# loads. That default matters. gpu-vulkan alone carries only the parakeet
-# GGUF client, which is batch only and cannot stream. The upstream flake
-# pinned to the same v1.3.2 tag supplies the Home Manager module and the
-# Quickshell HUD tree.
+# The package is the voxtype-1.3.2-realtime fork pin with vulkanSupport.
+# The fork defaults onnxSupport to vulkanSupport, which carries the ONNX
+# streaming backend (parakeet-load-dynamic); gpu-vulkan alone is batch
+# only and cannot stream. Streaming replaced Whisper's sliding window,
+# which re-transcribed the whole buffer per tick.
 #
-# The unit starts at login independent of dGPU state. Parakeet runs on the
-# CPU through ONNX Runtime and does not need the card, and no power mode
-# starts or stops this unit.
-#
-# Postponed 2026-12-21 by owner instruction. The daemon stays down until
-# voxtype is maintained properly in nixpkgs and the CUDA work resumes
-# from there (item 59 plan). programs.voxtype.service.enable is false
-# and neither unit below carries a WantedBy, so a switch neither
-# enables nor starts anything, and the vocabulary path unit cannot
-# restart a daemon that is not running. The package, settings, and
-# Mod+Space bind stay configured so re-enabling is one switch back.
-#
-# Output is native realtime streaming. With parakeet.streaming on, voxtype
-# uses the parakeet-rs ParakeetUnified cache-aware pipeline and emits a
-# partial per chunk while recording. This replaces the Whisper sliding
-# window, which re-transcribed the whole buffer on every tick. The fork
-# still carries `streaming-silent-suffix.patch` for the stop path. Post-
-# process stays off: streaming cannot run a whole-transcript hook per
-# segment.
-#
-# Model: parakeet-unified-en-0.6b, English only, 2660 MB. It is the only
-# entry in the pinned catalog with both english_only and
-# streaming_compatible set. The v3 family is multilingual and not
-# streaming compatible. Home Manager provisions no parakeet model. Its
-# model.name is Whisper only, so the model name lives in
-# settings.parakeet.model and resolves to
-# ~/.local/share/voxtype/models/parakeet-unified-en-0.6b. The download is a
-# stage 2 step (`voxtype setup --download --model parakeet-unified-en-0.6b`).
-#
-# Vocabulary: dropped under Parakeet. Parakeet takes no initial prompt, so
-# the live list in ~/.config/voxtype/vocabulary.txt no longer reaches the
-# model. The sync machinery below stays for now, because config-sync.py
-# fails without an initial_prompt line and ExecStartPre runs it before
-# every start. It now re-renders an inert Whisper prompt. Removing the
-# machinery belongs with the niri panel bind that edits the list, which is
-# outside this file.
 {
   config,
   lib,
@@ -68,62 +31,8 @@ let
   osdVersion =
     (builtins.fromTOML (builtins.readFile "${inputs.voxtype.outPath}/Cargo.toml")).package.version;
 
-  # The seed list lives here and is used only when the live file is absent, so
-  # this is what a new install starts with; after that the list in
-  # ~/.config/voxtype/vocabulary.txt is the source of truth. Terms now feed
-  # only the inert initial_prompt kept for the sync render. Parakeet never
-  # reads them. See the header.
-  vocabulary = [
-    "NixOS"
-    "nixpkgs"
-    "Nix flakes"
-    "home-manager"
-    "niri"
-    "quickshell"
-    "neovim"
-    "neovimBTW"
-    "voxtype"
-    "wayland"
-    "systemd"
-    "DuskyElf"
-    "thatmagicalcat"
-    "github"
-    "asus"
-    "pi coding agent"
-    "zk"
-    "heartbeat.md"
-    "flake.nix"
-    "apalaka"
-  ];
   promptPrefix = "System context: ";
-  seedVocabulary = pkgs.writeText "voxtype-vocabulary.txt" (lib.concatLines vocabulary);
-
-  vocabularyFile = "${config.xdg.configHome}/voxtype/vocabulary.txt";
-  runtimeConfig = "${config.xdg.stateHome}/voxtype/config.toml";
-
-  # Home Manager renders settings.voxtype.settings into this store file. The
-  # sync script replaces its initial_prompt line with the live list.
   template = toString config.xdg.configFile."voxtype/config.toml".source;
-
-  # Python does the TOML escaping and the atomic replace; systemctl restarts
-  # the daemon only when the rendered bytes changed. --no-restart exists for
-  # the service's own ExecStartPre, where restarting would recurse.
-  syncConfig = pkgs.writeShellApplication {
-    name = "voxtype-config-sync";
-    runtimeInputs = [
-      pkgs.python3
-      pkgs.systemd
-    ];
-    text = ''
-      exec python3 ${./voxtype/config-sync.py} \
-        --template ${lib.escapeShellArg template} \
-        --vocabulary ${lib.escapeShellArg vocabularyFile} \
-        --output ${lib.escapeShellArg runtimeConfig} \
-        --prefix ${lib.escapeShellArg promptPrefix} \
-        --unit voxtype.service \
-        "$@"
-    '';
-  };
 in
 # The fork package and this input must name the same upstream release, so a
 # bump on either side is a real version move. Moving one without the other
@@ -137,12 +46,7 @@ assert lib.assertMsg (builtins.pathExists (osdQml + "/shell.qml")) (
 {
   imports = [ inputs.voxtype.homeManagerModules.default ];
 
-  # Settings are declarative: edit this file and run the home switch. The store
-  # symlink at ~/.config/voxtype/config.toml is only the template; the daemon
-  # reads the rendered copy in ~/.local/state, so `voxtype configure` or the
-  # OSD's engine picker (both write the template path) cannot change the
-  # running daemon. The vocabulary list still re-renders that copy through
-  # the sync script, but under Parakeet it changes nothing the model sees.
+  # The daemon reads the store template directly; the postponed live-sync render is gone.
   programs.voxtype = {
     enable = true;
     inherit package;
@@ -188,11 +92,8 @@ assert lib.assertMsg (builtins.pathExists (osdQml + "/shell.qml")) (
         on_demand_loading = false;
       };
 
-      # Inert under Parakeet. Kept only so config-sync.py can render the
-      # runtime copy in ExecStartPre. It requires exactly one
-      # initial_prompt line and fails loudly without one. The live
-      # vocabulary list still feeds this line, and Parakeet ignores it.
-      whisper.initial_prompt = promptPrefix + lib.concatStringsSep ", " vocabulary;
+      # Inert under Parakeet (no initial prompt); kept as the static prefix only.
+      whisper.initial_prompt = promptPrefix;
 
       osd = {
         enabled = true;
@@ -238,8 +139,7 @@ assert lib.assertMsg (builtins.pathExists (osdQml + "/shell.qml")) (
   systemd.user.services.voxtype = {
     Unit = {
       # A switch only suggests a restart, and only for an active unit, so a
-      # stopped daemon stays stopped. ExecStartPre renders the new template
-      # into the live config before the next start.
+      # stopped daemon stays stopped.
       X-Restart-Triggers = [ template ];
     };
 
@@ -247,11 +147,7 @@ assert lib.assertMsg (builtins.pathExists (osdQml + "/shell.qml")) (
     # ExecStart wiring above survives untouched until it is switched
     # back on; without a WantedBy a switch enables and starts nothing.
 
-    Service.ExecStart = lib.mkForce "${package}/bin/voxtype --config ${runtimeConfig} daemon";
-    # Render before every start so the daemon never reads a stale copy after a
-    # nixpkgs bump moved the store template. No restart here: the unit is the
-    # one starting.
-    Service.ExecStartPre = "${lib.getExe syncConfig} --no-restart";
+    Service.ExecStart = lib.mkForce "${package}/bin/voxtype --config ${template} daemon";
 
     # The daemon spawns voxtype-osd -> voxtype-osd-quickshell -> qs. qs comes
     # from the quickshell package, and the QML tree is not in the nixpkgs
@@ -273,33 +169,4 @@ assert lib.assertMsg (builtins.pathExists (osdQml + "/shell.qml")) (
     ];
   };
 
-  # One write to the vocabulary list renders the config and restarts the
-  # daemon. The panel's write and an editor write both land here, so the list
-  # has one path to the daemon.
-  systemd.user.paths.voxtype-vocabulary = {
-    Unit.Description = "Watch the dictation vocabulary list";
-    Path.PathChanged = vocabularyFile;
-    # No WantedBy while postponed, for the same reason as the daemon
-    # unit above. A manually started path unit could still restart
-    # the daemon through the sync script, so leave it stopped too.
-  };
-
-  systemd.user.services.voxtype-vocabulary = {
-    Unit.Description = "Rebuild the voxtype config from the vocabulary list";
-    Service = {
-      Type = "oneshot";
-      ExecStart = lib.getExe syncConfig;
-    };
-  };
-
-  # Seed the live list once, before linkGeneration and the systemd reload,
-  # so the template render and the path unit never see a missing file. The
-  # panel writes this file, so it cannot be a store symlink.
-  home.activation.voxtypeVocabulary =
-    config.lib.dag.entryBetween [ "linkGeneration" ] [ "writeBoundary" ]
-      ''
-        if [ ! -e "${vocabularyFile}" ]; then
-          run install -D -m 0644 ${seedVocabulary} "${vocabularyFile}"
-        fi
-      '';
 }
