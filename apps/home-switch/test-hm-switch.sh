@@ -126,7 +126,19 @@ set -euo pipefail
 ln -sfn "$4" "$2"
 SHIM
 
-chmod +x "$bin/nix" "$bin/nix-env" "$bin/nix-instantiate"
+# The switch derives its home attribute from id/hostname; pin both so the
+# fixture attribute matches on any runner, not just the owner's laptop.
+cat > "$bin/id" << 'SHIM'
+#!/usr/bin/env bash
+printf 'duskyelf\n'
+SHIM
+
+cat > "$bin/hostname" << 'SHIM'
+#!/usr/bin/env bash
+printf 'asus\n'
+SHIM
+
+chmod +x "$bin/nix" "$bin/nix-env" "$bin/nix-instantiate" "$bin/id" "$bin/hostname"
 
 # Script arguments for the next run, so an env assignment can come first.
 ARGS=
