@@ -41,6 +41,9 @@
   # out keeps its locked rev, except nixpkgs-kernel-update, which CI always
   # names explicitly (forward-only), so leaving it out would not freeze it.
   dailyUpdate = {
+    # The kernel safety check is on: the daily run skips both switches until
+    # the signed cache serves this host's kernel, instead of compiling it.
+    kernelCache = (builtins.fromJSON (builtins.readFile ../../lib/kernel-cache.json)).url;
     devshells = true;
     graphicalSession = true;
     cores = 16;

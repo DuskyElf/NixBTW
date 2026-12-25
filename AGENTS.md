@@ -34,7 +34,7 @@ Dev shells are `nix-shell` reading `shell.nix`, never `nix develop .`: the flake
 
 A few paths are not obvious from the import list: `apps/niri/system.nix` needs the system helper while the rest of `apps/niri/` is a home module, `apps/tailscale.nix` is system because the tailnet service is system-wide, and a change to `flake.nix` or `lib/` reaches both the system and home configurations, so run the system half first.
 
-This host has custom kernel config that's heavily fine-tuned for the hardware. It's built on Github actions inside the one daily workflow: pins move, both closures build, heavy compilations publish to the signed cache, and only then does the lock commit land on main. Nothing is built locally in normal use; the code documents one exception, a kernel no cache holds yet (the laptop compiles it).
+This host has custom kernel config that's heavily fine-tuned for the hardware. It's built on Github actions inside the one daily workflow: pins move, both closures build, heavy compilations publish to the signed cache, and only then does the lock commit land on main. Nothing is built locally in normal use; the one exception is a kernel no cache holds yet, where the daily run skips the switch instead of compiling it.
 
 A host with no helper yet switches with `sudo nixos-rebuild switch --no-flake -f <dots>/nix/entry.nix -A nixos.<host>`, and activates home with `hm-switch.sh`; the plain `home-manager` CLI is also what runs `news` and `generations`, and `home-manager switch --rollback`.
 

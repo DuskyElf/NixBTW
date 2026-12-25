@@ -32,7 +32,8 @@ current that week.
 pins, builds both closures, publishes heavy compilations to the
 [signed cache](docs/adr/0013-one-daily-ci-workflow-commit-last.md), and only
 then commits the lock to main. The laptop run applies it and builds nothing.
-The one exception still compiling locally is a kernel no cache holds yet.
+The one exception is a kernel no cache holds yet, where the daily run
+skips the switch rather than compiling it here.
 
 **Pins with a tracked lock.** Channels mix by purpose, not by accident.
 [Tack](docs/adr/0013-one-daily-ci-workflow-commit-last.md) keeps the intent
