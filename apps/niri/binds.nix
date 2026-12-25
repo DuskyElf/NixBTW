@@ -1,12 +1,4 @@
-# Every keybind. The brightness, volume, screenpad, and temperature readouts
-# come from osd.nix, the wallpaper command from the wallpaper-guardian module,
-# and the power modes from power.sh through the one sudo path this machine
-# trusts.
-#
-# Binds that need a screenpad are added only when the host declares one, so a
-# laptop without that panel does not carry keys that quietly do nothing. The
-# screenpad app's contract owns the fragments, the output and device names, and
-# the one guard.
+# Every keybind; screenpad binds only when the host declares a panel (ADR 0014).
 {
   config,
   hostConfig,
@@ -84,9 +76,8 @@ in
       "Mod+T".action = spawn "foot";
       "Mod+O".action = spawn "fuzzel";
 
-      # niri has no key-release event, so one press starts the recording and
-      # the next stops it. Without the daemon (powersave, before the first
-      # Mod+9) the toggle fails silently through spawn, so say so.
+      # No key-release event: one press toggles. Without the daemon it fails
+      # silently through spawn, so say so.
       "Mod+Space" = {
         repeat = false;
         action =
@@ -94,9 +85,7 @@ in
             "voxtype record toggle || notify-send 'Dictation off' 'Press Mod+9 first'";
       };
 
-      # Edits the Whisper vocabulary list. The Quickshell panel writes
-      # ~/.config/voxtype/vocabulary.txt; voxtype-vocabulary.path re-renders
-      # the daemon config and restarts it, so no switch is needed.
+      # Panel writes the vocabulary file; its .path unit re-renders, no switch.
       "Mod+Shift+Space" = {
         repeat = false;
         action = spawn "quickshell" "ipc" "call" "vocab" "toggle";
@@ -107,24 +96,17 @@ in
         action = spawn "quickshell" "ipc" "call" "notifications" "toggle";
       };
 
-      # Mod+N is wallpaper cycling again. The notification history moved
-      # to its neighbour Mod+M, and expand-column kept Mod+Shift+M.
       "Mod+N" = {
         repeat = false;
         action = spawn "bash" "-c" "${lib.getExe wallpaperGuardian} next";
       };
 
-      # power.sh is the starter only: it writes the starting status record and
-      # queues power-mode@<mode>.service with --no-block (apps/power.nix), so
-      # the keybind returns at once and the switch runs under systemd with its
-      # timeout. Quickshell's power-mode pill reads the status file.
+      # Starter only: the switch runs under systemd, keybind returns at once.
       "Mod+8".action = spawn "bash" "-c" ("sudo ${hostConfig.powerScriptPath} powersave");
       "Mod+9".action = spawn "bash" "-c" ("sudo ${hostConfig.powerScriptPath} performance");
       "Mod+0".action = spawn "bash" "-c" ("sudo ${hostConfig.powerScriptPath} ultra-powersave");
 
-      # Each osd script changes the device and reports it in one run, so a
-      # notch costs one process instead of a shell plus a `quickshell ipc`
-      # binary (see osd.nix).
+      # One process per notch (see osd.nix).
       "XF86AudioMute" = {
         allow-when-locked = true;
         action = spawn (lib.getExe osd.volume) "mute";

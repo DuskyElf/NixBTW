@@ -1,14 +1,5 @@
-# The desktop policy: everything here assumes a monitor, a keyboard, a battery,
-# and a person sitting in front of it. It is a module a host opts into, so a
-# headless box does not get NetworkManager, bluetooth, or the desktop packages.
-# base/core.nix is the half every machine gets. Machine policy and a bare
-# `programs.<app>.enable` belong in these two files; the one exception is
-# programs.niri.enable, which sits with its config in apps/niri/system.nix.
-#
-# The root helpers (power.sh and the daily update's nixos-switch.sh), the
-# NOPASSWD rules, and the store-collection units moved to apps/power.nix and
-# apps/daily-update/system.nix: they belong to the app that uses them, and a
-# headless host runs the daily update too.
+# Desktop policy, opted into per host; headless boxes skip it. Root helpers
+# live with their apps (apps/power.nix, apps/daily-update/system.nix).
 {
   lib,
   pkgs,
@@ -18,8 +9,7 @@
 }:
 {
   config = {
-    # NetworkManager is the desktop radio/wifi stack; a server uses
-    # systemd-networkd and says so in its own system.nix.
+    # Servers use systemd-networkd instead, declared in their own system.nix.
     networking.networkmanager.enable = true;
 
     users.users.${hostConfig.user.name}.extraGroups = [
@@ -28,10 +18,7 @@
 
     console.useXkbConfig = true;
 
-    # Very bare bones setup for root, everything else is handled by
-    # home-manager. A package that needs config of its own belongs in apps/
-    # instead, so it stays findable by name. The core six are in
-    # base/core.nix and must not be repeated here.
+    # Core six are in base/core.nix; do not repeat them here.
     programs.zsh.enable = true;
     programs.gpu-screen-recorder.enable = true;
     programs.thunderbird.enable = true;
@@ -66,7 +53,7 @@
       NIXOS_OZONE_WL = "1"; # wayland support for some chromium applications
     };
 
-    # Read by the greeter and the tty, not by the stylix terminal config.
+    # For greeter/tty, not the stylix terminal config.
     fonts.packages = with pkgs; [
       nerd-fonts.jetbrains-mono
     ];
@@ -74,8 +61,7 @@
     services.blueman.enable = true;
     hardware.bluetooth.enable = true;
 
-    # For better battery life the laptop stops charging at a set percentage.
-    # A host without a battery skips the unit entirely.
+    # Battery hosts only.
     systemd.services.battery-threshold-control = lib.mkIf (hostConfig.hardware.battery != null) {
       script = ''
         echo "${toString hostConfig.hardware.battery.chargeLimit}" > /sys/class/power_supply/${hostConfig.hardware.battery.device}/charge_control_end_threshold

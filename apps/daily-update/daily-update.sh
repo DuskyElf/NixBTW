@@ -1,64 +1,10 @@
 #!/usr/bin/env bash
-# The one daily run: pull the merged work, rebuild the system and
-# home-manager, pin the devshells the collection has to keep, and collect
-# the store. Apply-only: the daily CI run moves the pins and commits the
-# lock it built, so this run never re-locks anything.
-#
-#   daily-update.sh [marker] [system-switch] [options]
-#                   the whole run; the `daily-update` user timer calls it
-#                   (apps/daily-update/home.nix) and a hand run with no options
-#                   is the laptop's full run.
-#                   The unit passes hostConfig.gcRequest and
-#                   hostConfig.systemSwitchPath so both halves of each pair read
-#                   one value; the fallbacks only keep a hand run working.
-#
-#   --devshells / --no-devshells     pin the project devshells (default: on;
-#                                    the laptop is the only host that sets it)
-#   --collect / --no-collect         collect this user's store and ask the system
-#                                    unit for root's (default: on)
-#   --home-switch <path>             home switch to run after the system one
-#                                    (default: <dots>/apps/home-switch/hm-switch.sh)
-#   --kernel-cache <url> / --no-kernel-cache
-#                                    substituter that must already serve this
-#                                    host's kernel (or a store that already has
-#                                    it), else the system *and home* switches
-#                                    are skipped: a host whose kernel CI builds
-#                                    passes it so a cache miss costs a day
-#                                    instead of a night of compiling
-#                                    (default: off)
-#
-# The unit passes every option explicitly, so what it does not pass is not part
-# of this machine's run. The defaults above are the laptop's full run, which is
-# what a hand run meant before the flags existed; a headless host's hand run
-# should copy its unit's command line.
-#
-# The system is rebuilt before home-manager. Both configurations read this
-# tree, and a change that spans them (a power.sh argument and its niri caller)
-# needs the new store copy installed before the home activation calls it: niri
-# calls /usr/local/sbin/power.sh, so a home-only switch would run the old store
-# copy with the new arguments.
-#
-# The user half of the collection cannot prune generations under
-# /nix/var/nix/profiles or /root, so the script writes a marker when it is
-# done and a system path unit (apps/daily-update/system.nix) collects root's
-# profiles. The marker is written on exit, including an interrupted one: a
-# system switch can restart the display manager and take this unit's cgroup with
-# it, and the collection must not depend on the update finishing. A run killed
-# with SIGTERM skips the user half and still writes the marker, so root's
-# collection happens that day even though the user store was never touched.
-#
-# The collection runs even when the update did not: generations age whether or
-# not a lock moved, so the day's collection must not depend on the network or
-# on a working switch. A failed update, pull, switch or collection exits
-# nonzero and notifies.
-#
-# Every tool comes from the login PATH the user manager hands a unit; nix,
-# nix-collect-garbage, git, sudo, curl, systemctl and notify-send all live there. The
-# inline unit this replaces relied on the same PATH for its bare nix and git.
-#
-# When the machine disagrees with this repo, suspect this run's drift first, not
-# a local edit. The pins move only in CI now, so a hand-moved pin reaches this
-# machine only after the daily run commits it.
+# The one daily run: pull merged work, rebuild system then home, pin devshells, collect the store.
+# Apply-only: CI moves pins and commits the lock, so this run never re-locks anything.
+# System before home: both read this tree, and niri calls the store copy of power.sh, so a home-only
+# switch would run the old copy with new arguments. The gc marker is written on every exit, even
+# SIGTERM, because a system switch can restart the display manager and take this unit's cgroup;
+# collection must not depend on the update finishing.
 set -euo pipefail
 
 # The handover below re-runs this file, so the arguments have to survive the
@@ -135,7 +81,7 @@ marker=${marker:-$HOME/.local/state/daily-update/gc-request}
 home_switch=${home_switch:-$dots/apps/home-switch/hm-switch.sh}
 
 log() { printf '%s %s\n' "$(date '+%F %T')" "$*"; }
-notify() { notify-send "$@" 2>/dev/null || true; }
+notify() { notify-send "$@" 2> /dev/null || true; }
 
 # The timer is Persistent, so a missed run starts at login, often before wifi
 # is up. Wait for a real answer instead of failing on the first DNS miss. Sixty
@@ -156,7 +102,7 @@ wait_for_network() {
 # that state.
 work_in_progress() {
   local dir
-  dir=$(git -C "$dots" rev-parse --absolute-git-dir 2>/dev/null) || return 1
+  dir=$(git -C "$dots" rev-parse --absolute-git-dir 2> /dev/null) || return 1
   [ -e "$dir/rebase-merge" ] || [ -e "$dir/rebase-apply" ] ||
     [ -e "$dir/MERGE_HEAD" ] || [ -e "$dir/CHERRY_PICK_HEAD" ]
 }
@@ -192,13 +138,13 @@ pull_merged() {
   if ! git -C "$dots" pull --quiet --rebase --autostash origin main; then
     # Only this pull could have started the rebase, since the probe above found
     # none, so the abort cannot be tearing down a human's resolution.
-    git -C "$dots" rebase --abort >/dev/null 2>&1 || true
+    git -C "$dots" rebase --abort > /dev/null 2>&1 || true
     return 1
   fi
   if [ -n "$(git -C "$dots" diff --name-only --diff-filter=U)" ]; then
     return 3
   fi
-  log "pulled $(git -C "$dots" rev-list --count "$before..origin/main" 2>/dev/null || echo 0) commit(s)"
+  log "pulled $(git -C "$dots" rev-list --count "$before..origin/main" 2> /dev/null || echo 0) commit(s)"
   return 0
 }
 
@@ -224,7 +170,7 @@ switch_system() {
   # A unit that exists but is not yet `active` still owns the colliding name,
   # so every live state counts as in flight.
   while [ "$waited" -lt 180 ]; do
-    case $(systemctl show -p ActiveState --value "$unit" 2>/dev/null) in
+    case $(systemctl show -p ActiveState --value "$unit" 2> /dev/null) in
       active | activating | reloading | deactivating | refreshing) ;;
       *) break ;;
     esac
@@ -261,9 +207,9 @@ kernel_substitutable() {
   local out
   out=$(nix-instantiate --eval --strict --raw \
     -A "nixos.$(hostname -s).config.boot.kernelPackages.kernel.outPath" \
-    "$dots/nix/entry.nix" 2>/dev/null) || return 2
-  nix path-info "$out" >/dev/null 2>&1 ||
-    nix path-info --store "$kernel_cache" "$out" >/dev/null 2>&1
+    "$dots/nix/entry.nix" 2> /dev/null) || return 2
+  nix path-info "$out" > /dev/null 2>&1 ||
+    nix path-info --store "$kernel_cache" "$out" > /dev/null 2>&1
 }
 
 # The root collection is triggered by a file, not by a clean exit. Writing it
@@ -273,8 +219,8 @@ kernel_substitutable() {
 # collect has no root half to ask for.
 write_marker() {
   [ "$collect" -eq 1 ] || return 0
-  mkdir -p -- "$(dirname -- "$marker")" 2>/dev/null || true
-  date -Is >"$marker" 2>/dev/null || true
+  mkdir -p -- "$(dirname -- "$marker")" 2> /dev/null || true
+  date -Is > "$marker" 2> /dev/null || true
   log "asked the system unit to collect root's profiles"
 }
 trap write_marker EXIT

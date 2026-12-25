@@ -1,9 +1,4 @@
-# This machine's identity, as data. The schema is lib/host.nix; base/ and apps/
-# read the result as `hostConfig`. A second laptop gets its own file here and a
-# hosts/<name>/default.nix that lists it, not a copy of hosts/asus/system.nix.
-#
-# Hardware that needs a driver, a kernel flag, or a boot service stays in
-# system.nix beside that work. Only the values other modules read live here.
+# Identity as data (schema lib/host.nix); driver/kernel work stays in system.nix.
 {
   hostName = "asus";
   timeZone = "Asia/Kolkata";
@@ -15,7 +10,7 @@
 
   locale = {
     default = "en_US.UTF-8";
-    # Regional formats (dates, numbers, paper) for India, strings still English.
+    # Indian regional formats, English strings.
     extra = "en_IN";
   };
 
@@ -31,24 +26,18 @@
     };
   };
 
-  # The t3code app runs as this user and publishes its server on 3773 with
-  # `tailscale serve`, so this account operates tailscaled.
+  # t3code serves on 3773 via tailscale serve, so this account operates it.
   tailscale.operator = true;
 
-  # The laptop runs the whole daily update: the devshell pin and the store
-  # collection, tied to the desktop session. The daily CI run moves these
-  # pins and commits the lock; the laptop run only applies it. A pin left
-  # out keeps its locked rev, except nixpkgs-kernel-update, which CI always
-  # names explicitly (forward-only), so leaving it out would not freeze it.
+  # CI moves these pins and commits the lock; the laptop only applies it.
+  # Unlisted pins keep their rev, except nixpkgs-kernel-update (forward-only).
   dailyUpdate = {
-    # The kernel safety check is on: the daily run skips both switches until
-    # the signed cache serves this host's kernel, instead of compiling it.
+    # Daily run skips switches until the cache serves this kernel.
     kernelCache = (builtins.fromJSON (builtins.readFile ../../lib/kernel-cache.json)).url;
     devshells = true;
     graphicalSession = true;
     cores = 16;
-    # Submodule pins are path: pins, so a bumped submodule needs no pin move.
-    # The kernel pin is here so the daily CI run moves it (forward-only).
+    # Kernel pin listed so CI moves it forward-only.
     pins = [
       "nixpkgs-stable"
       "nixpkgs-unstable-small-daily"
@@ -57,10 +46,7 @@
     ];
   };
 
-  # Panels: the OLED is 3840x2160 at 2.5, the screenpad sits below it. The y
-  # offset is where the primary's scaled height ends (2160 / 2.5 = 864); moving
-  # the scale without it leaves a gap. Coordinates are physical, so y=864 on the
-  # primary's scale means the screenpad starts there.
+  # y=864 is the primary's scaled height (2160/2.5); move scale and it together.
   niri = {
     outputs = {
       "eDP-1" = {
@@ -77,9 +63,7 @@
       };
 
       "DP-2" = {
-        # The screenpad. apps/screenpad forces this output unmapped whenever the
-        # host declares the panel, so only geometry lives here. Mod+1 runs
-        # screenpad-toggle, which powers the panel and maps this output.
+        # Screenpad: geometry only; apps/screenpad forces it unmapped.
         mode = {
           width = 3840;
           height = 1100;
@@ -92,11 +76,10 @@
       };
     };
 
-    # i915 rejects the panel's modifiers and niri then fails to modeset.
+    # i915 rejects modifiers; niri fails to modeset without this.
     env.WLR_DRM_NO_MODIFIERS = "1";
 
-    # Draw on the iGPU only. The dGPU is a render node niri must not touch;
-    # powersave unbinds the nvidia driver, and its absence is not an error.
+    # iGPU only: powersave unbinds nvidia, whose absence is not an error.
     render = {
       primary = "/dev/dri/by-path/pci-0000:00:02.0-render";
       ignore = "/dev/dri/by-path/pci-0000:01:00.0-render";
@@ -116,8 +99,7 @@
       chargeLimit = 80;
     };
 
-    # RTX 2060, 6 GB: 16k context is what fits, and llm-lab warns when a
-    # powersave mode unbinds the dGPU.
+    # RTX 2060 6GB: 16k context is what fits.
     gpu = {
       cuda = true;
       contextLength = 16384;

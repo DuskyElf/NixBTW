@@ -1,15 +1,5 @@
-# Local LLM lab: ollama plus a bare bones Open WebUI chat. The CUDA build and
-# the context size come from the host's GPU; a host without one gets the plain
-# CPU build and no nvidia-smi probes.
-#
-# `llm-lab` starts both services. Pull any model after (`ollama pull ...`),
-# then chat at http://127.0.0.1:6969. Personas go in the per-chat
-# System Prompt box.
-#
-# `llm-lab status` shows services, endpoints, dGPU, and loaded models.
-# `llm-lab stop` shuts both down and frees VRAM and RAM.
-#
-# Nothing autostarts at login, so idle RAM and VRAM stay free.
+# Local LLM lab (llm-lab start|stop|status). Nothing autostarts at login, so
+# idle RAM/VRAM stay free; CUDA build/context come from the host's GPU.
 {
   config,
   hostConfig,
@@ -121,7 +111,7 @@ in
     acceleration = "cuda";
   };
 
-  # Stay off at login; llm-lab starts this when you want it.
+  # Off at login; llm-lab starts it.
   systemd.user.services.ollama.Install.WantedBy = lib.mkForce [ ];
 
   systemd.user.services.open-webui = {
@@ -139,13 +129,9 @@ in
         "DATA_DIR=${config.home.homeDirectory}/.local/share/open-webui/data"
         "WEBUI_URL=${webuiUrl}"
         "OLLAMA_BASE_URL=${ollamaUrl}"
-        # No login screen. Only applies to a fresh DATA_DIR. If WebUI ever
-        # complains it can't turn auth off, run `llm-lab stop`, wipe DATA_DIR,
-        # and start over.
+        # No login screen (fresh DATA_DIR only; wipe it if auth complains).
         "WEBUI_AUTH=False"
-        # Env always wins over the DB, so edits here stick.
         "ENABLE_PERSISTENT_CONFIG=False"
-        # No side LLM calls.
         "ENABLE_TITLE_GENERATION=False"
         "ENABLE_FOLLOW_UP_GENERATION=False"
         "ENABLE_TAGS_GENERATION=False"

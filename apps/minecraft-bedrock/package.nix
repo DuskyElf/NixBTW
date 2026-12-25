@@ -1,25 +1,7 @@
-# The official Minecraft Bedrock Dedicated Server from Mojang, repacked.
-# nixpkgs carries no Bedrock server (only the Java server and launchers),
-# so this package downloads Mojang's Linux zip and patches the binary.
-#
-# Bump the server: change `version` and `hash` below, together. The hash
-# is the sha256 of the zip. Prefetch it with:
-#
-#   nix-prefetch-url --type sha256 \
-#     https://www.minecraft.net/bedrockdedicatedserver/bin-linux/bedrock-server-<version>.zip
-#
-# The server version must match the phone game version or clients cannot
-# join, so check the version on the phone before bumping. The version
-# pinned here at build time is 1.26.71.1, the current stable Linux server
-# from Mojang (listed at Bedrock-OSS/BDS-Versions, fetched 2026-12-19).
-#
-# The binary finds its behaviour packs, resource packs and definitions
-# beside the working directory it runs in, and it refuses to start
-# without a server.properties there. The wrapper below links the packs
-# from the store into the working directory when they are absent. World
-# data (worlds/), server.properties and allowlist.json stay in the
-# working directory, never in the store. The NixOS module in system.nix
-# seeds the properties file from its options.
+# Mojang's Bedrock server repacked (nixpkgs has only the Java server).
+# Bump version+hash together (nix-prefetch-url the zip); the version must
+# match the phone game. Packs link from the store by the wrapper; world
+# data, server.properties and allowlist stay in the working directory.
 {
   lib,
   stdenvNoCC,
@@ -41,10 +23,8 @@ stdenvNoCC.mkDerivation {
   src = fetchurl {
     url = "https://www.minecraft.net/bedrockdedicatedserver/bin-linux/bedrock-server-${version}.zip";
     inherit hash;
-    # Mojang's server resets HTTP/2 streams (curl error 92 in the build
-    # log) and can stall a plain curl at zero bytes. HTTP/1.1 with a
-    # browser user agent downloads the zip cleanly, and the speed limit
-    # makes a stall fail in a minute instead of hanging the build.
+    # Mojang resets HTTP/2 streams and can stall plain curl at zero bytes;
+    # HTTP/1.1 plus a speed limit fails a stall in a minute.
     curlOptsList = [
       "--http1.1"
       "--user-agent"
@@ -56,8 +36,7 @@ stdenvNoCC.mkDerivation {
     ];
   };
 
-  # The zip holds the binary and data directories at its root, with no
-  # single top level folder for the generic unpacker to pick.
+  # No single top-level folder for the generic unpacker to pick.
   sourceRoot = ".";
 
   nativeBuildInputs = [
@@ -66,11 +45,7 @@ stdenvNoCC.mkDerivation {
     makeWrapper
   ];
 
-  # The binary needs only glibc plus libgcc_s (libdl, libm, libgcc_s,
-  # libpthread, libc, librt, per readelf -d on 1.26.71.1). stdenvNoCC
-  # supplies the glibc libraries, libgcc supplies libgcc_s.so.1, which
-  # autoPatchelfHook otherwise reports as not found. autoPatchelfHook
-  # patches the interpreter and rpath to these store paths.
+  # libgcc_s is the one library stdenvNoCC lacks and autoPatchelfHook needs.
   buildInputs = [ libgcc ];
   installPhase = ''
     runHook preInstall

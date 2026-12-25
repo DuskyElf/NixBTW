@@ -1,10 +1,5 @@
-# The idle chain: hypridle dims a screen that is already locked after a minute,
-# dims an idle one after two, and locks at three. break-timer is a 20 minute
-# nudge that warns, pauses media, and locks ten seconds later unless Mod+B skips
-# it; a skip or a wake from a dimmed screen restarts the timer, so the next
-# nudge is 20 minutes out.
-#
-# swaylock is what every path locks with, so its config lives here too.
+# Idle chain: dim locked at 1m, dim idle at 2m, lock at 3m; break-timer nudges
+# every 20m. swaylock config lives here as every path locks with it.
 {
   pkgs,
   brightness,
@@ -86,11 +81,8 @@ in
     Service = {
       Type = "oneshot";
       ExecStart = "${breakTimer}/bin/break-timer";
-      # dimIfLocked, dimOnIdle and resumeOnIdle stop this unit mid-run, and
-      # Mod+B does too. systemd kills it with SIGTERM, which is a deliberate
-      # stop, not a failure. SuccessExitStatus takes signal *names*: the
-      # numeric exit code 143 does not match signal 15. Real errors still
-      # exit non-zero and still fail the unit.
+      # Mid-run stops are SIGTERM, deliberate not failure. Names, not 143:
+      # numeric codes do not match signals here.
       SuccessExitStatus = [ "TERM" ];
     };
   };

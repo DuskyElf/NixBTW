@@ -1,13 +1,5 @@
-# The kernel this laptop runs, as an ordinary system module.
-#
-# The rule lives in ./stable-kernel.nix: the newest series that already has a
-# stable patch release. This module is the call that feeds it the pinned
-# release channel and decides how the result is configured. It sits in
-# hosts/asus because the choice is this machine's, not plumbing: a new host
-# gets plain nixpkgs defaults unless it imports a kernel module of its own.
-#
-# The signed cache the CI-built kernel is published to is declared in
-# system.nix.
+# This laptop's kernel (ADR 0005, 0007): selection in ./stable-kernel.nix,
+# configuration here; the signed cache is declared in system.nix.
 {
   lib,
   pkgs-kernel-update,
@@ -26,34 +18,19 @@ in
     kernel.override {
       ignoreConfigErrors = true;
 
-      # Start with an all-no config.  It is slightly easiler to pull together
-      # enough options to get this running than to whittle down the defaults.
-      # However, it is still a lot and you may miss some that are more important
-      # than what you gain by starting from a clean slate.
-      # defconfig = "ARCH=x86_64 allnoconfig";
     }
   );
-  # Editing this config produces a kernel no cache holds. CI builds and
-  # publishes it to the signed cache this machine trusts
-  # (.github/workflows/daily.yml), so the next switch substitutes
-  # instead of compiling here; a run takes roughly two hours. LTO is
-  # unavailable, not disabled: the clang LTO knobs cannot be forced on a
-  # GCC build.
+  # Editing this produces a kernel no cache holds until CI publishes it
+  # (ADR 0006); a local build takes roughly two hours.
   boot.kernelPatches = [
     {
       name = "skylake-march";
       patch = ./skylake-march.patch;
       structuredExtraConfig = with lib.kernel; {
-        # Do NOT use X86_NATIVE_CPU. It sniffs the *build* host's CPU at
-        # compile time, so a kernel built on GitHub Actions (AMD runner)
-        # would differ from one built on this laptop while sharing the
-        # same store path. That silently poisons the binary cache and
-        # forces local rebuilds. The -march=skylake tuning lives in
-        # skylake-march.patch instead: kernel 7.2 dropped the 64-bit
-        # family choice from Kconfig, so a fixed Makefile flag is the
-        # only deterministic way to keep the tuning. It compiles
-        # identically anywhere and only ever runs on this laptop
-        # (i9-9980HK, Coffee Lake == skylake).
+        # Never X86_NATIVE_CPU: it sniffs the build host's CPU, so a CI-built
+        # kernel would differ from a local one at the same store path and
+        # poison the cache. The -march=skylake tuning is a fixed flag in
+        # skylake-march.patch instead (deterministic; runs only here).
         X86_NATIVE_CPU = lib.mkForce no;
         X86_INTEL_PSTATE = yes;
         PREEMPT = lib.mkForce yes;
@@ -68,78 +45,50 @@ in
         SCHED_MC = yes;
         SCHED_MC_PRIO = yes;
 
-        # TEO decides the idle state from the next timer event; menu uses
-        # interactivity heuristics and rates 20 against TEO's 19, so menu has
-        # to go for TEO to be the one that runs. CPU_IDLE only selects menu
-        # when TEO is off, so these two lines are the whole change.
+        # menu must be off for TEO to run; CPU_IDLE selects menu only when TEO is off.
         CPU_IDLE_GOV_TEO = yes;
         CPU_IDLE_GOV_MENU = no;
 
-        # 512 CPUs of per-CPU state in the image: nixpkgs' common-config pins
-        # NR_CPUS at 512 for x86. This part has 16 threads, so 32 keeps
-        # headroom and stays inside the 2..512 range x86 allows.
+        # nixpkgs pins 512; this part has 16 threads, so 32 keeps headroom.
         NR_CPUS = lib.mkForce (freeform "32");
 
-        # KFENCE samples the allocator every 100 ms for the life of the
-        # machine, which is a debug tax no shipping kernel pays.
+        # Debug tax paid every 100ms for the machine's life.
         KFENCE = lib.mkForce no;
 
-        # Soldered RAM, one socket, no memory hotplug and no damon consumer in
-        # sysfs. Turning hotplug off takes ZONE_DEVICE and DEVICE_PRIVATE with
-        # it; HMM_MIRROR is independent and stays. Nothing here does P2P DMA,
-        # and nvidia-peermem has no RDMA device to attach to.
+        # Soldered RAM, one socket: no hotplug, no DAMON consumer, no P2P DMA.
         MEMORY_HOTPLUG = lib.mkForce no;
         DAMON = lib.mkForce no;
 
-        # MODULE_DECOMPRESS is off, so kmod unpacks every modprobe in
-        # userspace; zstd does that several times faster than xz at a slightly
-        # worse ratio. That is boot and hotplug time, paid on every load.
+        # zstd decompresses several times faster than xz on every modprobe.
         MODULE_COMPRESS_XZ = lib.mkForce no;
         MODULE_COMPRESS_ZSTD = yes;
 
-        # Data symbols exist for livepatching and data-symbol kprobes only;
-        # bpftrace, perf and oops decoding still work without them.
+        # Only livepatching/data-symbol kprobes need these; perf still works.
         KALLSYMS_ALL = no;
 
-        # DEBUG_LIST walks and validates every list operation, and its own
-        # Kconfig points at LIST_HARDENED as the cheap half. LIST_HARDENED
-        # stays: BUG_ON_DATA_CORRUPTION selects it.
+        # Validates every list operation; LIST_HARDENED (selected elsewhere) stays.
         DEBUG_LIST = lib.mkForce no;
 
-        # Coffee Lake predates CET, so ENDBR decodes as a NOP and userspace
-        # can never claim a shadow stack. The cost is padding at every
-        # indirect target plus an objtool pass, and the build no longer
-        # selects the compiler's IBT capability probe.
+        # Coffee Lake predates CET: ENDBR is a NOP, userspace can never use it.
         X86_KERNEL_IBT = no;
         X86_USER_SHADOW_STACK = lib.mkForce no;
 
-        # systemd, bpftrace and nftables all reach for BPF; with the JIT
-        # always on there is no interpreter to fall back to.
+        # BPF users here need the JIT; no fallback interpreter is kept.
         BPF_JIT_ALWAYS_ON = lib.mkForce yes;
 
-        # The only link is an AX200. BBR holds throughput on paths that lose
-        # packets for reasons other than congestion, and DEFAULT_BBR needs the
-        # algorithm built in rather than modular. fq is a built-in for the same
-        # reason: the default_qdisc sysctl above runs before any module could
-        # autoload.
+        # BBR/fq built in, not modular: the default_qdisc sysctl runs before
+        # any module could autoload; BBR holds throughput on lossy paths.
         TCP_CONG_BBR = yes;
         DEFAULT_BBR = yes;
         DEFAULT_CUBIC = no;
         NET_SCH_FQ = yes;
 
-        # Hardware this laptop does not have. These are modules nothing can
-        # bind, so they cost build time, store size and cache space, never
-        # runtime. The audit behind that claim: the bound drivers are i915,
-        # nvidia, iwlwifi, snd_hda_intel, nvme, xhci, asus-nb-wmi, the I2C-HID
-        # touchpads and one USB webcam. Hidden children disappear with their
-        # parent and are not listed.
+        # Hardware this laptop lacks: unbindable modules costing only build,
+        # store and cache space. Bound here: i915, nvidia, iwlwifi,
+        # snd_hda_intel, nvme, xhci, asus-nb-wmi, I2C-HID touchpads, one webcam.
 
-        # Media: no tuner, capture card, camera sensor, radio or SDR. The
-        # MEDIA_*_SUPPORT type switches have no prompt while the filter is off
-        # (EXPERT is on), and a promptless bool is forced to its default, so
-        # the filter line is what makes the rest reachable. The webcam survives
-        # because MEDIA_CAMERA_SUPPORT and MEDIA_USB_SUPPORT in nixpkgs'
-        # config keep it reachable; CEC_CORE is sourced outside this subtree.
+        # No tuner/capture/radio/SDR. The filter line makes the promptless
+        # type switches reachable; nixpkgs keeps camera/USB support on.
         MEDIA_SUPPORT_FILTER = yes;
         MEDIA_DIGITAL_TV_SUPPORT = lib.mkForce no;
         MEDIA_ANALOG_TV_SUPPORT = lib.mkForce no;
@@ -149,17 +98,13 @@ in
         MEDIA_TEST_SUPPORT = no;
         MEDIA_PLATFORM_SUPPORT = no;
 
-        # Audio is snd_hda_intel on ALC295 plus Intel HDMI. The SOF/AVS/
-        # SoundWire stack loads and binds nothing here; snd/core, the HDA
-        # codecs and snd_usb_audio are untouched.
+        # SOF/AVS/SoundWire binds nothing here; HDA codecs untouched.
         SND_SOC = no;
 
         # No /sys/bus/iio device exists on this machine.
         IIO = no;
 
-        # Radios: WLAN_VENDOR_INTEL is the only one that has a device, there is
-        # no WWAN modem and no NFC controller. cfg80211, mac80211, bluetooth
-        # and iwlwifi stay.
+        # Only Intel WLAN exists here; no WWAN/NFC. cfg80211/iwlwifi stay.
         WLAN_VENDOR_ADMTEK = no;
         WLAN_VENDOR_ATH = no;
         WLAN_VENDOR_ATMEL = no;
@@ -182,11 +127,8 @@ in
         WWAN = no;
         NFC = no;
 
-        # GPUs that are not in this machine. i915, simpledrm, efifb, the DRM
-        # helpers and the out-of-tree nvidia module stay. Dropping DRM_AMDGPU
-        # also drops the promptless CEC_NOTIFIER it selects, so i915 loses its
-        # HDMI-CEC hook; CEC_CORE and dp-aux-cec are unaffected, and nothing
-        # on this laptop speaks CEC.
+        # GPUs not in this machine; i915/nvidia stay. Dropping AMDGPU also
+        # drops i915's HDMI-CEC hook; nothing here speaks CEC.
         DRM_AMDGPU = no;
         DRM_RADEON = no;
         DRM_NOUVEAU = no;

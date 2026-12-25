@@ -1,13 +1,5 @@
-# The flake-free entry point for the switch helpers.
-#
-# `import ./.tack` reads the pin lock straight off disk, so this file is
-# evaluated impurely against the working tree: uncommitted edits apply and
-# nothing is copied to the store. That is why there is no deploy wrapper.
-#
-#   nixos-rebuild switch --no-flake -f nix/entry.nix -A nixos.asus
-#   nix-instantiate nix/entry.nix -A 'home."duskyelf@asus".activationPackage'
-#
-# flake.nix exposes the same two sets for anything that asks with --flake.
+# Flake-free entry for the switch helpers (ADR 0003): evaluates the working
+# tree impurely, no store copy. flake.nix exposes the same sets for --flake.
 let
   pins = import ../.tack { };
   dotfiles = import ../lib { inputs = pins; };

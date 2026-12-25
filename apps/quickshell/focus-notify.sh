@@ -1,33 +1,19 @@
 #!/usr/bin/env bash
-# focus-notify.sh: focus the window a notification click refers to.
-#
-# Called from NotificationCenter.qml after the default action is invoked.
-# Quickshell's Action.invoke() only emits ActionInvoked on D-Bus with no
-# xdg-activation token (mako mints one from the click), so an app that
-# re-targets an existing window (a link opening in the browser, a chat client
-# activating itself) ends up urgent-or-background under niri instead of
-# focused. This restores the mako behaviour: the click jumps to the app.
-#
-# Order: an urgent window matching the sender first, then any urgent window
-# (covers a link opening in a window that is not the sender, e.g. the
-# browser on another workspace), then a window whose app_id matches the
-# desktop-entry hint, then appName matched against app_id. Anything else:
-# do nothing rather than steal focus. Always exits 0.
-#
-# The window list is polled for ~3s because a cold app takes seconds to
-# show its window. The any-urgent fallback runs only on the first pass so
-# an unrelated urgent that appears later cannot steal the click.
+# Focus the window a notification click refers to: Quickshell emits no xdg-activation token, so a
+# re-targeted window ends up urgent under niri instead of focused. Order: urgent sender, any urgent
+# (first pass only, so a late unrelated urgent cannot steal the click), then entry/app_id match.
+# Polled ~3s for a cold app; always exits 0 and does nothing rather than steal focus.
 set -u
 
 entry="${1:-}"
 app="${2:-}"
 
-command -v niri >/dev/null 2>&1 || exit 0
-command -v python3 >/dev/null 2>&1 || exit 0
+command -v niri > /dev/null 2>&1 || exit 0
+command -v python3 > /dev/null 2>&1 || exit 0
 
 first=1
 for _ in 1 2 3 4 5 6 7 8 9 10; do
-  windows="$(niri msg -j windows 2>/dev/null)" || exit 0
+  windows="$(niri msg -j windows 2> /dev/null)" || exit 0
 
   id="$(printf '%s' "$windows" | python3 -c '
 import json, sys
@@ -77,10 +63,10 @@ if m is None and app:
         m = pick(lambda w: norm(str(w.get("app_id") or "")) == n)
 if m is not None and m.get("id") is not None:
     print(m["id"])
-' "$entry" "$app" "$first" 2>/dev/null)" || exit 0
+' "$entry" "$app" "$first" 2> /dev/null)" || exit 0
 
   if [ -n "$id" ]; then
-    niri msg action focus-window --id "$id" >/dev/null 2>&1 || true
+    niri msg action focus-window --id "$id" > /dev/null 2>&1 || true
     exit 0
   fi
   first=0

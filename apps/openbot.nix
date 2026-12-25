@@ -1,15 +1,5 @@
-# OpenBot, a local-first multi-agent desktop workspace, from its own flake
-# (the openbot pin in .tack/pins.toml). Upstream ships no home-manager or
-# NixOS module, so the pin's openbot package is the install: it is the
-# flake's default and the package upstream documents for `nix profile
-# install`. On Linux that package is a buildFHSEnv around the release
-# AppImage, with the remote desktop runtime removed.
-#
-# No jail wrapping, matching the sunbird precedent this follows. The app
-# spawns the locally installed agent CLIs (Codex, Claude Code and friends)
-# with full host access by design, and writes that access and its own
-# state under the home directory, so a sandbox around the launcher would
-# only break the agents it exists to run.
+# OpenBot from its pin's package (no upstream module). Unjailed (ADR 0009):
+# it spawns agent CLIs with full host access by design; a jail breaks them.
 {
   config,
   inputs,
@@ -19,10 +9,8 @@
 let
   upstream = inputs.openbot.packages.${pkgs.stdenv.hostPlatform.system}.openbot;
 
-  # Electron only reports desktop notifications as supported when it can
-  # dlopen libnotify, which the upstream FHS env does not include. The
-  # wrapper puts it on the loader path, and bwrap passes the environment
-  # through to the app.
+  # Upstream FHS env lacks libnotify, without which Electron reports no
+  # desktop notifications; put it on the loader path.
   openbotPkg = pkgs.symlinkJoin {
     name = "openbot";
     paths = [ upstream ];
@@ -36,15 +24,9 @@ in
 {
   home.packages = [ openbotPkg ];
 
-  # At launch the app installs its own desktop entry into
-  # ~/.local/share/applications, pointing Exec at the extracted AppImage
-  # binary in the store. That binary cannot run on NixOS (dynamic linker
-  # stub, exit 127), and the local entry shadows the profile one, so
-  # launchers that read the local dir first, fuzzel included, fail
-  # silently while `openbot` in a terminal still works through the
-  # wrapper. The managed entry below lands in the same local dir as a
-  # read-only store link the app cannot rewrite, with Exec at the
-  # wrapper by absolute profile path.
+  # The app installs its own entry pointing at the raw AppImage binary,
+  # which cannot run on NixOS and shadows this one; force a read-only
+  # managed entry with Exec at the wrapper instead.
   xdg.dataFile."applications/openbot.desktop" = {
     force = true;
     text = ''

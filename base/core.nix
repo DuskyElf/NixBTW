@@ -1,9 +1,5 @@
-# What every machine in this repo gets: the account, the hostname, the time zone,
-# the nix daemon settings, and the handful of packages that are useful without a
-# desktop. Everything that assumes a screen, a battery, or a keyboard in front of
-# a person lives in base/workstation.nix, and a host lists that file only if it is
-# such a machine. The bootloader is per host too: it is hardware, and it lives in
-# hosts/<name>/system.nix.
+# Every machine: account, hostname, nix settings, desktop-free basics.
+# Screen/battery/human assumptions live in workstation.nix; bootloader per host.
 {
   lib,
   pkgs,
@@ -13,25 +9,17 @@
 {
   nixpkgs.config.allowUnfree = true;
 
-  # Stable's aggregator expects modules.cer from the kmodigest signing era,
-  # but the kernel-update rev builds with MODULE_SIG=no and ships no .cer
-  # files. system.modulesTree aggregates the kernel-update kernel with stable's
-  # aggregator, so the build fails with "cannot stat .../modules.cer". Tolerate
-  # a missing file: keep the merge for old signed kernels, skip it for new
-  # unsigned ones. One place for the whole system.
+  # Stable's aggregator needs modules.cer, which MODULE_SIG=no kernels lack;
+  # tolerate the missing file so the merge works for both.
   nixpkgs.overlays = [ (import ../lib/overlays/aggregate-modules.nix) ];
 
-  # The login account every machine has. Groups are policy, so they stay here;
-  # a host with a different login name changes only config.nix.
+  # Groups are policy, so they stay here; login name is host data.
   users.users.${hostConfig.user.name} = {
     isNormalUser = true;
     shell = pkgs.${hostConfig.user.shell};
     description = hostConfig.user.description;
-    # The system account and home-manager must agree; both read one value.
     home = hostConfig.user.home;
-    # A headless host has no login session to run the daily user timer, so its
-    # user manager starts at boot instead. The laptop leaves this off: its timer
-    # is part of the graphical session.
+    # Headless hosts have no session for the daily timer; linger starts at boot.
     linger = lib.mkIf hostConfig.dailyUpdate.linger true;
     extraGroups = [
       # No "input": that group reads /dev/input and could keylog the sudo
@@ -40,49 +28,31 @@
     ];
   };
 
-  # The bootloader is per host (hosts/<name>/system.nix): it is hardware.
-
-  # 26.11 removed scripted initrd entirely, so boot.initrd.systemd.enable
-  # no longer exists (setting it is an eval error). Systemd initrd is the
-  # only kind now.
-
-  # This host is x86_64 with no device tree. 26.11 defaults this from
-  # config.boot.kernelPackages.kernel.buildDTBs, which our tuned kernels
-  # (linuxPackagesFor over an override) do not carry, so the default fails
-  # eval. Pin it off instead of teaching every kernel the attr.
+  # Tuned kernels lack buildDTBs, so 26.11's default fails eval; pin off.
   hardware.deviceTree.enable = false;
 
   networking = {
     hostName = hostConfig.hostName;
-    # No LAN-facing services are declared here on purpose. Remote access goes
-    # over the tailnet instead. The local network, which IOT devices share, gets
-    # no port from this module. A host that needs a LAN service opens that one
-    # port where it declares the service.
+    # No LAN services here: remote access is tailnet-only. A host opens a LAN
+    # port where it declares that service.
     firewall.enable = true;
   };
 
-  # A fresh sudo timestamp from any authenticated command would let the login
-  # user run `sudo -n <anything>` for the timeout, which is exactly what the
-  # NOPASSWD helper rules are meant to avoid. Every host has one now, so the
-  # cache is off everywhere.
+  # Cache off: a fresh timestamp would let the login user run `sudo -n`
+  # anything for the window (ADR 0010).
   security.sudo.extraConfig = "Defaults timestamp_timeout=0";
 
   time.timeZone = hostConfig.timeZone;
   i18n.defaultLocale = hostConfig.locale.default;
 
-  # No channels on any host: nixpkgs comes from tack pins and the flake
-  # registry (`nixpkgs=flake:nixpkgs`). Leaving the channel stub enabled
-  # adds a dead `/nix/var/nix/profiles/per-user/root/channels` entry to
-  # NIX_PATH, which warns on every `nix-shell` run.
+  # Pin-based nixpkgs has no channels; the stub only warns on nix-shell.
   nix.channel.enable = false;
 
   nix.settings = {
-    # Trusted users can make the daemon run a post-build hook as root and
-    # disable the sandbox, so trust belongs to root only.
+    # Trusted users can run post-build hooks as root; trust is root-only.
     trusted-users = lib.mkForce [ "root" ];
 
-    # Caches every host can use. A host that publishes its own builds adds
-    # them, with the matching key, in its system.nix.
+    # Hosts publishing builds add theirs in their system.nix.
     substituters = [
       "https://cache.nixos.org"
       "https://cache.nixos-cuda.org"
@@ -98,8 +68,7 @@
     ];
   };
 
-  # Regional formats only (dates, numbers, paper); strings stay at the default
-  # locale. Null leaves every LC_* category alone.
+  # Regional formats only; strings stay at the default locale.
   i18n.extraLocaleSettings = lib.mkIf (hostConfig.locale.extra != null) {
     LC_ADDRESS = hostConfig.locale.extra;
     LC_IDENTIFICATION = hostConfig.locale.extra;
@@ -112,11 +81,7 @@
     LC_TIME = hostConfig.locale.extra;
   };
 
-  # Very bare bones setup for root, everything else is handled by
-  # home-manager. A package that needs config of its own belongs in apps/
-  # instead, so it stays findable by name. Only the core six are here; the
-  # desktop tools are in base/workstation.nix so a headless host does not
-  # install them.
+  # Bare root setup; configured packages belong in apps/ by name.
   environment.systemPackages = [
     pkgs.vim
     pkgs.git

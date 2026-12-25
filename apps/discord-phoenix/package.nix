@@ -1,20 +1,6 @@
-# Discord Phoenix, Discord's native Rust client, from Discord's own Linux
-# tarball. Upstream Sunbird ships no Nix packaging for Phoenix itself: the
-# sunbird flake (the pin in .tack/pins.toml) builds only its patcher and
-# plugins, and its Linux installer script downloads this same tarball into
-# ~/.local/opt. So this package fetches the tarball declaratively instead.
-#
-# The pin is upstream's: web/discord.json at the sunbird pin rev names the
-# build Sunbird supports, its URL and its SHA-256 (the hash of the .distro
-# file). Bump `version`, the URL and `hash` together.
-#
-# The .distro is a brotli-compressed tar holding one `files` tree, which
-# upstream's installer unpacks with `--strip-components=1 files`. The tree
-# keeps its layout under lib/ so bin/discord-phoenix's $ORIGIN/../lib
-# runpath still finds Discord's own libraries, and the wrapper in bin/
-# adds the store libraries below. Those are the DT_NEEDED of the main
-# binary and of CEF's libcef.so, plus the libraries libcef dlopens at
-# runtime (gtk3, GL/EGL, Vulkan, Wayland) that no DT_NEEDED names.
+# Discord Phoenix from Discord's tarball (Sunbird ships no packaging for it).
+# Version/URL/hash bump together from web/discord.json at the sunbird pin.
+# runtimeLibs include what libcef dlopens at runtime, beyond DT_NEEDED.
 {
   lib,
   stdenvNoCC,
@@ -121,9 +107,7 @@ stdenvNoCC.mkDerivation {
     makeWrapper $out/lib/discord-phoenix/bin/discord-phoenix $out/bin/discord-phoenix \
       --prefix LD_LIBRARY_PATH : ${lib.makeLibraryPath runtimeLibs}
 
-    # No desktop entry on purpose. A plain entry would start Phoenix
-    # without Sunbird and hit its select-users gate, so the only menu
-    # entries are Sunbird's own, which launch this binary with the loader.
+    # No desktop entry: a plain one would hit Phoenix's select-users gate.
 
     runHook postInstall
   '';
