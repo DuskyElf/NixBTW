@@ -38,7 +38,9 @@ The one exception still compiling locally is a kernel no cache holds yet.
 [Tack](docs/adr/0013-one-daily-ci-workflow-commit-last.md) keeps the intent
 in [pins.toml](.tack/pins.toml) and the resolved commits in the tracked
 [pins.lock.json](.tack/pins.lock.json), committed by the daily CI run, so a
-clone evaluates immediately.
+clone evaluates immediately. Clone recursively (or run
+`git submodule update --init --recursive`) first: the home configuration
+reads the `neovimBTW` and `wallpaper-guardian` submodule trees.
 
 | Track | Carries |
 |---|---|

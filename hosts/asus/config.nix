@@ -38,7 +38,8 @@
   # The laptop runs the whole daily update: the devshell pin and the store
   # collection, tied to the desktop session. The daily CI run moves these
   # pins and commits the lock; the laptop run only applies it. A pin left
-  # out keeps its locked rev.
+  # out keeps its locked rev, except nixpkgs-kernel-update, which CI always
+  # names explicitly (forward-only), so leaving it out would not freeze it.
   dailyUpdate = {
     devshells = true;
     graphicalSession = true;

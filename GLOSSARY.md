@@ -13,7 +13,7 @@ A dependency named in `.tack/pins.toml`, which states intent publicly in this re
 _Avoid_: Flake input for a tack pin outside the `inputs` access shape
 
 **Pin lock**:
-The generated `.tack/pins.lock.json` naming exact commits for the **Tack pins**. It is tracked in this repository and committed by the daily CI run after a successful build and publish, so a fresh clone evaluates immediately.
+The generated `.tack/pins.lock.json` naming exact commits for the **Tack pins**. It is tracked in this repository and committed by the daily CI run after a successful build and publish, so a fresh clone evaluates immediately once its submodules are initialized (`git submodule update --init --recursive`); the home configuration reads the path:-pinned submodule trees.
 _Avoid_: flake.lock
 
 **Pin track**:
@@ -21,7 +21,7 @@ How a **Tack pin** is allowed to move, on an axis separate from the daily run's 
 _Avoid_: Treating track and daily-list membership as the same fact
 
 **Daily pin**:
-A **Tack pin** named in a host's `dailyUpdate.pins`, moved by the daily CI run and committed to main with the lock it built. The laptop's daily run applies that commit and never re-locks a pin. A pin not named keeps its locked rev. "Floating pin" in comments means a pin whose ref can float under `tack update`, which is not quite the daily list.
+A **Tack pin** named in a host's `dailyUpdate.pins`, moved by the daily CI run and committed to main with the lock it built. The laptop's daily run applies that commit and never re-locks a pin. A pin not named keeps its locked rev, except `nixpkgs-kernel-update`, which the daily run always names explicitly (forward-only), so omitting it from a host's list does not freeze it. "Floating pin" in comments means a pin whose ref can float under `tack update`, which is not quite the daily list.
 _Avoid_: Floating pin, for the daily list as a whole
 
 **Frozen pin**:
