@@ -21,9 +21,39 @@ paths_file=${2:?usage: publish-heavy.sh <tag> <paths-file>}
 : "${CACHE_KEY_NAME:?CACHE_KEY_NAME is needed}"
 KEEP_DAILY=${KEEP_DAILY:-2}
 
-mapfile -t PATHS < <(grep . "$paths_file" 2>/dev/null || true)
+[ -f "$paths_file" ] || { echo "no paths file at $paths_file" >&2; exit 1; }
+mapfile -t PATHS < <(grep . "$paths_file" || true)
 
 hash_of() { local h=${1##*/}; printf '%s' "${h%%-*}"; }
+
+# The manifest for a release, fetched as one question. A complete release
+# answers with PACKAGED. A release that died mid-upload has narinfos but no
+# PACKAGED: seed the manifest from their StorePath lines so a rerun unions
+# instead of replacing and orphaning the earlier assets. A release that does
+# not exist answers empty. Anything else is a transport failure and exits:
+# treating it as empty would let a later write drop paths the release carries.
+MANIFEST_COMPLETE=0
+manifest_for_release() { # <tag> <out>
+  local tag=$1 out=$2 tmpdir
+  MANIFEST_COMPLETE=0
+  if gh release download "$tag" --repo "$RELEASE_REPO" \
+       --pattern PACKAGED --output "$out" --clobber 2>/dev/null; then
+    MANIFEST_COMPLETE=1
+    return 0
+  fi
+  if ! gh release view "$tag" --repo "$RELEASE_REPO" >/dev/null 2>&1; then
+    : >"$out"
+    return 0
+  fi
+  tmpdir=$(mktemp -d)
+  gh release download "$tag" --repo "$RELEASE_REPO" \
+    --pattern '*.narinfo' --dir "$tmpdir" --clobber 2>/dev/null || {
+      echo "could not download the narinfos of incomplete release $tag" >&2
+      rm -rf "$tmpdir"; exit 1; }
+  sed -n 's|^StorePath: ||p' "$tmpdir"/*.narinfo >"$out" 2>/dev/null || : >"$out"
+  sort -u "$out" -o "$out"
+  rm -rf "$tmpdir"
+}
 
 # Releases hold only the paths that run published, so deleting a release can
 # delete the only surviving copy of a path both kept locks still need. Before
@@ -34,16 +64,23 @@ hash_of() { local h=${1##*/}; printf '%s' "${h%%-*}"; }
 # current and previous locks substitutable.
 prune() {
   gh release list --repo "$RELEASE_REPO" --limit 100 --json tagName \
-    -q '.[] | select(.tagName | test("^daily-")) | .tagName' \
-    | sort -Vr > ./daily-releases
-  tail -n "+$((KEEP_DAILY + 1))" ./daily-releases | grep -vxF "$tag" > ./prune-list || true
+    -q '.[] | select(.tagName | test("^(daily-|kernel-)")) | .tagName' \
+    | sort -Vr > ./all-releases
+  # Each prefix keeps its own newest KEEP_DAILY: legacy kernel- releases
+  # retire under the same rule instead of being served forever.
+  : > ./prune-list
+  for prefix in daily- kernel-; do
+    grep "^$prefix" ./all-releases | tail -n "+$((KEEP_DAILY + 1))" >> ./prune-list || true
+  done
+  grep -vxF "$tag" ./prune-list > ./prune-list.tmp || true
+  mv ./prune-list.tmp ./prune-list
   [ -s ./prune-list ] || return 0
 
   # The survivor is this run's release when it has a manifest; a run that
   # published nothing today carries into the newest kept release instead.
   survivor_tag=$tag
   if [ ! -f ./PACKAGED ] && [ ! -f ./PACKAGED.published ]; then
-    survivor_tag=$(grep -vxF -f ./prune-list ./daily-releases | head -n1)
+    survivor_tag=$(grep '^daily-' ./all-releases | grep -vxF -f ./prune-list | head -n1)
   fi
   [ -n "$survivor_tag" ] || { echo "no release survives to carry paths into" >&2; exit 1; }
   survivor_manifest=./survivor-PACKAGED
@@ -52,8 +89,7 @@ prune() {
   elif [ -f ./PACKAGED.published ] && [ "$survivor_tag" = "$tag" ]; then
     cp ./PACKAGED.published "$survivor_manifest"
   else
-    gh release download "$survivor_tag" --repo "$RELEASE_REPO" \
-      --pattern PACKAGED --output "$survivor_manifest" --clobber 2>/dev/null || : >"$survivor_manifest"
+    manifest_for_release "$survivor_tag" "$survivor_manifest"
   fi
 
   gained=0
@@ -62,8 +98,16 @@ prune() {
     dir="./carry-$old"
     rm -rf "$dir" && mkdir -p "$dir"
     gh release download "$old" --repo "$RELEASE_REPO" \
-      --pattern PACKAGED --pattern '*.narinfo' --pattern '*.nar.xz' \
+      --pattern PACKAGED --dir "$dir" --clobber 2>/dev/null || true
+    gh release download "$old" --repo "$RELEASE_REPO" \
+      --pattern '*.narinfo' --pattern '*.nar.xz' \
       --dir "$dir" --clobber || { echo "could not download $old to carry its paths" >&2; exit 1; }
+    carried_manifest="$dir/PACKAGED"
+    if [ ! -f "$carried_manifest" ]; then
+      # An incomplete release: carry what its narinfos still name.
+      sed -n 's|^StorePath: ||p' "$dir"/*.narinfo | sort -u > "$dir/derived-PACKAGED" || true
+      carried_manifest="$dir/derived-PACKAGED"
+    fi
     ASSET_BASE_SURVIVOR="https://github.com/$RELEASE_REPO/releases/download/$survivor_tag"
     while read -r carried; do
       [ -n "$carried" ] || continue
@@ -80,7 +124,7 @@ prune() {
       printf '%s\n' "$carried" >> "$survivor_manifest"
       gained=1
       echo "carried $carried from $old into $survivor_tag"
-    done < "$dir/PACKAGED"
+    done < "$carried_manifest"
   done < ./prune-list
 
   if [ "$gained" = 1 ]; then
@@ -97,11 +141,17 @@ prune() {
   done < ./prune-list
 }
 
+if [ "${#PATHS[@]}" -eq 0 ]; then
+  echo "no heavy paths to publish"
+  prune
+  exit 0
+fi
+
 # A rerun whose PACKAGED manifest already covers every planned path uploads
 # nothing. A push failure after publishing leaves this release orphaned, and
 # the next run reuses it exactly here.
-if gh release download "$tag" --repo "$RELEASE_REPO" \
-     --pattern PACKAGED --output ./PACKAGED.published --clobber 2>/dev/null; then
+manifest_for_release "$tag" ./PACKAGED.published
+if [ "$MANIFEST_COMPLETE" = 1 ]; then
   missing=$(comm -23 <(sort "$paths_file") <(sort ./PACKAGED.published)) || {
     echo "could not compare against the published manifest" >&2; exit 1; }
   if [ -z "$missing" ]; then

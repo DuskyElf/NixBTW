@@ -32,6 +32,12 @@ check kernel-make 0 <<'EOF'
   CC      init/main.o
 EOF
 
+check kernel-module-cc 0 <<'EOF'
++ make -j 16 bzImage modules
+  CC [M]  /build/source/drivers/gpu/nv.o
+  LD [M]  /build/source/drivers/gpu/nvidia.o
+EOF
+
 check download-and-wrap 1 <<'EOF'
 + curl -fLo app.AppImage https://example.invalid/app
 installing app

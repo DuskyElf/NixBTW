@@ -115,7 +115,7 @@ set -euo pipefail
 printf 'gh %s\n' "\$*" >> "$work/calls"
 if [ "\$1 \$2" = "release list" ]; then
   # Real gh applies its -q filter before printing; the stub does the same.
-  printf '%s\n' daily-2026-12-20 daily-2026-12-21 daily-2026-12-22 daily-2026-12-23
+  printf '%s\n' daily-2026-12-20 daily-2026-12-21 daily-2026-12-22 daily-2026-12-23 kernel-7.3.0 kernel-7.3.1 kernel-7.3.2
   exit 0
 fi
 if [ "\$1 \$2" = "release download" ]; then
@@ -158,6 +158,8 @@ printf 'fake nar\n' >"$work/carry-fixtures/daily-2026-12-20/eeeeeeeeeeeeeeeeeeee
 { printf 'URL: https://github.com/owner/repo/releases/download/daily-2026-12-20/eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.nar.xz\n'
   printf 'Sig: kernel-cache-name:fake\n'; } >"$work/carry-fixtures/daily-2026-12-20/eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.narinfo"
 printf '%s\n' "$rust" >"$work/carry-fixtures/daily-2026-12-21/PACKAGED"
+mkdir -p "$work/carry-fixtures/kernel-7.3.0"
+: >"$work/carry-fixtures/kernel-7.3.0/PACKAGED"
 printf '%s\n' "$rust" >"$work/heavy"
 (
   cd "$work"
@@ -188,7 +190,9 @@ grep -q 'release delete daily-2026-12-20' "$work/calls" && grep -q 'release dele
   && ok "prune keeps newest two daily releases" || bad "prune did not drop the two oldest dailies"
 grep -q 'release delete daily-2026-12-22' "$work/calls" && bad "newest daily wrongly pruned" || ok "newest daily kept"
 grep -q 'release delete daily-2026-12-23' "$work/calls" && bad "second-newest daily wrongly pruned" || ok "second-newest daily kept"
-grep -q 'release delete kernel-7.3.1' "$work/calls" && bad "kernel release pruned by daily prune" || ok "kernel releases untouched by daily prune"
+grep -q 'release delete kernel-7.3.0' "$work/calls" \
+  && ok "oldest legacy kernel release pruned under the same retention rule" || bad "legacy kernel releases still never pruned"
+grep -q 'release delete kernel-7.3.1' "$work/calls" && bad "newest legacy kernel release wrongly pruned" || ok "newest legacy kernel releases kept"
 grep -q 'release delete daily-2026-12-25' "$work/calls" && bad "current release pruned" || ok "current release kept"
 grep -q "release upload daily-2026-12-25 ./carry-daily-2026-12-20/eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.nar.xz" "$work/calls" \
   && ok "doomed release's unique path carried into the survivor" || bad "carried kernel path was not uploaded to the survivor"
@@ -201,6 +205,23 @@ grep -qxF "$carried" "$work/PACKAGED" \
 grep -qx "URL: https://github.com/owner/repo/releases/download/daily-2026-12-25/eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.nar.xz" \
   "$work/carried-narinfos/eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.narinfo" \
   && ok "carried narinfo points at the survivor release" || bad "carried narinfo URL not rewritten"
+
+# --- incomplete release heals from its narinfos -----------------------------
+# A release that died mid-upload has narinfos but no PACKAGED. The publisher
+# seeds the manifest from those narinfos and unions, instead of replacing
+# the manifest and orphaning the earlier assets.
+: >"$work/calls"
+mkdir -p "$work/carry-fixtures/daily-2026-12-25"
+printf 'StorePath: %s\n' "$carried" >"$work/carry-fixtures/daily-2026-12-25/eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.narinfo"
+rm -f "$work/PACKAGED" "$work/PACKAGED.published"
+(
+  cd "$work"
+  PATH="$bin:$PATH" RELEASE_REPO=owner/repo CACHE_URL=https://example.invalid \
+    CACHE_KEY_NAME=kernel-cache-name NIX_SECRET_KEY=fake GH_TOKEN=fake FAKE_GH_VIEW_RC=0 \
+    "$here/publish-heavy.sh" daily-2026-12-25 "$work/heavy" >publish4.log 2>&1
+) || { bad "incomplete-release publish failed"; cat "$work/publish4.log"; }
+grep -qxF "$carried" "$work/PACKAGED" && grep -qxF "$rust" "$work/PACKAGED" \
+  && ok "incomplete release manifest healed from narinfos and unioned" || bad "healed PACKAGED lacks a path: $(cat "$work/PACKAGED" 2>/dev/null)"
 
 # --- same-day rerun unions the manifest -------------------------------------
 # A second publish under a tag that already carries the kernel path must
@@ -229,5 +250,17 @@ printf '%s\n' "$rust" >"$work/packaged-fixture"
 ) || { bad "reuse publish failed"; cat "$work/publish2.log"; }
 grep -q '^sign ' "$work/calls" && bad "complete release re-signed" || ok "complete release reused without re-signing"
 grep -q 'release upload' "$work/calls" && bad "complete release re-uploaded" || ok "complete release not re-uploaded"
+
+# --- an empty heavy list is a successful day --------------------------------
+: >"$work/empty-heavy"
+: >"$work/calls"
+mkdir -p "$work/empty-run"
+(
+  cd "$work/empty-run"
+  PATH="$bin:$PATH" RELEASE_REPO=owner/repo CACHE_URL=https://example.invalid \
+    CACHE_KEY_NAME=kernel-cache-name NIX_SECRET_KEY=fake GH_TOKEN=fake \
+    "$here/publish-heavy.sh" daily-2026-12-26 "$work/empty-heavy" >publish5.log 2>&1
+) || { bad "empty heavy list failed"; cat "$work/empty-run/publish5.log"; }
+grep -q '^sign ' "$work/calls" && bad "empty heavy list signed paths" || ok "empty heavy list publishes nothing and exits 0"
 
 exit "$fail"

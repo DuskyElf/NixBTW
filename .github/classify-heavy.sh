@@ -29,7 +29,7 @@ cmd='^[[:space:]]*(\+ +)?[A-Za-z0-9_./-]*(gcc|g\+\+|clang|clang\+\+|cc|c\+\+|rus
 sep='(;|&&|\|)[[:space:]]*(\+ +)?[A-Za-z0-9_./-]*(gcc|g\+\+|clang|clang\+\+|cc|c\+\+|rustc|javac)([[:space:]]|$)'
 drivers='^[[:space:]]*(\+ +)?[A-Za-z0-9_./-]*((cargo[[:space:]]+(build|rustc)|go[[:space:]]+build|bun[[:space:]]+build|pnpm[[:space:]]+run[[:space:]]+build|cmake[[:space:]].*--build))'
 # Untraced records the supported hooks leave behind.
-records='^[[:space:]]*(Compiling[[:space:]]+[A-Za-z0-9_-]+[[:space:]]+v[0-9]|(CC|CXX|HOSTCC|HOSTCXX)[[:space:]]+\S+\.(o|c|S|cpp|cc|s|cxx))'
+records='^[[:space:]]*(Compiling[[:space:]]+[A-Za-z0-9_-]+[[:space:]]+v[0-9]|(CC|CXX|HOSTCC|HOSTCXX)[[:space:]]+(\[M\][[:space:]]+)?\S+\.(o|c|S|cpp|cc|s|cxx))'
 
 if grep -Eq "$cmd|$sep|$drivers|$records" "$log"; then
   exit 0
