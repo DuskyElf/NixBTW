@@ -61,8 +61,12 @@ if [ "\$1 \$2" = "-q --requisites" ]; then
   esac
   exit 0
 fi
+if [ "\$1" = "--verify-path" ]; then
+  [ -d "\$2" ] && exit 0 || exit 1
+fi
 if [ "\$1 \$2" = "-q --outputs" ]; then
-  printf '%s\n' "$rust"
+  # The ghost output was never built; collect must skip it, not die on it.
+  printf '%s\n' "$rust" "$store/77777777777777777777777777777777-never-built"
   exit 0
 fi
 if [ "\$1 \$2" = "-q --deriver" ]; then

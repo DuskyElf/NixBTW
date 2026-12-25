@@ -171,8 +171,10 @@ jobs:
             | jq -r '[.[]] | add | unique | .[]' > "$RUNNER_TEMP/declared-drvs"
           cat "$RUNNER_TEMP/declared-drvs"
           mapfile -t DECLARED < "$RUNNER_TEMP/declared-drvs"
+          # --realise, not nix build: a bare derivation path handed to
+          # nix build returns the .drv itself and builds no outputs.
           attempt=1
-          until nix build --no-link --print-out-paths "${DECLARED[@]}" \
+          until nix-store --realise "${DECLARED[@]}" \
             > "$RUNNER_TEMP/declared-outputs"; do
             [ "$attempt" -lt 3 ] || exit 1
             attempt=$((attempt + 1))

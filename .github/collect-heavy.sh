@@ -49,8 +49,21 @@ done
 
 # Every output path of every declared package, then each one's closure.
 declared_outputs=$(nix-store -q --outputs "${declared[@]}")
-# shellcheck disable=SC2046 # one declared output per word, no spaces in store paths
-nix-store -q --requisites $declared_outputs | sort -u > "$declared_file.requisites"
+# An output that was not built (a secondary output the build did not
+# produce) must not kill the collect for the outputs that were.
+valid_outputs=()
+for p in $declared_outputs; do
+  if nix-store --verify-path "$p" 2> /dev/null; then
+    valid_outputs+=("$p")
+  else
+    echo "declared output $p is not valid here; skipping it" >&2
+  fi
+done
+[ "${#valid_outputs[@]}" -gt 0 ] || {
+  echo "no declared outputs were built" >&2
+  exit 1
+}
+nix-store -q --requisites "${valid_outputs[@]}" | sort -u > "$declared_file.requisites"
 
 substitutable() {
   nix path-info --store https://cache.nixos.org "$1" > /dev/null 2>&1 && return 0

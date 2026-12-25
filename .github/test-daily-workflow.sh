@@ -148,6 +148,8 @@ grep -q 'name: Build Both Closures' "$workflow" &&
   bad "full closure build still in the workflow" || ok "no full closure build step"
 grep -q '#declaredPackages' "$workflow" &&
   ok "declared build reads the declaredPackages output" || bad "declared build does not read declaredPackages"
+grep -q 'nix-store --realise' "$workflow" &&
+  ok "declared build realises derivations (nix build on a drv builds nothing)" || bad "declared build does not realise"
 grep -q 'collect-heavy.sh "$RUNNER_TEMP/declared-drvs" "$RUNNER_TEMP/root-drvs"' "$workflow" &&
   ok "collect takes declared and root derivations" || bad "collect step arguments changed"
 grep -q 'classify-heavy' "$workflow" &&
