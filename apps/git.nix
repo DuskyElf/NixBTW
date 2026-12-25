@@ -32,15 +32,10 @@ in
   };
 
   home.packages = [
-    (jail "gh"
-      (pkgs.github-cli.overrideAttrs (old: {
-        nativeBuildInputs = (old.nativeBuildInputs or [ ]) ++ [ pkgs.makeWrapper ];
-        postInstall = (old.postInstall or "") + ''
-          wrapProgram "$out/bin/gh" \
-            --prefix PATH : "${pkgs.git}/bin" \
-            --prefix LD_LIBRARY_PATH : "${pkgs.git}/lib"
-        '';
-      }))
+    # Plain upstream gh under the jail wrapper, so it substitutes from cache
+    # instead of relinking locally. The jail layer's add-pkg-deps puts git on
+    # the jailed PATH, which is what gh shells out to at run time.
+    (jail "gh" pkgs.github-cli
       (
         c: with c; [
           network
