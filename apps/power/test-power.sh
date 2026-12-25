@@ -341,148 +341,154 @@ run_scen() {
   fi
 }
 
-echo "== performance: already bound, GPU ok =="
-prepare perf-bound
-: > "$SCEN/stubstate/voxtype_active"
-run_scen apply performance
-check perf-bound "rc 0" rc_is 0
-check perf-bound "voxtype still on, never restarted" bash -c "[ -f '$SCEN/stubstate/voxtype_active' ] && ! grep -q 'restart voxtype' '$SCEN/stub.log'"
-check perf-bound "no remove or rescan write" no_remove_write
-check perf-bound "state success carries mode and driver" bash -c "grep -q '^state=success$' '$SCEN/state.txt' && grep -q '^mode=performance$' '$SCEN/state.txt' && grep -q '^driver=nvidia$' '$SCEN/state.txt'"
+if unshare -rm true 2> /dev/null; then
 
-echo "== performance: present but unbound =="
-prepare perf-unbound
-rm -f "$SCEN/device/driver"
-run_scen apply performance
-check perf-unbound "rc nonzero when the bind never lands" rc_is 1
-check perf-unbound "bind write attempted with the PCI id" file_is "$SCEN/drivers/nvidia/bind" "0000:01:00.0"
-check perf-unbound "voxtype stays off" voxtype_inactive
-check perf-unbound "state failed explains the bind" bash -c "grep -q '^state=failed$' '$SCEN/state.txt' && grep -q 'not bound to nvidia' '$SCEN/state.txt'"
-
-echo "== performance: unbound, modules missing, load binds it (folded in) =="
-prepare perf-load
-rm -f "$SCEN/device/driver"
-printf 'i915 1 0\n' > "$SCEN/stubstate/modules"
-: > "$SCEN/stubstate/voxtype_active"
-run_scen apply performance
-check perf-load "rc 0" rc_is 0
-check perf-load "modprobe nvidia called" contains "$SCEN/stub.log" "modprobe nvidia"
-check perf-load "voxtype still on" voxtype_active
-
-echo "== powersave: unbinds nvidia driver and verifies nvidia-smi sees no device =="
-prepare powersave-unbind
-: > "$SCEN/stubstate/voxtype_active"
-run_scen apply powersave
-check powersave-unbind "rc 0" rc_is 0
-check powersave-unbind "unbind got the PCI id, driver link gone" bash -c "[ \"\$(cat '$SCEN/drivers/nvidia/unbind')\" = '0000:01:00.0' ] && [ ! -L '$SCEN/device/driver' ]"
-check powersave-unbind "voxtype still on, cpu reset called" bash -c "[ -f '$SCEN/stubstate/voxtype_active' ] && grep -q 'auto-cpufreq --force reset' '$SCEN/stub.log'"
-check powersave-unbind "no remove or rescan write" no_remove_write
-check powersave-unbind "state success records unbound driver" bash -c "grep -q '^state=success$' '$SCEN/state.txt' && grep -q '^driver=none$' '$SCEN/state.txt' && grep -q '^nvidia_smi=fail$' '$SCEN/state.txt'"
-
-echo "== powersave: refuses unchanged while another holder holds the card =="
-prepare powersave-refuse
-setsid bash -c 'sleep 60 & printf %s "$!" >"$1"' _ "$SCEN/ollama.pid" > /dev/null 2>&1
-holder_pid=$(cat "$SCEN/ollama.pid")
-mkdir -p "$SCEN/proc/$holder_pid/fd"
-printf 'ollama\n' > "$SCEN/proc/$holder_pid/comm"
-ln -sfn /dev/dri/renderD137 "$SCEN/proc/$holder_pid/fd/3"
-: > "$SCEN/stubstate/voxtype_active"
-run_scen apply powersave
-check powersave-refuse "rc nonzero, holder named in state" bash -c "[ \"\$(cat '$SCEN/rc')\" = 1 ] && grep -q '$holder_pid:ollama' '$SCEN/state.txt'"
-check powersave-refuse "nothing else touched" bash -c "[ ! -s '$SCEN/drivers/nvidia/unbind' ] && [ \"\$(cat '$SCEN/device/power/control')\" = on ] && ! grep -q 'auto-cpufreq ' '$SCEN/stub.log'"
-check powersave-refuse "voxtype still on, holder alive" bash -c "[ -f '$SCEN/stubstate/voxtype_active' ] && kill -0 $holder_pid 2>/dev/null"
-kill "$holder_pid" 2> /dev/null || true
-
-echo "== powersave: kills the known RDD holder and waits for exit =="
-prepare powersave-rdd
-setsid bash -c 'sleep 60 & printf %s "$!" >"$1"' _ "$SCEN/rdd.pid" > /dev/null 2>&1
-rdd_pid=$(cat "$SCEN/rdd.pid")
-mkdir -p "$SCEN/proc/$rdd_pid/fd"
-printf 'RDD Process\n' > "$SCEN/proc/$rdd_pid/comm"
-ln -sfn /dev/dri/renderD137 "$SCEN/proc/$rdd_pid/fd/3"
-: > "$SCEN/stubstate/voxtype_active"
-run_scen apply powersave
-check powersave-rdd "rc 0, holder dead, driver unbound" bash -c "[ \"\$(cat '$SCEN/rc')\" = 0 ] && ! kill -0 $rdd_pid 2>/dev/null && [ ! -L '$SCEN/device/driver' ]"
-check powersave-rdd "state success, voxtype still on" bash -c "grep -q '^state=success$' '$SCEN/state.txt' && [ -f '$SCEN/stubstate/voxtype_active' ]"
-kill "$rdd_pid" 2> /dev/null || true
-
-echo "== powersave: unstuck unbind fails degraded, never claims success =="
-for variant in busy stuck; do
-  prepare "unstuck-$variant"
+  echo "== performance: already bound, GPU ok =="
+  prepare perf-bound
   : > "$SCEN/stubstate/voxtype_active"
-  if [ "$variant" = busy ]; then
-    : > "$SCEN/stubstate/busy_unbind"
-    detail="refused or timed out"
-  else
-    : > "$SCEN/stubstate/unbind_no_effect"
-    detail="driver link stayed on nvidia"
-  fi
+  run_scen apply performance
+  check perf-bound "rc 0" rc_is 0
+  check perf-bound "voxtype still on, never restarted" bash -c "[ -f '$SCEN/stubstate/voxtype_active' ] && ! grep -q 'restart voxtype' '$SCEN/stub.log'"
+  check perf-bound "no remove or rescan write" no_remove_write
+  check perf-bound "state success carries mode and driver" bash -c "grep -q '^state=success$' '$SCEN/state.txt' && grep -q '^mode=performance$' '$SCEN/state.txt' && grep -q '^driver=nvidia$' '$SCEN/state.txt'"
+
+  echo "== performance: present but unbound =="
+  prepare perf-unbound
+  rm -f "$SCEN/device/driver"
+  run_scen apply performance
+  check perf-unbound "rc nonzero when the bind never lands" rc_is 1
+  check perf-unbound "bind write attempted with the PCI id" file_is "$SCEN/drivers/nvidia/bind" "0000:01:00.0"
+  check perf-unbound "voxtype stays off" voxtype_inactive
+  check perf-unbound "state failed explains the bind" bash -c "grep -q '^state=failed$' '$SCEN/state.txt' && grep -q 'not bound to nvidia' '$SCEN/state.txt'"
+
+  echo "== performance: unbound, modules missing, load binds it (folded in) =="
+  prepare perf-load
+  rm -f "$SCEN/device/driver"
+  printf 'i915 1 0\n' > "$SCEN/stubstate/modules"
+  : > "$SCEN/stubstate/voxtype_active"
+  run_scen apply performance
+  check perf-load "rc 0" rc_is 0
+  check perf-load "modprobe nvidia called" contains "$SCEN/stub.log" "modprobe nvidia"
+  check perf-load "voxtype still on" voxtype_active
+
+  echo "== powersave: unbinds nvidia driver and verifies nvidia-smi sees no device =="
+  prepare powersave-unbind
+  : > "$SCEN/stubstate/voxtype_active"
   run_scen apply powersave
-  check "unstuck-$variant" "rc nonzero, driver link still present" bash -c "[ \"\$(cat '$SCEN/rc')\" = 1 ] && [ -L '$SCEN/device/driver' ]"
-  check "unstuck-$variant" "state failed with the refusal detail, no success record" bash -c "grep -q '^state=failed$' '$SCEN/state.txt' && grep -q '$detail' '$SCEN/state.txt' && ! grep -q '^state=success$' '$SCEN/state.txt'"
-  check "unstuck-$variant" "voxtype still on" voxtype_active
-done
+  check powersave-unbind "rc 0" rc_is 0
+  check powersave-unbind "unbind got the PCI id, driver link gone" bash -c "[ \"\$(cat '$SCEN/drivers/nvidia/unbind')\" = '0000:01:00.0' ] && [ ! -L '$SCEN/device/driver' ]"
+  check powersave-unbind "voxtype still on, cpu reset called" bash -c "[ -f '$SCEN/stubstate/voxtype_active' ] && grep -q 'auto-cpufreq --force reset' '$SCEN/stub.log'"
+  check powersave-unbind "no remove or rescan write" no_remove_write
+  check powersave-unbind "state success records unbound driver" bash -c "grep -q '^state=success$' '$SCEN/state.txt' && grep -q '^driver=none$' '$SCEN/state.txt' && grep -q '^nvidia_smi=fail$' '$SCEN/state.txt'"
 
-echo "== powersave unbind then performance rebind through the bind path =="
-prepare powersave-rebind
-run_scen apply powersave
-check powersave-rebind "powersave rc 0, driver unbound" bash -c "[ \"\$(cat '$SCEN/rc')\" = 0 ] && [ ! -L '$SCEN/device/driver' ]"
-: > "$SCEN/stubstate/bind_auto"
-run_scen apply performance
-check powersave-rebind "performance rc 0, driver bound again" bash -c "[ \"\$(cat '$SCEN/rc')\" = 0 ] && [ -L '$SCEN/device/driver' ] && [ \"\$(cat '$SCEN/drivers/nvidia/bind')\" = '0000:01:00.0' ]"
-check powersave-rebind "state success driver nvidia, no modprobe, no remove" bash -c "grep -q '^state=success$' '$SCEN/state.txt' && grep -q '^driver=nvidia$' '$SCEN/state.txt' && ! grep -q 'modprobe ' '$SCEN/stub.log' && [ ! -s '$SCEN/device/remove' ] && [ ! -s '$SCEN/rescan' ]"
+  echo "== powersave: refuses unchanged while another holder holds the card =="
+  prepare powersave-refuse
+  setsid bash -c 'sleep 60 & printf %s "$!" >"$1"' _ "$SCEN/ollama.pid" > /dev/null 2>&1
+  holder_pid=$(cat "$SCEN/ollama.pid")
+  mkdir -p "$SCEN/proc/$holder_pid/fd"
+  printf 'ollama\n' > "$SCEN/proc/$holder_pid/comm"
+  ln -sfn /dev/dri/renderD137 "$SCEN/proc/$holder_pid/fd/3"
+  : > "$SCEN/stubstate/voxtype_active"
+  run_scen apply powersave
+  check powersave-refuse "rc nonzero, holder named in state" bash -c "[ \"\$(cat '$SCEN/rc')\" = 1 ] && grep -q '$holder_pid:ollama' '$SCEN/state.txt'"
+  check powersave-refuse "nothing else touched" bash -c "[ ! -s '$SCEN/drivers/nvidia/unbind' ] && [ \"\$(cat '$SCEN/device/power/control')\" = on ] && ! grep -q 'auto-cpufreq ' '$SCEN/stub.log'"
+  check powersave-refuse "voxtype still on, holder alive" bash -c "[ -f '$SCEN/stubstate/voxtype_active' ] && kill -0 $holder_pid 2>/dev/null"
+  kill "$holder_pid" 2> /dev/null || true
 
-echo "== starter: queues with --no-block, writes starting first (folded in) =="
-prepare starter-start
-run_scen start performance
-check starter-start "rc 0, unit applied to success" bash -c "[ \"\$(cat '$SCEN/rc')\" = 0 ] && grep -q '^state=success$' '$SCEN/state.txt'"
-check starter-start "systemctl called with --no-block" contains "$SCEN/stub.log" "systemctl start --no-block power-mode@performance.service"
-check starter-start "state before unit was starting with mode" bash -c "grep -q '^state=starting$' '$SCEN/stubstate/state_at_start' && grep -q '^mode=performance$' '$SCEN/stubstate/state_at_start'"
+  echo "== powersave: kills the known RDD holder and waits for exit =="
+  prepare powersave-rdd
+  setsid bash -c 'sleep 60 & printf %s "$!" >"$1"' _ "$SCEN/rdd.pid" > /dev/null 2>&1
+  rdd_pid=$(cat "$SCEN/rdd.pid")
+  mkdir -p "$SCEN/proc/$rdd_pid/fd"
+  printf 'RDD Process\n' > "$SCEN/proc/$rdd_pid/comm"
+  ln -sfn /dev/dri/renderD137 "$SCEN/proc/$rdd_pid/fd/3"
+  : > "$SCEN/stubstate/voxtype_active"
+  run_scen apply powersave
+  check powersave-rdd "rc 0, holder dead, driver unbound" bash -c "[ \"\$(cat '$SCEN/rc')\" = 0 ] && ! kill -0 $rdd_pid 2>/dev/null && [ ! -L '$SCEN/device/driver' ]"
+  check powersave-rdd "state success, voxtype still on" bash -c "grep -q '^state=success$' '$SCEN/state.txt' && [ -f '$SCEN/stubstate/voxtype_active' ]"
+  kill "$rdd_pid" 2> /dev/null || true
 
-echo "== starter: refused queue writes failed status with mode =="
-prepare starter-fail
-: > "$SCEN/stubstate/fail_start"
-run_scen start powersave
-check starter-fail "rc nonzero, state failed with mode preserved" bash -c "[ \"\$(cat '$SCEN/rc')\" = 1 ] && grep -q '^state=failed$' '$SCEN/state.txt' && grep -q '^mode=powersave$' '$SCEN/state.txt'"
-check starter-fail "step names the queue failure and systemctl exit" bash -c "grep -q 'could not queue' '$SCEN/state.txt' && grep -q 'exited 1' '$SCEN/state.txt'"
-check starter-fail "apply never ran" not_contains "$SCEN/stub.log" "systemd-start"
+  echo "== powersave: unstuck unbind fails degraded, never claims success =="
+  for variant in busy stuck; do
+    prepare "unstuck-$variant"
+    : > "$SCEN/stubstate/voxtype_active"
+    if [ "$variant" = busy ]; then
+      : > "$SCEN/stubstate/busy_unbind"
+      detail="refused or timed out"
+    else
+      : > "$SCEN/stubstate/unbind_no_effect"
+      detail="driver link stayed on nvidia"
+    fi
+    run_scen apply powersave
+    check "unstuck-$variant" "rc nonzero, driver link still present" bash -c "[ \"\$(cat '$SCEN/rc')\" = 1 ] && [ -L '$SCEN/device/driver' ]"
+    check "unstuck-$variant" "state failed with the refusal detail, no success record" bash -c "grep -q '^state=failed$' '$SCEN/state.txt' && grep -q '$detail' '$SCEN/state.txt' && ! grep -q '^state=success$' '$SCEN/state.txt'"
+    check "unstuck-$variant" "voxtype still on" voxtype_active
+  done
 
-echo "== hanging auto-cpufreq: degraded, nonzero, voxtype left as seeded =="
-prepare perf-hang
-: > "$SCEN/stubstate/hang_cpu"
-: > "$SCEN/stubstate/voxtype_active"
-run_scen apply performance
-check perf-hang "rc nonzero, state failed" bash -c "[ \"\$(cat '$SCEN/rc')\" = 1 ] && grep -q '^state=failed$' '$SCEN/state.txt'"
-check perf-hang "voxtype left as seeded" voxtype_active
-check perf-hang "no remove or rescan write" no_remove_write
+  echo "== powersave unbind then performance rebind through the bind path =="
+  prepare powersave-rebind
+  run_scen apply powersave
+  check powersave-rebind "powersave rc 0, driver unbound" bash -c "[ \"\$(cat '$SCEN/rc')\" = 0 ] && [ ! -L '$SCEN/device/driver' ]"
+  : > "$SCEN/stubstate/bind_auto"
+  run_scen apply performance
+  check powersave-rebind "performance rc 0, driver bound again" bash -c "[ \"\$(cat '$SCEN/rc')\" = 0 ] && [ -L '$SCEN/device/driver' ] && [ \"\$(cat '$SCEN/drivers/nvidia/bind')\" = '0000:01:00.0' ]"
+  check powersave-rebind "state success driver nvidia, no modprobe, no remove" bash -c "grep -q '^state=success$' '$SCEN/state.txt' && grep -q '^driver=nvidia$' '$SCEN/state.txt' && ! grep -q 'modprobe ' '$SCEN/stub.log' && [ ! -s '$SCEN/device/remove' ] && [ ! -s '$SCEN/rescan' ]"
 
-echo "== concurrent presses through the starter: one switch at a time =="
-prepare concurrent
-printf 'auto\n' > "$SCEN/device/power/control"
-: > "$SCEN/stubstate/bind_auto"
-: > "$SCEN/stubstate/voxtype_active"
-STUB_CPU_SLEEP=2 run_scen concurrent
-check concurrent "both presses rc 0" bash -c "[ \"\$(cat '$SCEN/rc1')\" = 0 ] && [ \"\$(cat '$SCEN/rc2')\" = 0 ]"
-check concurrent "auto-cpufreq never ran twice at once" file_is "$SCEN/stubstate/cpu.max" "1"
-check concurrent "both units started through systemctl" bash -c "grep -q 'systemd-start performance' '$SCEN/stub.log' && grep -q 'systemd-start powersave' '$SCEN/stub.log' && [ ! -s '$SCEN/device/remove' ] && [ ! -s '$SCEN/rescan' ]"
+  echo "== starter: queues with --no-block, writes starting first (folded in) =="
+  prepare starter-start
+  run_scen start performance
+  check starter-start "rc 0, unit applied to success" bash -c "[ \"\$(cat '$SCEN/rc')\" = 0 ] && grep -q '^state=success$' '$SCEN/state.txt'"
+  check starter-start "systemctl called with --no-block" contains "$SCEN/stub.log" "systemctl start --no-block power-mode@performance.service"
+  check starter-start "state before unit was starting with mode" bash -c "grep -q '^state=starting$' '$SCEN/stubstate/state_at_start' && grep -q '^mode=performance$' '$SCEN/stubstate/state_at_start'"
 
-echo "== screenpad: off writes blanked, on writes lit =="
-prepare screenpad-toggle
-mkdir -p "$SCEN/backlight/asus_fake"
-printf '0\n' > "$SCEN/backlight/asus_fake/bl_power"
-run_scen screenpad off
-check screenpad-toggle "off rc 0, bl_power reads 4" bash -c "[ \"\$(cat '$SCEN/rc')\" = 0 ] && [ \"\$(cat '$SCEN/backlight/asus_fake/bl_power')\" = 4 ]"
-run_scen screenpad on
-check screenpad-toggle "on rc 0, bl_power reads 0" bash -c "[ \"\$(cat '$SCEN/rc')\" = 0 ] && [ \"\$(cat '$SCEN/backlight/asus_fake/bl_power')\" = 0 ]"
+  echo "== starter: refused queue writes failed status with mode =="
+  prepare starter-fail
+  : > "$SCEN/stubstate/fail_start"
+  run_scen start powersave
+  check starter-fail "rc nonzero, state failed with mode preserved" bash -c "[ \"\$(cat '$SCEN/rc')\" = 1 ] && grep -q '^state=failed$' '$SCEN/state.txt' && grep -q '^mode=powersave$' '$SCEN/state.txt'"
+  check starter-fail "step names the queue failure and systemctl exit" bash -c "grep -q 'could not queue' '$SCEN/state.txt' && grep -q 'exited 1' '$SCEN/state.txt'"
+  check starter-fail "apply never ran" not_contains "$SCEN/stub.log" "systemd-start"
 
-echo "== screenpad write lands but never settles =="
-prepare screenpad-no-settle
-mkdir -p "$SCEN/backlight/asus_fake"
-printf '0\n' > "$SCEN/backlight/asus_fake/bl_power"
-: > "$SCEN/stubstate/no_settle_bl_power"
-run_scen screenpad off
-check screenpad-no-settle "rc nonzero, bl_power unchanged" bash -c "[ \"\$(cat '$SCEN/rc')\" = 1 ] && [ \"\$(cat '$SCEN/backlight/asus_fake/bl_power')\" = 0 ]"
-check screenpad-no-settle "error names the unsettled value" contains "$SCEN/script.err" "did not settle bl_power to 4"
+  echo "== hanging auto-cpufreq: degraded, nonzero, voxtype left as seeded =="
+  prepare perf-hang
+  : > "$SCEN/stubstate/hang_cpu"
+  : > "$SCEN/stubstate/voxtype_active"
+  run_scen apply performance
+  check perf-hang "rc nonzero, state failed" bash -c "[ \"\$(cat '$SCEN/rc')\" = 1 ] && grep -q '^state=failed$' '$SCEN/state.txt'"
+  check perf-hang "voxtype left as seeded" voxtype_active
+  check perf-hang "no remove or rescan write" no_remove_write
+
+  echo "== concurrent presses through the starter: one switch at a time =="
+  prepare concurrent
+  printf 'auto\n' > "$SCEN/device/power/control"
+  : > "$SCEN/stubstate/bind_auto"
+  : > "$SCEN/stubstate/voxtype_active"
+  STUB_CPU_SLEEP=2 run_scen concurrent
+  check concurrent "both presses rc 0" bash -c "[ \"\$(cat '$SCEN/rc1')\" = 0 ] && [ \"\$(cat '$SCEN/rc2')\" = 0 ]"
+  check concurrent "auto-cpufreq never ran twice at once" file_is "$SCEN/stubstate/cpu.max" "1"
+  check concurrent "both units started through systemctl" bash -c "grep -q 'systemd-start performance' '$SCEN/stub.log' && grep -q 'systemd-start powersave' '$SCEN/stub.log' && [ ! -s '$SCEN/device/remove' ] && [ ! -s '$SCEN/rescan' ]"
+
+  echo "== screenpad: off writes blanked, on writes lit =="
+  prepare screenpad-toggle
+  mkdir -p "$SCEN/backlight/asus_fake"
+  printf '0\n' > "$SCEN/backlight/asus_fake/bl_power"
+  run_scen screenpad off
+  check screenpad-toggle "off rc 0, bl_power reads 4" bash -c "[ \"\$(cat '$SCEN/rc')\" = 0 ] && [ \"\$(cat '$SCEN/backlight/asus_fake/bl_power')\" = 4 ]"
+  run_scen screenpad on
+  check screenpad-toggle "on rc 0, bl_power reads 0" bash -c "[ \"\$(cat '$SCEN/rc')\" = 0 ] && [ \"\$(cat '$SCEN/backlight/asus_fake/bl_power')\" = 0 ]"
+
+  echo "== screenpad write lands but never settles =="
+  prepare screenpad-no-settle
+  mkdir -p "$SCEN/backlight/asus_fake"
+  printf '0\n' > "$SCEN/backlight/asus_fake/bl_power"
+  : > "$SCEN/stubstate/no_settle_bl_power"
+  run_scen screenpad off
+  check screenpad-no-settle "rc nonzero, bl_power unchanged" bash -c "[ \"\$(cat '$SCEN/rc')\" = 1 ] && [ \"\$(cat '$SCEN/backlight/asus_fake/bl_power')\" = 0 ]"
+  check screenpad-no-settle "error names the unsettled value" contains "$SCEN/script.err" "did not settle bl_power to 4"
+
+else
+  echo "SKIP namespace scenarios: unshare -rm not permitted here, so they only run locally; the contract checks below still run"
+fi
 
 echo "== screenpad contract in the nix declaration =="
 # The bash scenarios inject the encodings, so they prove power.sh's mapping but
