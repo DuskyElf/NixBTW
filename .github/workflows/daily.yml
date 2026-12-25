@@ -13,6 +13,11 @@ name: "Daily"
 # deploys and verifies the site, and the commit job needs publish. A push
 # failure after publishing leaves an orphaned daily release that the next
 # run reuses through its PACKAGED manifest.
+#
+# Every flake reference is an explicit path: reference. A git flake source
+# excludes submodule contents by default, and the home build reads the
+# path:-pinned submodule trees (neovimBTW, wallpaper-guardian), so a plain
+# .# reference would evaluate the home closure against empty directories.
 
 on:
   schedule:
@@ -75,7 +80,7 @@ jobs:
           # The pins come from the host data through the dailyPins output,
           # never a list repeated here. The kernel pin is named explicitly
           # as well, so a host that forgets it still tracks its branch.
-          PINS=$(nix eval --json ".#dailyPins" | jq -r '[.[]] | add | unique | .[]')
+          PINS=$(nix eval --json "path:$PWD#dailyPins" | jq -r '[.[]] | add | unique | .[]')
           grep -qx 'nixpkgs-kernel-update' <<<"$PINS" || PINS="$PINS"$'\n'"nixpkgs-kernel-update"
           printf '%s\n' "$PINS" > "$RUNNER_TEMP/daily-pins"
           cat "$RUNNER_TEMP/daily-pins"
@@ -97,13 +102,13 @@ jobs:
         run: |
           set -euo pipefail
           : > "$RUNNER_TEMP/roots"
-          for host in $(nix eval --json ".#dailyPins" | jq -r 'keys[]'); do
-            home_key=$(nix eval --json --apply 'builtins.attrNames' ".#homeConfigurations" \
+          for host in $(nix eval --json "path:$PWD#dailyPins" | jq -r 'keys[]'); do
+            home_key=$(nix eval --json --apply 'builtins.attrNames' "path:$PWD#homeConfigurations" \
               | jq -r --arg suffix "@$host" '.[] | select(endswith($suffix))' | head -n1)
             [ -n "$home_key" ] || { echo "no home configuration for $host" >&2; exit 1; }
             nix build --no-link --print-out-paths \
-              ".#nixosConfigurations.$host.config.system.build.toplevel" \
-              ".#homeConfigurations.$home_key.config.home.activationPackage" \
+              "path:$PWD#nixosConfigurations.$host.config.system.build.toplevel" \
+              "path:$PWD#homeConfigurations.$home_key.config.home.activationPackage" \
               >> "$RUNNER_TEMP/roots"
           done
           sort -u "$RUNNER_TEMP/roots" -o "$RUNNER_TEMP/roots"
@@ -114,10 +119,10 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          for host in $(nix eval --json ".#dailyPins" | jq -r 'keys[]'); do
+          for host in $(nix eval --json "path:$PWD#dailyPins" | jq -r 'keys[]'); do
             [ -f ".github/kernel-asserts/$host.txt" ] || { echo "no kernel asserts for $host" >&2; exit 1; }
             nix build --no-link --out-link "./result-$host" \
-              ".#nixosConfigurations.$host.config.boot.kernelPackages.kernel.configfile"
+              "path:$PWD#nixosConfigurations.$host.config.boot.kernelPackages.kernel.configfile"
             ./.github/check-kernel-config.sh "./result-$host" ".github/kernel-asserts/$host.txt"
           done
 
@@ -128,7 +133,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          VERSIONS=$(nix eval --json ".#nixosConfigurations.asus" --apply \
+          VERSIONS=$(nix eval --json "path:$PWD#nixosConfigurations.asus" --apply \
             'c: { release = c.config.system.nixos.release; codeName = c.config.system.nixos.codeName; kernel = c.config.boot.kernelPackages.kernel.version; zsh = c.pkgs.zsh.version; tmux = c.pkgs.tmux.version; }')
           [ -n "$VERSIONS" ] || { echo "the flake returned no banner versions" >&2; exit 1; }
           MOVED=$(python3 .github/banner-bump.py apply \

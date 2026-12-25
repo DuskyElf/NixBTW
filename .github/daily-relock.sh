@@ -21,11 +21,11 @@ tmp=$(mktemp)
 trap 'rm -f "$tmp" "$tmp.pinned" "$tmp.candidate"' EXIT
 
 # The pinned side is the tracked lock as committed.
-nix eval --json ".#kernelVersions" >"$tmp.pinned"
+nix eval --json "path:$PWD#kernelVersions" >"$tmp.pinned"
 
 tack update "${pins[@]}"
 
-nix eval --json ".#kernelVersions" >"$tmp.candidate"
+nix eval --json "path:$PWD#kernelVersions" >"$tmp.candidate"
 
 set +e
 "$here/kernel-hold.sh" "$tmp.pinned" "$tmp.candidate" >"$tmp"

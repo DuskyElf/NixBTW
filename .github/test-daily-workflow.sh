@@ -29,7 +29,8 @@ mkdir -p "$bin"
 cat >"$bin/nix" <<SHIM
 #!/usr/bin/env bash
 set -euo pipefail
-if [ "\$1" = eval ] && [ "\${3:-}" = ".#kernelVersions" ]; then
+case "\${3:-}" in *#kernelVersions) ;; *) echo "stub nix: unsupported: $*" >&2; exit 1;; esac
+if [ "\$1" = eval ]; then
   cat "$work/\$(cat "$work/state")"
   exit 0
 fi
