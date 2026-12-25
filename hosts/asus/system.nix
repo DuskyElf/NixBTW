@@ -37,10 +37,10 @@ in
   # builds here instead. This laptop runs a CI kernel and trusts this cache;
   # it is declared here rather than in base/ so a machine that does not use it
   # carries nothing.
-  # A kernel CI has not published yet is one miss: that switch compiles here
-  # for roughly two hours, and the next daily run picks the build up. A rebuild
-  # whose running generation predates this trust is the other, and that one
-  # takes the substituter and key as --option.
+  # A kernel CI has not published yet is skipped by the daily run instead of
+  # compiling here; a manual switch still compiles it, for roughly two hours.
+  # A rebuild whose running generation predates this trust is the other, and
+  # that one takes the substituter and key as --option.
   nix.settings.substituters = lib.mkAfter [ kernelCache.url ];
   nix.settings.trusted-public-keys = lib.mkAfter [
     "${kernelCache.keyName}:${kernelCache.publicKey}"
@@ -191,9 +191,9 @@ in
       # holds. 26.11 ships 620.73.04, which postdates that fix, so the stock
       # driver is back: userspace substitutes from cache.nixos.org and only
       # the kernel module (built against our tuned kernel) still comes from
-      # our cache (.github/workflows/compile-kernel.yml). If a future kernel
-      # jump outruns the stock driver again, CI goes red on the module at
-      # merge time and the mkDriver pin comes back here.
+      # our cache (.github/workflows/daily.yml). If a future kernel
+      # jump outruns the stock driver again, CI goes red on the module in
+      # the daily run and the mkDriver pin comes back here.
 
       modesetting.enable = true;
       powerManagement.enable = true;

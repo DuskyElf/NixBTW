@@ -1,0 +1,163 @@
+{
+  "$declared": {
+    "disko": "github:nix-community/disko",
+    "home-manager": "github:nix-community/home-manager/release-26.11",
+    "jail-nix": "git+https://git.sr.ht/~alexdavid/jail.nix",
+    "neovimBTW": "path:./apps/nvim/neovimBTW",
+    "niri": "github:sodiboo/niri-flake/2f184805c7168872d1cf345f84b020d145fb47da",
+    "nixpkgs-kernel-update": "github:NixOS/nixpkgs/release-26.05",
+    "nixpkgs-stable": "github:NixOS/nixpkgs/nixos-26.11",
+    "nixpkgs-unstable-frozen": "github:NixOS/nixpkgs/nixos-unstable",
+    "nixpkgs-unstable-small-daily": "github:NixOS/nixpkgs/nixos-unstable-small",
+    "nixpkgs-voxtype-fork": "github:DuskyElf/nixpkgs/voxtype-1.3.2-realtime",
+    "obsidian-extensions": "github:karaolidis/nix-obsidian-extensions",
+    "openbot": "github:openbot-hub/openbot",
+    "stylix": "github:nix-community/stylix/release-26.11",
+    "sunbird": "github:sunbird-tools/sunbird",
+    "voxtype": "github:peteonrails/voxtype/v1.3.2",
+    "wallpaper-guardian": "path:./apps/wallpaper/wallpaper-guardian",
+    "zen-browser": "github:0xc000022070/zen-browser-flake/beta"
+  },
+  "disko": {
+    "type": "github",
+    "owner": "nix-community",
+    "repo": "disko",
+    "rev": "b4b178f363e2e301a6137d734414b1c0182690aa",
+    "narHash": "sha256-D95UsazXHYGv3cCKoiKAdkWttY+IewbtrCy1IB/b7rQ=",
+    "lastModified": 1796026689,
+    "public": true
+  },
+  "home-manager": {
+    "type": "github",
+    "owner": "nix-community",
+    "repo": "home-manager",
+    "rev": "475da2fb56cd614867ca5609822d0423463df245",
+    "narHash": "sha256-GMsuhRbsixRg99kZt8tELXirgzTHQw5YYjYPiJDjjvE=",
+    "lastModified": 1796067365,
+    "public": true
+  },
+  "jail-nix": {
+    "type": "git",
+    "url": "https://git.sr.ht/~alexdavid/jail.nix",
+    "ref": "HEAD",
+    "rev": "7cd53acef3ad51b9c775be759f5643f8d3bcf6eb",
+    "narHash": "sha256-UQRytK4SsshV1CeX6aKF+P855Sbcqg9aA731eYTakNg=",
+    "lastModified": 1788928033
+  },
+  "neovimBTW": {
+    "type": "path",
+    "path": "../apps/nvim/neovimBTW"
+  },
+  "niri": {
+    "type": "github",
+    "owner": "sodiboo",
+    "repo": "niri-flake",
+    "rev": "2f184805c7168872d1cf345f84b020d145fb47da",
+    "narHash": "sha256-F/piqtasakS7uIsTOY1LQAnWYNZTpWj17fE0dIwkFy4=",
+    "lastModified": 1791244721,
+    "public": true
+  },
+  "nixpkgs-kernel-update": {
+    "type": "github",
+    "owner": "NixOS",
+    "repo": "nixpkgs",
+    "rev": "ccc29507785b016f9945cf301258b97d6aa8db29",
+    "narHash": "sha256-hMikyrQ0K02fUj/RbXV6YpH50y6TjiLK2/CpTU59O7M=",
+    "lastModified": 1798133084,
+    "public": true
+  },
+  "nixpkgs-stable": {
+    "type": "github",
+    "owner": "NixOS",
+    "repo": "nixpkgs",
+    "rev": "a70507a5bf7d2cf17e49402ec3da4471a4d2867d",
+    "narHash": "sha256-87L3IbZXHiTMm++tTFFuX8MmiGxnsxYRj16TOZ4z6iw=",
+    "lastModified": 1797992934,
+    "public": true
+  },
+  "nixpkgs-unstable-frozen": {
+    "type": "github",
+    "owner": "NixOS",
+    "repo": "nixpkgs",
+    "rev": "c555305170f8bdcc9d420912c04cdf3d6d61d08c",
+    "narHash": "sha256-P2MPChVGraSc3Lt8RCUpTwu07reSinLxqmVV/rzq2io=",
+    "lastModified": 1796087880,
+    "public": true
+  },
+  "nixpkgs-unstable-small-daily": {
+    "type": "github",
+    "owner": "NixOS",
+    "repo": "nixpkgs",
+    "rev": "6303457f2fb12eb269851596f8f82b0a5997de1d",
+    "narHash": "sha256-Mc6ANAQnCVw3upnHWRe4lQ5E3GE7q3Y3ANIU4fvZTJ0=",
+    "lastModified": 1798086939,
+    "public": true
+  },
+  "nixpkgs-voxtype-fork": {
+    "type": "github",
+    "owner": "DuskyElf",
+    "repo": "nixpkgs",
+    "rev": "9798a909bcd3a694e9464d2afbf6588ff2fee54c",
+    "narHash": "sha256-tUaxaBmv9DB9uM6koWtnFwJIBpPmI8QL6MQ0q2kjBxk=",
+    "lastModified": 1797394686,
+    "public": true
+  },
+  "obsidian-extensions": {
+    "type": "github",
+    "owner": "karaolidis",
+    "repo": "nix-obsidian-extensions",
+    "rev": "5fd2698072614364df7ceb3e7aeb07e08d540725",
+    "narHash": "sha256-ObmcAdFKZ/T9nlljGyv2gA6fiV1Nr0YSXoqz54YDV3w=",
+    "lastModified": 1798027578,
+    "public": true
+  },
+  "openbot": {
+    "type": "github",
+    "owner": "openbot-hub",
+    "repo": "openbot",
+    "rev": "e6c7ee7d086041863d76b9601f0375e5ea6be74a",
+    "narHash": "sha256-4LppblrtN3FRxp7/MSrQuZCMG9hLaS+B0kxvikjuIGY=",
+    "lastModified": 1798020053,
+    "public": true
+  },
+  "stylix": {
+    "type": "github",
+    "owner": "nix-community",
+    "repo": "stylix",
+    "rev": "3482216365d1a373c31b5d500a8671ff78f66a10",
+    "narHash": "sha256-Mv2wmGmur+kkEF3WdSfqrwrraAbRTnYjMPKVoWHpLd8=",
+    "lastModified": 1795894783,
+    "public": true
+  },
+  "sunbird": {
+    "type": "github",
+    "owner": "sunbird-tools",
+    "repo": "sunbird",
+    "rev": "6d4f465473cb4c43996e3ddefa3337e1fa5c9082",
+    "narHash": "sha256-OvbMSr+x5AarOyjpybYNShvOk1EQViOt8rIuJLXfJn4=",
+    "lastModified": 1797968479,
+    "public": true
+  },
+  "voxtype": {
+    "type": "github",
+    "owner": "peteonrails",
+    "repo": "voxtype",
+    "rev": "7e856650c75f0a04ca3218be4c3562c85c61fa69",
+    "narHash": "sha256-PtnVXhyOqUb11bmpwGBY9l5e3fDbkPQfDr7/lHaplZ0=",
+    "lastModified": 1795832040,
+    "public": true
+  },
+  "wallpaper-guardian": {
+    "type": "path",
+    "path": "../apps/wallpaper/wallpaper-guardian"
+  },
+  "zen-browser": {
+    "type": "github",
+    "owner": "0xc000022070",
+    "repo": "zen-browser-flake",
+    "rev": "740861e0cf729d9cde7288bb9d2ab403ba21b989",
+    "narHash": "sha256-kL++s227tJdg7x/pz6OfDANA9kM/Ysgqd8ps+fnCHGg=",
+    "lastModified": 1798070494,
+    "public": true
+  }
+}

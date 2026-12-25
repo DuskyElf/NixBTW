@@ -13,7 +13,7 @@ A dependency named in `.tack/pins.toml`, which states intent publicly in this re
 _Avoid_: Flake input for a tack pin outside the `inputs` access shape
 
 **Pin lock**:
-The generated `.tack/pins.lock.json` naming exact commits for the **Tack pins**. It is not tracked in this repository, so a fresh clone runs `tack update` once before anything evaluates.
+The generated `.tack/pins.lock.json` naming exact commits for the **Tack pins**. It is tracked in this repository and committed by the daily CI run after a successful build and publish, so a fresh clone evaluates immediately once its submodules are initialized (`git submodule update --init --recursive`); the home configuration reads the path:-pinned submodule trees.
 _Avoid_: flake.lock
 
 **Pin track**:
@@ -21,7 +21,7 @@ How a **Tack pin** is allowed to move, on an axis separate from the daily run's 
 _Avoid_: Treating track and daily-list membership as the same fact
 
 **Daily pin**:
-A **Tack pin** named in a host's `dailyUpdate.pins`, re-locked by the daily run. Membership decides only that the run re-locks it: for a floating-ref pin that floats it forward, and for the rev-pinned kernel pin it merely re-locks to the rev `pins.toml` already names, which is how a merged kernel PR reaches the machine. A pin not named keeps its locked rev. "Floating pin" in comments means a pin whose ref can float under `tack update`, which is not quite the daily list.
+A **Tack pin** named in a host's `dailyUpdate.pins`, moved by the daily CI run and committed to main with the lock it built. The laptop's daily run applies that commit and never re-locks a pin. A pin not named keeps its locked rev, except `nixpkgs-kernel-update`, which the daily run always names explicitly (forward-only), so omitting it from a host's list does not freeze it. "Floating pin" in comments means a pin whose ref can float under `tack update`, which is not quite the daily list.
 _Avoid_: Floating pin, for the daily list as a whole
 
 **Frozen pin**:
@@ -29,7 +29,7 @@ A **Tack pin** kept at a fixed ref and moved only by hand, for tools missing fro
 _Avoid_: Stable pin unless the stable channel is meant
 
 **Gated pin**:
-A **Tack pin** whose rev moves only through its own review gate, currently `nixpkgs-kernel-update`, moved by kernel CI alone. It sits in `dailyUpdate.pins` only so the daily run re-locks it to the gated rev; naming it there does not make it a **Daily pin** in the floating sense.
+A **Tack pin** whose rev moves only through its own build gate, currently `nixpkgs-kernel-update`. The daily CI run re-locks it from its release branch and holds it at its locked rev whenever any host would go backwards; the gate is the successful build, not a merge.
 _Avoid_: Daily kernel pin
 
 **Power helper**:
@@ -41,7 +41,7 @@ A sandbox wrapper from `lib/jail.nix` around a package, granting only the paths 
 _Avoid_: Sandbox for the whole machine, unjailed
 
 **Signed kernel cache**:
-The binary cache that serves this machine's tuned kernel and the out-of-tree nvidia module built against it, keyed and signed so the laptop substitutes what CI built instead of compiling it. This is the preferred name; the same cache is called "signed cache" and "binary cache" in adjacent comments and a "substituter" when naming its Nix setting. Narinfos are served from the project page while the nar files themselves live as release assets.
+The binary cache that serves heavy compilations the public caches lack (the tuned kernel, the out-of-tree nvidia module, Rust and Go builds), as one signed daily release, keyed and signed so the laptop substitutes what CI built instead of compiling it. The site serves the newest two daily releases. This is the preferred name; the same cache is called "signed cache" and "binary cache" in adjacent comments and a "substituter" when naming its Nix setting. Narinfos are served from the project page while the nar files themselves live as release assets.
 _Avoid_: Local kernel build, bare substituter for this cache
 
 **Entry point**:

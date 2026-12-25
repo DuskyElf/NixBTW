@@ -52,7 +52,6 @@
     ../../apps/obsidian.nix
     ../../apps/chromium.nix
     ../../apps/blender.nix
-    ../../apps/gnucash.nix
     ../../apps/idle.nix
     ../../apps/niri/home.nix
     ../../apps/screenpad/home.nix

@@ -1,8 +1,8 @@
 name: "Publish The Signed Cache"
 
-# The deploy half of the substituter at CACHE_URL. Called by
-# compile-kernel.yml, which publishes the kernels to the same site from the
-# same gh-pages branch.
+# The deploy half of the substituter at CACHE_URL. Called by daily.yml,
+# which publishes the day's heavy paths to the same site from the same
+# gh-pages branch.
 #
 # It is a reusable workflow rather than steps inlined in the caller so a second
 # publisher can share the deploy instead of copying it. That matters because
@@ -62,8 +62,10 @@ jobs:
       #
       # Each release is read through its PACKAGED manifest rather than its asset
       # list, so only the paths that release actually publishes are served.
-      # Every release with the kernel- tag lands here, and this is the one
-      # place that knows the site is the union of what those releases serve.
+      # Daily releases (daily-) are the current scheme; legacy kernel-
+      # releases stay served while they survive, so a generation on an old
+      # kernel still substitutes. This is the one place that knows the site
+      # is the union of what those releases serve.
       - name: Gather Narinfos From Every Cache Release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -73,7 +75,7 @@ jobs:
           : > ./skipped-releases
           contributed=0
           gh release list --repo "$RELEASE_REPO" --limit 100 --json tagName \
-            -q '.[] | select(.tagName | test("^kernel-")) | .tagName' \
+            -q '.[] | select(.tagName | test("^(daily-|kernel-)")) | .tagName' \
             | sort -V > ./kept-releases
           while read -r tag; do
             [ -n "$tag" ] || continue
@@ -183,8 +185,8 @@ jobs:
           done
 
           # A broken site must fail here instead of burning ten minutes of
-          # retries per path. The site serves only the pruned kernel releases,
-          # so a handful of paths: three that never became servable is a broken
+          # retries per path. The site serves only the kept releases, so a
+          # handful of paths: three that never became servable is a broken
           # deploy or a broken site, not a file that lagged behind Pages.
           misses=0
 

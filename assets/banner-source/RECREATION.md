@@ -74,6 +74,6 @@ fonts.conf DejaVu fallback dir exists here; on another machine repoint that
 dir line (see fonts.conf portability above) or missing-glyph fallback may
 differ.
 
-The daily check-banner-versions workflow compares these version strings
-against the pinned flake and opens a review PR when one moves; see
-.github/workflows/check-banner-versions.yml.
+The daily workflow compares these version strings against the pinned flake
+and commits any edit together with the pin lock; see
+.github/workflows/daily.yml. Regenerating the PNG stays a manual step.

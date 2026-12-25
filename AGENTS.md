@@ -5,9 +5,9 @@ Control rules:
 * Test before you report back. Reproduce with a deterministic check where possible and paste the exact result.
 * Leave the tree clean. Never commit agent state, lock noise, or session files.
 
-This machine auto updates daily (`apps/daily-update/`), which moves its `dailyUpdate.pins` with `tack update`. A pin named there moves every run; one that is not keeps its locked rev, so a hand-edited pin URL reaches a machine only after `tack update <pin>` or a new entry in that list. Dependencies are tack pins: `.tack/pins.toml` is public and states intent, `.tack/pins.lock.json` names exact commits and is gitignored, so a fresh clone must run `tack update` once before anything evaluates.
+This machine auto updates daily (`apps/daily-update/`, apply-only). The daily CI run moves `dailyUpdate.pins` with `tack update` and commits the lock it built. A pin named there moves every CI run; one that is not keeps its locked rev, so a hand-edited pin URL reaches a machine only after `tack update <pin>` or a new entry in that list. Dependencies are tack pins: `.tack/pins.toml` states intent, `.tack/pins.lock.json` names exact commits and is tracked, so a fresh clone evaluates immediately once its submodules are initialized. One exception to the pin list: the daily CI run always names `nixpkgs-kernel-update` explicitly (forward-only), so omitting it from a host's list does not freeze it.
 
-There is no deploy wrapper and no second repo. The switch helpers evaluate `nix/entry.nix`, a plain Nix file, so the system and home configurations are built from the working tree: uncommitted edits and the gitignored pin lock are read in place, with no store copy and no lock override. `flake.nix` stays as the compatibility entry point for `nixos-rebuild --flake "path:$PWD#host"` and any other flake consumer.
+There is no deploy wrapper and no second repo. The switch helpers evaluate `nix/entry.nix`, a plain Nix file, so the system and home configurations are built from the working tree: uncommitted edits are read in place, with no store copy and no lock override. `flake.nix` stays as the compatibility entry point for `nixos-rebuild --flake "path:$PWD#host"` and any other flake consumer.
 
 The layout is the first thing to read:
 * `flake.nix` and `nix/entry.nix` are the two entry points and both only wire outputs from `lib/`: the flake serves `--flake` consumers, the plain file is what the switch helpers use. Both get their inputs from `import ./.tack`. Every directory under `hosts/` becomes a host.
@@ -30,11 +30,11 @@ All rebuilds go through the helpers, which evaluate `nix/entry.nix` from the wor
 
 Dev shells are `nix-shell` reading `shell.nix`, never `nix develop .`: the flake form copies the checkout, submodules included, on every entry and hides a new file until `git add`. Both this repo and `neovimBTW` carry a `shell.nix` for that reason.
 
-An ad-hoc eval of the flake needs an explicit `path:` reference, because a git flake eval cannot see the untracked pin lock: `nix eval "path:$PWD#kernelVersions"`, not `nix eval .#kernelVersions`. The helpers avoid the question by evaluating `nix/entry.nix` instead. `nix fmt` always evaluates `.` whatever you pass it, so format with `nix-shell --run treefmt`.
+`nix fmt` always evaluates `.` whatever you pass it, so format with `nix-shell --run treefmt`.
 
 A few paths are not obvious from the import list: `apps/niri/system.nix` needs the system helper while the rest of `apps/niri/` is a home module, `apps/tailscale.nix` is system because the tailnet service is system-wide, and a change to `flake.nix` or `lib/` reaches both the system and home configurations, so run the system half first.
 
-This host has custom kernel config that's heavily fine-tuned for the hardware. It's built on Github actions and released on github & gh-pages and then used as cache. There's Github CI for checking for kernel update daily independent of the host. The CI creates a PR, when merged starts to build the kernel on github. Nothing is built locally in normal use; the code documents one exception, a kernel no cache holds yet (the laptop compiles it).
+This host has custom kernel config that's heavily fine-tuned for the hardware. It's built on Github actions inside the one daily workflow: pins move, both closures build, heavy compilations publish to the signed cache, and only then does the lock commit land on main. Nothing is built locally in normal use; the one exception is a kernel no cache holds yet, where the daily run skips the switch instead of compiling it.
 
 A host with no helper yet switches with `sudo nixos-rebuild switch --no-flake -f <dots>/nix/entry.nix -A nixos.<host>`, and activates home with `hm-switch.sh`; the plain `home-manager` CLI is also what runs `news` and `generations`, and `home-manager switch --rollback`.
 

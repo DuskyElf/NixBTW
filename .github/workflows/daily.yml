@@ -1,0 +1,230 @@
+name: "Daily"
+
+# One daily run owns the whole rotation. It re-locks only the pins the hosts
+# name as daily pins (plus the kernel pin, held forward-only), builds the
+# full system and home closures against the candidate lock, publishes every
+# heavy compilation the public caches lack to the signed cache, updates the
+# banner versions, and only then commits the lock and banner edit directly
+# to main. Any failure commits nothing and ends the run red. There is no PR
+# in the daily rotation any more: the build, not a merge, is the gate.
+#
+# Commit last is structural, not a convention the steps could forget:
+# build-publish uploads the release assets, the publish job (publish-cache)
+# deploys and verifies the site, and the commit job needs publish. A push
+# failure after publishing leaves an orphaned daily release that the next
+# run reuses through its PACKAGED manifest.
+#
+# Every flake reference is an explicit path: reference. A git flake source
+# excludes submodule contents by default, and the home build reads the
+# path:-pinned submodule trees (neovimBTW, wallpaper-guardian), so a plain
+# .# reference would evaluate the home closure against empty directories.
+
+on:
+  schedule:
+    - cron: "0 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: daily
+  cancel-in-progress: false
+
+jobs:
+  build-publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 0
+
+      - name: Load Cache Constants
+        run: |
+          set -euo pipefail
+          {
+            echo "CACHE_URL=$(jq -r .url lib/kernel-cache.json)"
+            echo "RELEASE_REPO=$(jq -r .releaseRepo lib/kernel-cache.json)"
+            echo "CACHE_KEY_NAME=$(jq -r .keyName lib/kernel-cache.json)"
+            echo "CACHE_PUBLIC_KEY=$(jq -r .publicKey lib/kernel-cache.json)"
+          } >> "$GITHUB_ENV"
+
+      - name: Install Nix
+        uses: cachix/install-nix-action@v31
+        with:
+          extra_nix_config: |
+            experimental-features = nix-command flakes
+            extra-substituters = https://cache.nixos.org ${{ env.CACHE_URL }}
+            extra-trusted-public-keys = cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY= ${{ env.CACHE_KEY_NAME }}:${{ env.CACHE_PUBLIC_KEY }}
+
+      - name: Install Tack
+        run: nix profile install github:NixOS/nixpkgs/nixos-unstable#tack
+
+      # Seconds, no nix eval between them. These rehearse the shell logic
+      # below against fixtures, because a wrong answer there is silent.
+      - name: Rehearse The Daily Steps
+        run: |
+          set -euo pipefail
+          ./.github/test-classify-heavy.sh
+          ./.github/test-kernel-hold.sh
+          ./.github/test-collect-publish.sh
+          ./.github/test-daily-workflow.sh
+          ./.github/test-banner-compare.sh
+
+      - name: Name The Daily Pins And Tag
+        id: tag
+        run: |
+          set -euo pipefail
+          # The pins come from the host data through the dailyPins output,
+          # never a list repeated here. The kernel pin is named explicitly
+          # as well, so a host that forgets it still tracks its branch.
+          PINS=$(nix eval --json "path:$PWD#dailyPins" | jq -r '[.[]] | add | unique | .[]')
+          grep -qx 'nixpkgs-kernel-update' <<<"$PINS" || PINS="$PINS"$'\n'"nixpkgs-kernel-update"
+          printf '%s\n' "$PINS" > "$RUNNER_TEMP/daily-pins"
+          cat "$RUNNER_TEMP/daily-pins"
+          echo "tag=daily-$(date -u +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
+
+      - name: Relock The Daily Pins
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          mapfile -t PINS < "$RUNNER_TEMP/daily-pins"
+          ./.github/daily-relock.sh "${PINS[@]}"
+
+      # The build gate is real: both full closures against the candidate
+      # lock. A green eval alone never commits.
+      - name: Build Both Closures
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          : > "$RUNNER_TEMP/roots"
+          for host in $(nix eval --json "path:$PWD#dailyPins" | jq -r 'keys[]'); do
+            home_key=$(nix eval --json --apply 'builtins.attrNames' "path:$PWD#homeConfigurations" \
+              | jq -r --arg suffix "@$host" '.[] | select(endswith($suffix))' | head -n1)
+            [ -n "$home_key" ] || { echo "no home configuration for $host" >&2; exit 1; }
+            nix build --no-link --print-out-paths \
+              "path:$PWD#nixosConfigurations.$host.config.system.build.toplevel" \
+              "path:$PWD#homeConfigurations.$home_key.config.home.activationPackage" \
+              >> "$RUNNER_TEMP/roots"
+          done
+          sort -u "$RUNNER_TEMP/roots" -o "$RUNNER_TEMP/roots"
+          cat "$RUNNER_TEMP/roots"
+
+      - name: Check Every Kernel Config
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          for host in $(nix eval --json "path:$PWD#dailyPins" | jq -r 'keys[]'); do
+            [ -f ".github/kernel-asserts/$host.txt" ] || { echo "no kernel asserts for $host" >&2; exit 1; }
+            nix build --no-link --out-link "./result-$host" \
+              "path:$PWD#nixosConfigurations.$host.config.boot.kernelPackages.kernel.configfile"
+            ./.github/check-kernel-config.sh "./result-$host" ".github/kernel-asserts/$host.txt"
+          done
+
+      - name: Apply Banner Versions
+        id: banner
+        env:
+          CHANGES: ${{ runner.temp }}/banner-changes
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          VERSIONS=$(nix eval --json "path:$PWD#nixosConfigurations.asus" --apply \
+            'c: { release = c.config.system.nixos.release; codeName = c.config.system.nixos.codeName; kernel = c.config.boot.kernelPackages.kernel.version; zsh = c.pkgs.zsh.version; tmux = c.pkgs.tmux.version; }')
+          [ -n "$VERSIONS" ] || { echo "the flake returned no banner versions" >&2; exit 1; }
+          MOVED=$(python3 .github/banner-bump.py apply \
+            --html assets/banner-source/index.html --versions "$VERSIONS")
+          if [ -z "$MOVED" ]; then
+            echo "banner versions still current"
+            touch "$CHANGES"
+          else
+            printf '%s\n' "$MOVED" > "$CHANGES"
+            echo "moved=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Collect Heavy Paths
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          ./.github/collect-heavy.sh "$RUNNER_TEMP/roots" > "$RUNNER_TEMP/heavy"
+          cat "$RUNNER_TEMP/heavy"
+
+      - name: Publish Heavy Paths
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NIX_SECRET_KEY: ${{ secrets.NIX_SECRET_KEY }}
+        run: |
+          set -euo pipefail
+          ./.github/publish-heavy.sh "${{ steps.tag.outputs.tag }}" "$RUNNER_TEMP/heavy"
+
+      - name: Stage The Candidate Commit
+        uses: actions/upload-artifact@v4
+        with:
+          name: daily-candidate
+          path: |
+            .tack/pins.lock.json
+            assets/banner-source/index.html
+          if-no-files-found: error
+
+  # Deploy and verify the signed cache site from every kept release. The
+  # caller declares the gh-pages lock and the write permission; the called
+  # workflow cannot widen its token.
+  publish:
+    needs: build-publish
+    permissions:
+      contents: write
+    concurrency:
+      group: cache-publish
+      cancel-in-progress: false
+    uses: ./.github/workflows/publish-cache.yml
+
+  # Last, and only on a verified site: commit the lock and any banner edit
+  # to main in one atomic commit. Nothing here runs on a failed build,
+  # publish or verify.
+  commit:
+    needs: publish
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Download The Candidate
+        uses: actions/download-artifact@v4
+        with:
+          name: daily-candidate
+          path: candidate
+
+      - name: Commit The Lock To Main
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          cp candidate/.tack/pins.lock.json .tack/pins.lock.json
+          cp candidate/assets/banner-source/index.html assets/banner-source/index.html
+          CHANGED=$(git diff --name-only)
+          if [ -z "$CHANGED" ]; then
+            echo "nothing moved today, no commit"
+            exit 0
+          fi
+          printf '%s\n' "$CHANGED"
+          for f in $CHANGED; do
+            case $f in
+              .tack/pins.lock.json|assets/banner-source/index.html) ;;
+              *) echo "unexpected changed file: $f" >&2; exit 1 ;;
+            esac
+          done
+          git add .tack/pins.lock.json assets/banner-source/index.html
+          git commit -m "chore(daily): move pins, publish cache, update lock"
+          git push origin HEAD:main

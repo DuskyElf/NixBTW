@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Update the VarT banner source strings and build the bump PR message.
+"""Update the VarT banner source strings and build the bump commit message.
 
   banner-bump.py apply --html <index.html> --versions <json>
   banner-bump.py message title|body <changes>
@@ -11,8 +11,8 @@ prints one "name<TAB>old<TAB>new" line per moved value. Nothing is written when
 nothing moved, and an unexpected index.html shape or bad flake answer fails
 without touching the file: no partial edits.
 
-`message` turns that changes file into the commit subject and PR body, the same
-shape kernel-bump-message.sh uses for the kernel bump.
+`message` turns that changes file into the commit subject and body for the
+record; the daily workflow commits the edit with the lock.
 """
 import argparse
 import json
@@ -276,7 +276,8 @@ def cmd_message(args):
         "",
         "    ./shoot.sh index.html stills/varT-1280x640.png 1280 640",
         "",
-        "Nothing lands on main by itself: merging the PR is the manual gate.",
+        "The daily run commits this edit together with the pin lock it built and",
+        "published, after the closures build and the cache verifies.",
     ]
     print("\n".join(out))
 

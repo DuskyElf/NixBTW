@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# The one daily run: pull the merged work, move the floating pins, rebuild the
-# system and home-manager, pin the devshells the collection has to keep, and
-# collect the store.
+# The one daily run: pull the merged work, rebuild the system and
+# home-manager, pin the devshells the collection has to keep, and collect
+# the store. Apply-only: the daily CI run moves the pins and commits the
+# lock it built, so this run never re-locks anything.
 #
 #   daily-update.sh [marker] [system-switch] [options]
 #                   the whole run; the `daily-update` user timer calls it
@@ -17,8 +18,6 @@
 #                                    unit for root's (default: on)
 #   --home-switch <path>             home switch to run after the system one
 #                                    (default: <dots>/apps/home-switch/hm-switch.sh)
-#   --pins "<names>"                 the .tack pins `tack update` moves
-#                                    (default: the laptop's full list)
 #   --kernel-cache <url> / --no-kernel-cache
 #                                    substituter that must already serve this
 #                                    host's kernel (or a store that already has
@@ -53,13 +52,13 @@
 # on a working switch. A failed update, pull, switch or collection exits
 # nonzero and notifies.
 #
-# Every tool comes from the login PATH the user manager hands a unit; nix, tack,
+# Every tool comes from the login PATH the user manager hands a unit; nix,
 # nix-collect-garbage, git, sudo, curl, systemctl and notify-send all live there. The
 # inline unit this replaces relied on the same PATH for its bare nix and git.
 #
 # When the machine disagrees with this repo, suspect this run's drift first, not
-# a local edit, and do not hand-edit the pins it moves: the next run overwrites
-# them.
+# a local edit. The pins move only in CI now, so a hand-moved pin reaches this
+# machine only after the daily run commits it.
 set -euo pipefail
 
 # The handover below re-runs this file, so the arguments have to survive the
@@ -71,13 +70,8 @@ dots=$(cd -- "$(dirname -- "$(readlink -f -- "$0")")/../.." && pwd)
 devshells=1
 collect=1
 home_switch=
-# The laptop's list. The unit always passes this host's list from lib/host.nix
-# dailyUpdate.pins, so production never reads this default. Daily pins float
-# every run. The kernel pin only re-locks to the rev pins.toml names, which
-# is how a merged kernel PR reaches the machine. A pin not named here
-# keeps its locked rev, and a `path:` pin is read from the checkout so it has
-# nothing to move.
-pins="nixpkgs-stable nixpkgs-unstable-small-daily zen-browser nixpkgs-kernel-update"
+# No pin list: the daily CI run moves the host's dailyUpdate.pins and commits
+# the lock. This run applies whatever main carries.
 marker=
 kernel_cache=
 # apps/daily-update/system.nix links this store copy for the NOPASSWD rule, and
@@ -92,7 +86,7 @@ usage() {
   if [ "$#" -gt 0 ]; then
     echo "${0##*/}: $*" >&2
   fi
-  echo "usage: ${0##*/} [marker] [system-switch] [--devshells|--no-devshells] [--collect|--no-collect] [--home-switch PATH] [--pins NAMES] [--kernel-cache URL|--no-kernel-cache]" >&2
+  echo "usage: ${0##*/} [marker] [system-switch] [--devshells|--no-devshells] [--collect|--no-collect] [--home-switch PATH] [--kernel-cache URL|--no-kernel-cache]" >&2
   exit 2
 }
 
@@ -109,9 +103,11 @@ while [ "$#" -gt 0 ]; do
       home_switch=$1
       ;;
     --pins)
+      # Migration only: a unit installed before the apply-only change still
+      # passes its host pin list, and the self-update handover reruns this
+      # script with those arguments. Consume and ignore; pins move in CI.
       [ "$#" -ge 2 ] || usage "--pins needs a list of pin names"
       shift
-      pins=$1
       ;;
     --kernel-cache)
       [ "$#" -ge 2 ] || usage "--kernel-cache needs a url"
@@ -134,11 +130,6 @@ while [ "$#" -gt 0 ]; do
   esac
   shift
 done
-
-# An empty list must not reach `tack update` with no names: that updates every
-# pin, which is not what a host with no pins asked for.
-[ -n "$pins" ] || usage "--pins must name at least one pin"
-read -r -a pin_names <<<"$pins"
 
 marker=${marker:-$HOME/.local/state/daily-update/gc-request}
 home_switch=${home_switch:-$dots/apps/home-switch/hm-switch.sh}
@@ -170,10 +161,9 @@ work_in_progress() {
     [ -e "$dir/MERGE_HEAD" ] || [ -e "$dir/CHERRY_PICK_HEAD" ]
 }
 
-# Merging upstream is the one manual gate left in the kernel rotation (the
-# check workflow opens a PR, the merge is the gate, CI publishes the binary), so
-# the run picks the merge up instead of waiting for a hand pull. The rebase
-# keeps any local work in the way.
+# The daily run picks up merged work (pin moves, cache publishes and the lock
+# commit all land on main from CI) instead of waiting for a hand pull. The
+# rebase keeps any local work in the way.
 #
 # Returns 0 on a clean pull, 1 when the pull did not happen and the tree is
 # untouched, 2 when work is already in progress and the pull was skipped, 3 when
@@ -213,9 +203,7 @@ pull_merged() {
 }
 
 # The helper is the hand-run command with the password taken out: fixed entry
-# point, fixed attribute, hostConfig.dailyUpdate.cores. A cache hit costs a
-# minute, and a kernel that has to compile is the one case where the count
-# matters.
+# point, fixed attribute, hostConfig.dailyUpdate.cores.
 #
 # Two switches can overlap (the timer's and a hand run that does not take the
 # helper's lock), and both end at switch-to-configuration, which starts as one
@@ -378,23 +366,7 @@ else
   fi
 
   if [ "$tree_ok" -eq 0 ]; then
-    log "checkout is not ready, skipping the pin move and both switches"
-  # tack asks GitHub for commit metadata on every github pin it moves, and a
-  # rate-limited answer fails that pin, so hand it the login account's gh token
-  # when there is one. The variable is scoped to this command, not exported to
-  # the switches; a machine with no gh login falls back to unauthenticated
-  # calls, which one run a day does not exhaust.
-  elif ! (
-    cd -- "$dots" || exit 1
-    token=$(gh auth token 2>/dev/null) || token=
-    if [ -n "$token" ]; then
-      GH_TOKEN=$token tack update "${pin_names[@]}"
-    else
-      tack update "${pin_names[@]}"
-    fi
-  ); then
-    notify -u critical "Update failed" "Failed to update pins"
-    status=1
+    log "checkout is not ready, skipping both switches"
   else
     if [ -n "$kernel_cache" ]; then
       log "checking $kernel_cache for this host's kernel"
@@ -421,8 +393,7 @@ else
       # The kernel check above already said why. The tail below still runs.
       :
     elif log "switching the system" && switch_system; then
-      # cores = 2 keeps a post-pin-move rebuild polite while the machine is in
-      # use.
+      # cores = 2 keeps a rebuild polite while the machine is in use.
       if NIX_CONFIG="cores = 2" "$home_switch"; then
         notify "Update successful" "Updated, system and home switched"
       else

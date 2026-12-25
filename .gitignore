@@ -1,8 +1,5 @@
 **/*.swp
-# .tack/pins.toml is public and says what we pull. The lock names exact commits,
-# so it stays out of the public repo. Nothing versions it; the daily run rewrites
-# it in place, and a fresh clone runs `tack update` once.
-.tack/pins.lock.json
+# .tack/pins.lock.json is tracked: CI commits the lock it built and published.
 .tmp/
 # A leftover private repo from the flake era. Delete it only after a switch has
 # installed the entry-point nixos-switch.sh: before that the running helper

@@ -1,18 +1,10 @@
 # The source tree for the laptop.
 #
-# Dependencies are tack pins: .tack/pins.toml states intent and is public,
-# .tack/pins.lock.json names the exact commits and is not. `import ./.tack`
-# returns them as flake-shaped inputs, and that is all this file does with
-# dependencies, so everything that reads the tree as a flake still works.
-#
-# One catch comes from that privacy: a git flake eval sees tracked files only,
-# so it cannot see the ignored lock and cannot evaluate this tree. Anything
-# using this flake must reference it as `path:<checkout>`, for example
-# `nixos-rebuild switch --flake "path:$PWD#asus"`. The switch helpers do not use
-# this file at all; they evaluate nix/entry.nix, which needs no flake.
-#
-# The lock is untracked, so a fresh clone must run `tack update` once before
-# either form can resolve.
+# Dependencies are tack pins: .tack/pins.toml states intent and
+# .tack/pins.lock.json names the exact commits. Both are tracked, so a fresh
+# clone evaluates immediately. `import ./.tack` returns them as flake-shaped
+# inputs, and that is all this file does with dependencies, so everything that
+# reads the tree as a flake still works.
 {
   description = "DuskyElf's dotfiles";
 
@@ -21,33 +13,28 @@
   outputs =
     { self, ... }@args:
     let
-      inputs =
-        if builtins.pathExists ./.tack/pins.lock.json then
-          (import ./.tack) { overrides = args.tackOverrides or { }; }
-        else
-          throw ''
-            .tack/pins.lock.json is not in this flake's source.
-            The lock is deliberately untracked here, so a git flake eval cannot see
-            it and `tack update` alone will not fix this form. Evaluate with a path:
-            reference instead, which is what the switch helpers do:
-
-                nixos-rebuild switch --flake "path:$PWD#asus"
-                nix eval "path:$PWD#kernelVersions"
-
-            A fresh clone also needs `tack update` once before the path: form can
-            resolve. nix/entry.nix is the flake-free entry point and needs neither.
-          '';
+      inputs = (import ./.tack) { overrides = args.tackOverrides or { }; };
 
       dotfiles = import ./lib { inherit inputs; };
       hosts = dotfiles.hosts;
     in
     {
+      # The pins the daily CI run moves, keyed by host name, from each host's
+      # dailyUpdate.pins. One list in the host data, read by CI here, so adding
+      # a daily pin is a host edit, not a workflow edit:
+      #   nix eval --json ".#dailyPins"
+      dailyPins = builtins.listToAttrs (
+        map (host: {
+          name = host.hostConfig.hostName;
+          value = host.hostConfig.dailyUpdate.pins;
+        }) hosts
+      );
+
       # The kernel each host runs, keyed by host name. One question to a
       # candidate pin returns every machine's answer, so CI never re-derives a
       # selection that lives in the host files:
       #   nix eval --json "path:$PWD#kernelVersions"
-      # after moving nixpkgs-kernel-update in .tack/pins.toml and running
-      # `tack update nixpkgs-kernel-update`. The value comes from
+      # after the daily run re-locks nixpkgs-kernel-update. The value comes from
       # hosts/asus/stable-kernel.nix, which reads that pin.
       kernelVersions = builtins.listToAttrs (
         map (host: {

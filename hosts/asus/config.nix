@@ -36,16 +36,19 @@
   tailscale.operator = true;
 
   # The laptop runs the whole daily update: the devshell pin and the store
-  # collection, tied to the desktop session. Daily pins float
-  # every run. The kernel pin only re-locks to the rev pins.toml names, which
-  # is how a merged kernel PR reaches the machine. A pin left out keeps its
-  # locked rev.
+  # collection, tied to the desktop session. The daily CI run moves these
+  # pins and commits the lock; the laptop run only applies it. A pin left
+  # out keeps its locked rev, except nixpkgs-kernel-update, which CI always
+  # names explicitly (forward-only), so leaving it out would not freeze it.
   dailyUpdate = {
+    # The kernel safety check is on: the daily run skips both switches until
+    # the signed cache serves this host's kernel, instead of compiling it.
+    kernelCache = (builtins.fromJSON (builtins.readFile ../../lib/kernel-cache.json)).url;
     devshells = true;
     graphicalSession = true;
     cores = 16;
     # Submodule pins are path: pins, so a bumped submodule needs no pin move.
-    # The kernel pin is here so a merged kernel PR re-locks on the next run.
+    # The kernel pin is here so the daily CI run moves it (forward-only).
     pins = [
       "nixpkgs-stable"
       "nixpkgs-unstable-small-daily"
