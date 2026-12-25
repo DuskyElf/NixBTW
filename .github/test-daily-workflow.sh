@@ -118,6 +118,8 @@ print(n.group(1) if n else "")
 PY
 }
 [ "$(needs_of publish)" = "build-publish" ] && ok "publish needs build-publish" || bad "publish job does not need build-publish"
+grep -A8 '^  publish:' "$workflow" | grep -q 'cancelled' \
+  && bad "publish job overrides needs-success with !cancelled()" || ok "publish runs only on build-publish success"
 [ "$(needs_of commit)" = "publish" ] && ok "commit needs publish" || bad "commit job does not need publish"
 grep -q 'uses: ./.github/workflows/publish-cache.yml' "$workflow" \
   && ok "publish calls the reusable cache deploy" || bad "publish job lost its cache deploy call"

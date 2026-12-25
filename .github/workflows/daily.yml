@@ -44,11 +44,23 @@ jobs:
           submodules: recursive
           fetch-depth: 0
 
+      - name: Load Cache Constants
+        run: |
+          set -euo pipefail
+          {
+            echo "CACHE_URL=$(jq -r .url lib/kernel-cache.json)"
+            echo "RELEASE_REPO=$(jq -r .releaseRepo lib/kernel-cache.json)"
+            echo "CACHE_KEY_NAME=$(jq -r .keyName lib/kernel-cache.json)"
+            echo "CACHE_PUBLIC_KEY=$(jq -r .publicKey lib/kernel-cache.json)"
+          } >> "$GITHUB_ENV"
+
       - name: Install Nix
         uses: cachix/install-nix-action@v31
         with:
           extra_nix_config: |
             experimental-features = nix-command flakes
+            extra-substituters = https://cache.nixos.org ${{ env.CACHE_URL }}
+            extra-trusted-public-keys = cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY= ${{ env.CACHE_KEY_NAME }}:${{ env.CACHE_PUBLIC_KEY }}
 
       - name: Install Tack
         run: nix profile install github:NixOS/nixpkgs/nixos-unstable#tack
@@ -63,15 +75,6 @@ jobs:
           ./.github/test-collect-publish.sh
           ./.github/test-daily-workflow.sh
           ./.github/test-banner-compare.sh
-
-      - name: Load Cache Constants
-        run: |
-          set -euo pipefail
-          {
-            echo "CACHE_URL=$(jq -r .url lib/kernel-cache.json)"
-            echo "RELEASE_REPO=$(jq -r .releaseRepo lib/kernel-cache.json)"
-            echo "CACHE_KEY_NAME=$(jq -r .keyName lib/kernel-cache.json)"
-          } >> "$GITHUB_ENV"
 
       - name: Name The Daily Pins And Tag
         id: tag
@@ -178,7 +181,6 @@ jobs:
     needs: build-publish
     permissions:
       contents: write
-    if: ${{ !cancelled() }}
     concurrency:
       group: cache-publish
       cancel-in-progress: false
