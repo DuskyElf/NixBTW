@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Exercise the compare step of check-banner-versions.yml against fake nix and
+# Exercise the compare step of daily.yml against fake nix and
 # tack.
 #
 #   ./.github/test-banner-compare.sh
@@ -23,7 +23,7 @@
 set -euo pipefail
 
 repo=$(cd "$(dirname "$0")/.." && pwd)
-workflow=$repo/.github/workflows/check-banner-versions.yml
+workflow=$repo/.github/workflows/daily.yml
 helper=$repo/.github/banner-bump.py
 index=$repo/assets/banner-source/index.html
 mkdir -p "$repo/.tmp"
@@ -87,16 +87,11 @@ else:
 PY
 }
 
-# A nix that answers the one question the step asks, and only after tack has
-# written the lock the fresh checkout does not carry.
+# A nix that answers the one question the step asks.
 cat >"$scratch/fakebin/nix" <<'SH'
 #!/usr/bin/env bash
 set -euo pipefail
 if [ "${1:-}" = "eval" ]; then
-  [ -f .tack/pins.lock.json ] || {
-    echo "fake nix: eval ran before tack update wrote the lock" >&2
-    exit 1
-  }
   printf '%s\n' "${FAKE_VERSIONS-}"
   exit 0
 fi
@@ -104,8 +99,7 @@ echo "fake nix: unsupported: $*" >&2
 exit 1
 SH
 
-# A tack that records what was updated and writes the lock, as the real one
-# does.
+# A tack that records what was updated, as the real one does.
 cat >"$scratch/fakebin/tack" <<'SH'
 #!/usr/bin/env bash
 set -euo pipefail
@@ -118,7 +112,7 @@ SH
 
 chmod +x "$scratch/fakebin/nix" "$scratch/fakebin/tack"
 
-extract "Compare Banner Versions With Pinned Flake" >"$scratch/compare.sh"
+extract "Apply Banner Versions" >"$scratch/compare.sh"
 
 fail=0
 
@@ -177,8 +171,6 @@ check_case() {
         && { echo "FAIL $name: index.html did not change"; ok=0; }
       ;;
   esac
-  grep -qx 'update all' "$dir/tack.log" \
-    || { echo "FAIL $name: tack update (all) did not run"; ok=0; }
   if [ "$ok" = 1 ]; then echo "ok   $name"; else
     echo "--- log"; awk '{print "    " $0}' "$dir/log"; fail=1
   fi
@@ -353,7 +345,7 @@ done
 for line in \
   'This updates every copy of the moved strings in' \
   '    ./shoot.sh index.html stills/varT-1280x640.png 1280 640' \
-  'Nothing lands on main by itself: merging the PR is the manual gate.'; do
+  'The daily run commits this edit together with the pin lock it built and'; do
   if printf '%s\n' "$body" | grep -qxF -- "$line"; then
     echo "ok   body keeps: $line"
   else
