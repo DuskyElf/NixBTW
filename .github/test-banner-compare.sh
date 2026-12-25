@@ -171,13 +171,13 @@ mutate_duplicate_tmux() {
   [ "$(count_of "$1" '<span>tmux 3.8</span>')" = 2 ]
 }
 
-base='{"release":"26.11","codeName":"Zokor","kernel":"7.3.10","zsh":"5.9.2","tmux":"3.8"}'
+base='{"release":"26.11","codeName":"Zokor","kernel":"7.3.11","zsh":"5.9.2","tmux":"3.8"}'
 
 check_case none "$base" 0 same
 
 # One value moves: both zsh copies (aria and fact) follow in the same write.
 check_case zsh-only \
-  '{"release":"26.11","codeName":"Zokor","kernel":"7.3.10","zsh":"5.10.0","tmux":"3.8"}' \
+  '{"release":"26.11","codeName":"Zokor","kernel":"7.3.11","zsh":"5.10.0","tmux":"3.8"}' \
   0 changed
 expect_count zsh-only 'zsh 5.10.0' 2
 expect_count zsh-only 'zsh 5.9.2' 0
@@ -198,10 +198,10 @@ check_case bad-answer 'not json' 1 same
 
 # Disagreeing or duplicated copies in index.html are refused untouched.
 check_case aria-mismatch \
-  '{"release":"26.11","codeName":"Zokor","kernel":"7.3.10","zsh":"5.10.0","tmux":"3.8"}' \
+  '{"release":"26.11","codeName":"Zokor","kernel":"7.3.11","zsh":"5.10.0","tmux":"3.8"}' \
   1 same mutate_aria_zsh
 check_case duplicate-copy \
-  '{"release":"26.11","codeName":"Zokor","kernel":"7.3.10","zsh":"5.9.2","tmux":"3.9"}' \
+  '{"release":"26.11","codeName":"Zokor","kernel":"7.3.11","zsh":"5.9.2","tmux":"3.9"}' \
   1 same mutate_duplicate_tmux
 
 exit "$fail"
