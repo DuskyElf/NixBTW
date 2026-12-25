@@ -39,7 +39,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       # The same lib/kernel-cache.json the hosts read their substituter and
       # trusted key from. The signer name is shared, not copied.
@@ -129,7 +129,7 @@ jobs:
           echo "$COUNT narinfos from $contributed release(s), $(wc -l < ./skipped-releases) skipped"
 
       - name: Deploy Narinfos To GitHub Pages
-        uses: peaceiris/actions-gh-pages@v4
+        uses: peaceiris/actions-gh-pages@84c30a85c19949d7eee79c4ff27748b70285e453 # v4
         with:
           github_token: ${{ github.token }}
           publish_dir: ./narinfos
