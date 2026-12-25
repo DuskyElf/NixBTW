@@ -1,30 +1,5 @@
 #!/usr/bin/env bash
-# test-focus-notify: deterministic checks for apps/quickshell/focus-notify.sh.
-#
-# The script runs against a fake `niri` first in PATH: `msg -j windows`
-# serves a canned window list per case, `msg action focus-window --id`
-# records the focused id, and anything else fails. `sleep` is a no-op shim
-# so the ~3s poll loop runs instantly; when NIRI_DELAYED=1 the first window
-# query returns empty to simulate a cold-starting app. Real python3/tr are
-# used; nothing touches the compositor.
-#
-# Cases:
-#   1. urgent browser   link re-targets a browser that is not the sender:
-#                       the urgent window is focused
-#   2. urgent sender    sender urgent too: the sender wins over other urgents
-#   3. sender match     nothing urgent: desktop-entry match is focused
-#   4. entry spelling   "Org.Example.Chat.desktop" matches app_id
-#                       "org.example.chat"
-#   5. app fallback     empty entry: appName "Foot" matches app_id "foot"
-#   6. no match         nothing matches: no focus call, exit 0
-#   7. no niri          niri missing: exit 0, no crash
-#   8. empty            empty args and window list: exit 0, no focus call
-#   9. cold start       window appears after the first poll: still focused
-#  10. garbage          malformed window JSON: exit 0, no focus call
-#  11. no steal         unrelated urgent appears after the first pass:
-#                       not focused
-#  12. entry path       full "/usr/share/applications/....desktop" path
-#                       matches app_id
+# Fake niri first in PATH with canned window JSON and a no-op sleep; never touches the real compositor.
 set -euo pipefail
 
 here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
@@ -49,7 +24,7 @@ focused=$work/focused
 : > "$focused"
 
 # Fake niri: serve $NIRI_JSON for window queries, record focus calls.
-cat > "$work/bin/niri" <<'EOF'
+cat > "$work/bin/niri" << 'EOF'
 #!/usr/bin/env bash
 if [ "${1:-}" = "msg" ] && [ "${2:-}" = "-j" ] && [ "${3:-}" = "windows" ]; then
   if [ "${NIRI_DELAYED:-0}" = "1" ] || [ "${NIRI_LATE:-0}" = "1" ]; then
@@ -96,77 +71,45 @@ export PATH="$work/bin:$work/sysbin" NIRI_JSON="$json" FOCUSED="$focused" CALLS=
 
 reset() { : > "$focused"; }
 
-case=1-urgent-browser
-cat > "$json" <<'EOF'
-[{"id":10,"title":"Chat","app_id":"chat","workspace_id":1,"is_focused":false,"is_urgent":false,"focus_timestamp":{"secs":100,"nanos":0}},{"id":20,"title":"Link target","app_id":"zen-beta","workspace_id":3,"is_focused":false,"is_urgent":true,"focus_timestamp":{"secs":90,"nanos":0}}]
-EOF
+write_json() { printf '%s\n' "$1" > "$json"; }
+
+case=urgent-browser
+write_json '[{"id":10,"title":"Chat","app_id":"chat","workspace_id":1,"is_focused":false,"is_urgent":false,"focus_timestamp":{"secs":100,"nanos":0}},{"id":20,"title":"Link target","app_id":"zen-beta","workspace_id":3,"is_focused":false,"is_urgent":true,"focus_timestamp":{"secs":90,"nanos":0}}]'
 reset
 "$script" "chat" "Chat"
 [ "$(cat -- "$focused")" = "20" ] || fail "focused [$(cat -- "$focused")], want 20"
 ok "urgent browser focused"
 
-case=2-urgent-sender
-cat > "$json" <<'EOF'
-[{"id":10,"title":"Chat","app_id":"chat","workspace_id":1,"is_focused":false,"is_urgent":true,"focus_timestamp":{"secs":80,"nanos":0}},{"id":20,"title":"Link target","app_id":"zen-beta","workspace_id":3,"is_focused":false,"is_urgent":true,"focus_timestamp":{"secs":90,"nanos":0}}]
-EOF
+case=urgent-sender
+write_json '[{"id":10,"title":"Chat","app_id":"chat","workspace_id":1,"is_focused":false,"is_urgent":true,"focus_timestamp":{"secs":80,"nanos":0}},{"id":20,"title":"Link target","app_id":"zen-beta","workspace_id":3,"is_focused":false,"is_urgent":true,"focus_timestamp":{"secs":90,"nanos":0}}]'
 reset
 "$script" "chat" "Chat"
 [ "$(cat -- "$focused")" = "10" ] || fail "focused [$(cat -- "$focused")], want 10"
 ok "urgent sender preferred"
 
-case=3-sender-match
-cat > "$json" <<'EOF'
-[{"id":10,"title":"Chat old","app_id":"chat","workspace_id":1,"is_focused":false,"is_urgent":false,"focus_timestamp":{"secs":70,"nanos":0}},{"id":11,"title":"Chat new","app_id":"chat","workspace_id":1,"is_focused":false,"is_urgent":false,"focus_timestamp":{"secs":100,"nanos":0}},{"id":20,"title":"Browser","app_id":"zen-beta","workspace_id":3,"is_focused":false,"is_urgent":false,"focus_timestamp":{"secs":90,"nanos":0}}]
-EOF
+case=sender-match-newest
+write_json '[{"id":10,"title":"Chat old","app_id":"chat","workspace_id":1,"is_focused":false,"is_urgent":false,"focus_timestamp":{"secs":70,"nanos":0}},{"id":11,"title":"Chat new","app_id":"chat","workspace_id":1,"is_focused":false,"is_urgent":false,"focus_timestamp":{"secs":100,"nanos":0}},{"id":20,"title":"Browser","app_id":"zen-beta","workspace_id":3,"is_focused":false,"is_urgent":false,"focus_timestamp":{"secs":90,"nanos":0}}]'
 reset
 "$script" "chat" "Chat"
 [ "$(cat -- "$focused")" = "11" ] || fail "focused [$(cat -- "$focused")], want 11"
 ok "newest sender window focused"
 
-case=4-entry-spelling
-cat > "$json" <<'EOF'
-[{"id":10,"title":"Chat","app_id":"org.example.chat","workspace_id":1,"is_focused":false,"is_urgent":false,"focus_timestamp":{"secs":100,"nanos":0}}]
-EOF
+case=entry-normalisation
+write_json '[{"id":10,"title":"Chat","app_id":"org.example.chat","workspace_id":1,"is_focused":false,"is_urgent":false,"focus_timestamp":{"secs":100,"nanos":0}}]'
 reset
 "$script" "Org.Example.Chat.desktop" "Chat"
-[ "$(cat -- "$focused")" = "10" ] || fail "focused [$(cat -- "$focused")], want 10"
-ok "desktop-entry spelling normalized"
-
-case=5-app-fallback
-cat > "$json" <<'EOF'
-[{"id":2,"title":"foot","app_id":"foot","workspace_id":1,"is_focused":false,"is_urgent":false,"focus_timestamp":{"secs":100,"nanos":0}}]
-EOF
+[ "$(cat -- "$focused")" = "10" ] || fail "spelling: focused [$(cat -- "$focused")], want 10"
+reset
+"$script" "/usr/share/applications/org.example.Chat.desktop" "Chat"
+[ "$(cat -- "$focused")" = "10" ] || fail "path: focused [$(cat -- "$focused")], want 10"
+write_json '[{"id":2,"title":"foot","app_id":"foot","workspace_id":1,"is_focused":false,"is_urgent":false,"focus_timestamp":{"secs":100,"nanos":0}}]'
 reset
 "$script" "" "Foot"
-[ "$(cat -- "$focused")" = "2" ] || fail "focused [$(cat -- "$focused")], want 2"
-ok "appName fallback matched"
+[ "$(cat -- "$focused")" = "2" ] || fail "appName fallback: focused [$(cat -- "$focused")], want 2"
+ok "entry spelling, entry path and appName fallback all normalise to a match"
 
-case=6-no-match
-cat > "$json" <<'EOF'
-[{"id":2,"title":"foot","app_id":"foot","workspace_id":1,"is_focused":false,"is_urgent":false,"focus_timestamp":{"secs":100,"nanos":0}}]
-EOF
-reset
-"$script" "no.such.App" "No Such App"
-[ -s "$focused" ] && fail "unexpected focus call [$(cat -- "$focused")]"
-ok "no match focuses nothing"
-
-case=7-no-niri
-mv "$work/bin/niri" "$work/niri.bak"
-"$script" "chat" "Chat" || fail "exit $?, want 0 without niri"
-mv "$work/niri.bak" "$work/bin/niri"
-ok "missing niri exits 0"
-
-case=8-empty
-echo "[]" > "$json"
-reset
-"$script" "" "" || fail "exit $?, want 0 on empty input"
-[ -s "$focused" ] && fail "unexpected focus call [$(cat -- "$focused")]"
-ok "empty input focuses nothing"
-
-case=9-cold-start
-cat > "$json" <<'EOF'
-[{"id":10,"title":"Chat","app_id":"chat","workspace_id":1,"is_focused":false,"is_urgent":false,"focus_timestamp":{"secs":100,"nanos":0}}]
-EOF
+case=cold-start
+write_json '[{"id":10,"title":"Chat","app_id":"chat","workspace_id":1,"is_focused":false,"is_urgent":false,"focus_timestamp":{"secs":100,"nanos":0}}]'
 reset
 : > "$CALLS"
 NIRI_DELAYED=1
@@ -175,16 +118,9 @@ NIRI_DELAYED=0
 [ "$(cat -- "$focused")" = "10" ] || fail "focused [$(cat -- "$focused")], want 10"
 ok "late window still focused"
 
-case=10-garbage
-echo "not json{{{[" > "$json"
-reset
-"$script" "chat" "Chat" || fail "exit $?, want 0 on garbage JSON"
-[ -s "$focused" ] && fail "unexpected focus call [$(cat -- "$focused")]"
-ok "garbage JSON focuses nothing"
-
-case=11-no-steal
+case=no-steal-late-urgent
 echo "[]" > "$json"
-cat > "$work/late.json" <<'EOF'
+cat > "$work/late.json" << 'EOF'
 [{"id":2,"title":"foot","app_id":"foot","workspace_id":1,"is_focused":false,"is_urgent":true,"focus_timestamp":{"secs":100,"nanos":0}}]
 EOF
 reset
@@ -195,13 +131,31 @@ NIRI_LATE=0
 [ -s "$focused" ] && fail "stole focus to [$(cat -- "$focused")]"
 ok "late unrelated urgent not focused"
 
-case=12-entry-path
-cat > "$json" <<'EOF'
-[{"id":10,"title":"Chat","app_id":"org.example.chat","workspace_id":1,"is_focused":false,"is_urgent":false,"focus_timestamp":{"secs":100,"nanos":0}}]
-EOF
-reset
-"$script" "/usr/share/applications/org.example.Chat.desktop" "Chat"
-[ "$(cat -- "$focused")" = "10" ] || fail "focused [$(cat -- "$focused")], want 10"
-ok "full desktop-entry path normalized"
+case=nothing-to-focus
+for variant in no-match no-niri empty garbage; do
+  case="nothing-to-focus: $variant"
+  reset
+  case "$variant" in
+    no-match)
+      write_json '[{"id":2,"title":"foot","app_id":"foot","workspace_id":1,"is_focused":false,"is_urgent":false,"focus_timestamp":{"secs":100,"nanos":0}}]'
+      "$script" "no.such.App" "No Such App" || fail "exit $?, want 0"
+      ;;
+    no-niri)
+      mv "$work/bin/niri" "$work/niri.bak"
+      "$script" "chat" "Chat" || fail "exit $?, want 0 without niri"
+      mv "$work/niri.bak" "$work/bin/niri"
+      ;;
+    empty)
+      echo "[]" > "$json"
+      "$script" "" "" || fail "exit $?, want 0 on empty input"
+      ;;
+    garbage)
+      echo "not json{{{[" > "$json"
+      "$script" "chat" "Chat" || fail "exit $?, want 0 on garbage JSON"
+      ;;
+  esac
+  [ -s "$focused" ] && fail "unexpected focus call [$(cat -- "$focused")]"
+  ok "nothing focused, exit 0"
+done
 
 echo "all focus-notify cases passed"
