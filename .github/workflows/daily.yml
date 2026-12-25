@@ -1,9 +1,10 @@
 name: "Daily"
 
 # One daily run owns the whole rotation. It re-locks only the pins the hosts
-# name as daily pins (plus the kernel pin, held forward-only), builds the
-# full system and home closures against the candidate lock, publishes every
-# heavy compilation the public caches lack to the signed cache, updates the
+# name as daily pins (plus the kernel pin, held forward-only), instantiates
+# every derivation in both closures against the candidate lock, builds only
+# the declared packages, publishes their locally built paths the public
+# caches lack to the signed cache, updates the
 # banner versions, and only then commits the lock and banner edit directly
 # to main. Any failure commits nothing and ends the run red. There is no PR
 # in the daily rotation any more: the build, not a merge, is the gate.
@@ -97,11 +98,11 @@ jobs:
       - name: Rehearse The Daily Steps
         run: |
           set -euo pipefail
-          ./.github/test-classify-heavy.sh
           ./.github/test-kernel-hold.sh
           ./.github/test-collect-publish.sh
           ./.github/test-daily-workflow.sh
           ./.github/test-banner-compare.sh
+          ./.github/test-declared-packages.sh
 
       - name: Name The Daily Pins And Tag
         id: tag
@@ -124,34 +125,61 @@ jobs:
           mapfile -t PINS < "$RUNNER_TEMP/daily-pins"
           ./.github/daily-relock.sh "${PINS[@]}"
 
-      # The build gate is real: both full closures against the candidate
-      # lock. A green eval alone never commits.
-      - name: Build Both Closures
+      # Full evaluation is the gate: instantiate every derivation path in
+      # both closures against the candidate lock, so a lock that does not
+      # evaluate fails red. A dry run builds nothing; it forces the
+      # instantiation top-level evaluation alone would lazily skip.
+      - name: Instantiate Both Closures
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          : > "$RUNNER_TEMP/roots"
+          : > "$RUNNER_TEMP/root-drvs"
           for host in $(nix eval --json "path:$PWD#dailyPins" | jq -r 'keys[]'); do
             home_key=$(nix eval --json --apply 'builtins.attrNames' "path:$PWD#homeConfigurations" \
               | jq -r --arg suffix "@$host" '.[] | select(endswith($suffix))' | head -n1)
             [ -n "$home_key" ] || { echo "no home configuration for $host" >&2; exit 1; }
+            for attr in "nixosConfigurations.$host.config.system.build.toplevel" \
+                        "homeConfigurations.$home_key.config.home.activationPackage"; do
+              printf '%s\n' "$(nix eval --raw "path:$PWD#$attr.drvPath")" >> "$RUNNER_TEMP/root-drvs"
+            done
             # A 429 from the cache site is transient and fatal to one nix
             # invocation, but paths already fetched stay fetched, so retry
             # in place instead of failing the whole run.
             attempt=1
-            until nix build --no-link --print-out-paths \
+            until nix build --dry-run --no-link \
               "path:$PWD#nixosConfigurations.$host.config.system.build.toplevel" \
-              "path:$PWD#homeConfigurations.$home_key.config.home.activationPackage" \
-              >> "$RUNNER_TEMP/roots"; do
+              "path:$PWD#homeConfigurations.$home_key.config.home.activationPackage"; do
               [ "$attempt" -lt 3 ] || exit 1
               attempt=$((attempt + 1))
-              echo "build failed for $host (attempt $((attempt - 1))); retrying ($attempt/3)"
+              echo "instantiation failed for $host (attempt $((attempt - 1))); retrying ($attempt/3)"
               sleep 30
             done
           done
-          sort -u "$RUNNER_TEMP/roots" -o "$RUNNER_TEMP/roots"
-          cat "$RUNNER_TEMP/roots"
+          sort -u "$RUNNER_TEMP/root-drvs" -o "$RUNNER_TEMP/root-drvs"
+          cat "$RUNNER_TEMP/root-drvs"
+
+      # Only the declared packages build: one declaration (the flake's
+      # declaredPackages output) decides both this build list and the
+      # publish list below, so the two can never drift apart.
+      - name: Build Declared Packages
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          nix eval --json "path:$PWD#declaredPackages" \
+            | jq -r '[.[]] | add | unique | .[]' > "$RUNNER_TEMP/declared-drvs"
+          cat "$RUNNER_TEMP/declared-drvs"
+          mapfile -t DECLARED < "$RUNNER_TEMP/declared-drvs"
+          attempt=1
+          until nix build --no-link --print-out-paths "${DECLARED[@]}" \
+            > "$RUNNER_TEMP/declared-outputs"; do
+            [ "$attempt" -lt 3 ] || exit 1
+            attempt=$((attempt + 1))
+            echo "declared build failed (attempt $((attempt - 1))); retrying ($attempt/3)"
+            sleep 30
+          done
+          cat "$RUNNER_TEMP/declared-outputs"
 
       - name: Check Every Kernel Config
         env:
@@ -185,12 +213,12 @@ jobs:
             echo "moved=true" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Collect Heavy Paths
+      - name: Collect Declared Paths
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          ./.github/collect-heavy.sh "$RUNNER_TEMP/roots" > "$RUNNER_TEMP/heavy"
+          ./.github/collect-heavy.sh "$RUNNER_TEMP/declared-drvs" "$RUNNER_TEMP/root-drvs" > "$RUNNER_TEMP/heavy"
           cat "$RUNNER_TEMP/heavy"
 
       - name: Publish Heavy Paths

@@ -30,6 +30,19 @@
         }) hosts
       );
 
+      # The packages the daily run builds and publishes, per host, as
+      # derivation paths: the kernel and nvidia driver each host selected,
+      # plus every package marked passthru.declaredForCache at its definition
+      # site (lib/mkHost.nix aggregates). One declaration decides both the
+      # build list and the publish list:
+      #   nix eval --json ".#declaredPackages"
+      declaredPackages = builtins.listToAttrs (
+        map (host: {
+          name = host.hostConfig.hostName;
+          value = host.declaredPackages;
+        }) hosts
+      );
+
       # The kernel each host runs, keyed by host name. One question to a
       # candidate pin returns every machine's answer, so CI never re-derives a
       # selection that lives in the host files:

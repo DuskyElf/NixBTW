@@ -74,6 +74,14 @@ let
         throw "${hostConfig.hostName}: ${lib.removePrefix repoDir (toString module)} is a ${half} module, imported into the ${kind} list"
     ) modules;
 
+  # The packages CI builds and publishes: the kernel and the nvidia driver
+  # this host selected (named here, at the config values those selections
+  # produce), plus every package in either packages list whose definition
+  # carries passthru.declaredForCache (see the flake's declaredPackages
+  # output). One declaration decides both build and publish; there is no
+  # workflow-side list kept in sync by hand.
+  isDeclared = pkg: (pkg.passthru.declaredForCache or false) == true;
+
   # Two host mistakes evaluate clean and install nothing, so they fail here:
   # the old host.apps block, which nothing reads any more, and an ssh.aliases
   # entry on a host that does not import the module which renders it.
@@ -86,10 +94,6 @@ let
       throw "${hostConfig.hostName}: ssh.aliases is set, so ${lib.removePrefix repoDir (toString opensshHome)} belongs in the home list"
     else
       host;
-in
-{
-  # flake.nix names its outputs from these.
-  inherit hostConfig;
 
   nixos = lib.nixosSystem {
     inherit (pkgs) system;
@@ -137,4 +141,27 @@ in
       pkgs-voxtype-fork = pkgs.voxtype-fork;
     };
   };
+
+  declaredPackages =
+    let
+      s = nixos.config;
+      h = home.config;
+      listed = map (pkg: pkg.drvPath) (
+        builtins.filter isDeclared (s.environment.systemPackages ++ h.home.packages)
+      );
+      explicit = [
+        s.boot.kernelPackages.kernel.drvPath
+      ]
+      ++ lib.optional ((s.hardware.nvidia.package or null) != null) s.hardware.nvidia.package.drvPath;
+    in
+    lib.unique (explicit ++ listed);
+in
+{
+  # flake.nix names its outputs from these.
+  inherit
+    hostConfig
+    nixos
+    home
+    declaredPackages
+    ;
 }

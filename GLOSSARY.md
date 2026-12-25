@@ -40,8 +40,12 @@ _Avoid_: Root script, bare helper
 A sandbox wrapper from `lib/jail.nix` around a package, granting only the paths and access its combinators name. Apps are jailed where that works; every not-jailed exception is a deliberate, documented choice in its module. Usage in comments prefers "not jailed" ("installed plain, not jailed") over the commit-message spellings "unjailed" and "un-jailed".
 _Avoid_: Sandbox for the whole machine, unjailed
 
+**Declared package**:
+A derivation named at its definition site: `passthru.declaredForCache` on the package's own definition, or the kernel and nvidia driver a host selected. The flake's `declaredPackages` output lists them per host as derivation paths, the same way `dailyPins` exposes the pin list. One declaration decides both halves: the daily run builds declared packages and only declared packages, and publishes their closure paths that CI actually built (a local build log exists), that no public cache serves, and that are not downloads, wrappers or generated config. A declared derivation in no closure fails the run red. Undeclared packages are never built or published by CI; a heavy one compiles on the laptop, and that local build is where the next declaration is decided.
+_Avoid_: heavy path, heavy compilation (the retired build-log criterion)
+
 **Signed kernel cache**:
-The binary cache that serves heavy compilations the public caches lack (the tuned kernel, the out-of-tree nvidia module, Rust and Go builds), as one signed daily release, keyed and signed so the laptop substitutes what CI built instead of compiling it. The site serves the newest two daily releases. This is the preferred name; the same cache is called "signed cache" and "binary cache" in adjacent comments and a "substituter" when naming its Nix setting. Narinfos are served from the project page while the nar files themselves live as release assets.
+The binary cache that serves declared packages' locally built paths the public caches lack (the tuned kernel, the out-of-tree nvidia module, Rust and Go builds), as one signed daily release, keyed and signed so the laptop substitutes what CI built instead of compiling it. The site serves the newest two daily releases. This is the preferred name; the same cache is called "signed cache" and "binary cache" in adjacent comments and a "substituter" when naming its Nix setting. Narinfos are served from the project page while the nar files themselves live as release assets.
 _Avoid_: Local kernel build, bare substituter for this cache
 
 **Entry point**:

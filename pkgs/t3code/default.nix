@@ -104,7 +104,9 @@ let
     cargoHash = lock.cargoHash;
   });
 in
-base.override {
+# Declared for the daily cache: CI builds and publishes this package's
+# closure (the wrapper itself stays unpublished; see collect-heavy.sh).
+(base.override {
   # The Codex provider is not used here: the recipe's `enableCodex` defaults on
   # and wires the codex CLI into T3's PATH, where it only exists for that
   # provider. Turned off, the wrapper carries no second agent, and codex's
@@ -115,4 +117,9 @@ base.override {
   codex = null;
   t3code-unwrapped = unwrapped;
   t3code-resource-monitor = resourceMonitor;
-}
+}).overrideAttrs
+  (old: {
+    passthru = (old.passthru or { }) // {
+      declaredForCache = true;
+    };
+  })

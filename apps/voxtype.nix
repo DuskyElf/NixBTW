@@ -59,7 +59,12 @@ let
   # vulkanSupport only, on purpose. The fork package defaults
   # onnxSupport to vulkanSupport, so this override already builds the
   # ONNX streaming backend. See the header.
-  package = pkgs-voxtype-fork.voxtype.override { vulkanSupport = true; };
+  # Declared for the daily cache: CI builds and publishes this fork build.
+  package = (pkgs-voxtype-fork.voxtype.override { vulkanSupport = true; }).overrideAttrs (old: {
+    passthru = (old.passthru or { }) // {
+      declaredForCache = true;
+    };
+  });
 
   # The QML reads the daemon's state file and audio socket, so it has to come
   # from the same release as the binary. The input is pinned to the tag nixpkgs
