@@ -14,21 +14,24 @@
 set -euo pipefail
 
 here=$(cd -- "$(dirname -- "$0")" && pwd)
-[ "$#" -gt 0 ] || { echo "usage: daily-relock.sh <pin>..." >&2; exit 2; }
+[ "$#" -gt 0 ] || {
+  echo "usage: daily-relock.sh <pin>..." >&2
+  exit 2
+}
 pins=("$@")
 
 tmp=$(mktemp)
 trap 'rm -f "$tmp" "$tmp.pinned" "$tmp.candidate"' EXIT
 
 # The pinned side is the tracked lock as committed.
-nix eval --json "path:$PWD#kernelVersions" >"$tmp.pinned"
+nix eval --json "path:$PWD#kernelVersions" > "$tmp.pinned"
 
 tack update "${pins[@]}"
 
-nix eval --json "path:$PWD#kernelVersions" >"$tmp.candidate"
+nix eval --json "path:$PWD#kernelVersions" > "$tmp.candidate"
 
 set +e
-"$here/kernel-hold.sh" "$tmp.pinned" "$tmp.candidate" >"$tmp"
+"$here/kernel-hold.sh" "$tmp.pinned" "$tmp.candidate" > "$tmp"
 rc=$?
 set -e
 cat "$tmp"
@@ -36,7 +39,7 @@ case $rc in
   0) ;;
   3)
     echo "holding nixpkgs-kernel-update at its locked rev"
-    python3 - <<'PY'
+    python3 - << 'PY'
 import json, subprocess, sys
 
 lock_path = ".tack/pins.lock.json"

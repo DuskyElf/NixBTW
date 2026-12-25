@@ -1,0 +1,22 @@
+# What gets formatted in this repo. Vendored skills and submodule trees are
+# excluded: they are upstream copies, not first-party code.
+
+[formatter.nixfmt]
+command = "nixfmt"
+includes = ["*.nix"]
+excludes = [
+  "apps/opencode/skills/**",
+  "apps/nvim/neovimBTW/**",
+  "apps/wallpaper/wallpaper-guardian/**",
+  ".tack/**",
+]
+
+[formatter.shfmt]
+command = "shfmt"
+options = ["-w", "-i", "2", "-ci", "-sr"]
+includes = ["*.sh"]
+excludes = [
+  "apps/opencode/skills/**",
+  "apps/nvim/neovimBTW/**",
+  "apps/wallpaper/wallpaper-guardian/**",
+]

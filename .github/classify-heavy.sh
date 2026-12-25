@@ -19,7 +19,10 @@
 set -euo pipefail
 
 log=${1:?usage: classify-heavy.sh <build-log>}
-[ -f "$log" ] || { echo "no build log at $log" >&2; exit 2; }
+[ -f "$log" ] || {
+  echo "no build log at $log" >&2
+  exit 2
+}
 
 # Command position: line start (indentation allowed), a `+` trace prefix, or
 # after a shell separator. The token allows a store path prefix

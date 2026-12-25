@@ -22,7 +22,7 @@ fmt_bytes() {
 # a dash instead of disk usage reported as RAM.
 tmpfs() {
   local label=$1 mnt=$2 used
-  read -r used < <(findmnt -n -o USED -t tmpfs --mountpoint "$mnt" 2>/dev/null) || true
+  read -r used < <(findmnt -n -o USED -t tmpfs --mountpoint "$mnt" 2> /dev/null) || true
   if [ -z "${used:-}" ]; then
     printf "%s -" "$label"
     return
@@ -34,13 +34,13 @@ tmpfs() {
 # bookkeeping, so it is the honest answer to what the swap takes from RAM.
 swap() {
   local stored ram sum
-  sum=$(zramctl --bytes --noheadings --output DATA,TOTAL 2>/dev/null |
+  sum=$(zramctl --bytes --noheadings --output DATA,TOTAL 2> /dev/null |
     awk '{ s+=$1; t+=$2 } END { if (NR) printf "%d %d", s, t }') || true
   if [ -z "$sum" ]; then
     printf "sw -"
     return
   fi
-  read -r stored ram <<<"$sum"
+  read -r stored ram <<< "$sum"
   printf "sw %s→%s" "$(fmt_bytes "$stored")" "$(fmt_bytes "$ram")"
 }
 

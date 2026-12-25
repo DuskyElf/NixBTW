@@ -1,11 +1,6 @@
-# Development shell, deliberately not a flake.
-#
-# `nix-shell` evaluates this file in place, so entering the shell copies nothing
-# of this tree to the store, works before a new file is `git add`ed, and needs
-# no lock of its own beyond .tack/pins.lock.json. A flake dev shell would copy
-# the whole checkout, submodules included, on every entry.
-#
-# `nix develop -f shell.nix` works too for anyone who wants the newer UI.
+# Development shell, deliberately not a flake: `nix-shell` evaluates this file
+# in place, so entering it copies nothing to the store and works on un-added
+# files. `./check.sh` inside this shell is the push-time check.
 let
   pins = import ./.tack { };
   system = builtins.currentSystem;
@@ -19,7 +14,11 @@ stable.mkShellNoCC {
     # tack comes from the channel that packages it, which is also the pin that
     # writes the lock this shell reads.
     frozen.tack
-    stable.nixfmt-tree
+    # treefmt.toml is the single definition of what is formatted.
+    stable.treefmt
+    stable.nixfmt
+    stable.shfmt
+    stable.shellcheck
     stable.nixd
     # The test scripts beside each app and the switch helpers are bash.
     stable.bash
