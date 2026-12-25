@@ -61,9 +61,9 @@
     "type": "github",
     "owner": "NixOS",
     "repo": "nixpkgs",
-    "rev": "ccc29507785b016f9945cf301258b97d6aa8db29",
-    "narHash": "sha256-hMikyrQ0K02fUj/RbXV6YpH50y6TjiLK2/CpTU59O7M=",
-    "lastModified": 1798133084,
+    "rev": "4c705265915aa3e9c8fb6c6367a28a6013b7c1f0",
+    "narHash": "sha256-Hi+I1gQXrIIKZUB0wmtaXPodj4FeqNWKMsKFWxU33tg=",
+    "lastModified": 1798193879,
     "public": true
   },
   "nixpkgs-stable": {
