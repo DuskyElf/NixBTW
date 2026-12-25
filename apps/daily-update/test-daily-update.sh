@@ -44,7 +44,8 @@
 #  19. full flags      the unit's whole command line, including a custom home
 #                      switch path and a shorter pin list
 #  20. bad option      an unknown option exits 2 before touching anything
-#  21. retired pins    --pins exits 2 as an unknown option
+#  21. legacy pins     the old unit's --pins argument is consumed and ignored,
+#                      so the self-update can install the new unit
 #  22. switch collides the system switch fails with the generation already
 #                      moved (a hand run won the race): the run switches again
 #                      and carries on to home instead of reporting a failure
@@ -652,14 +653,16 @@ expect_no_marker
 expect_output "unknown option"
 ok "refused the option before touching anything"
 
-case="21 retired pins flag"
+case="21 legacy pins flag"
 reset
-run_with "$marker" "$switch_helper" --pins ""
-expect_status 2
-expect_calls ""
-expect_no_marker
-expect_output "unknown option"
-ok "refused the retired --pins flag instead of re-locking pins"
+run_with "$marker" "$switch_helper" --pins "nixpkgs-stable zen-browser"
+expect_status 0
+expect_calls "$up_to_system
+$home_calls
+$tail_calls"
+expect_notified "Update successful"
+expect_marker
+ok "consumed the installed unit's legacy --pins argument and applied anyway"
 
 case="22 system switch collides"
 reset

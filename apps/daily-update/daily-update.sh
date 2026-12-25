@@ -102,6 +102,13 @@ while [ "$#" -gt 0 ]; do
       shift
       home_switch=$1
       ;;
+    --pins)
+      # Migration only: a unit installed before the apply-only change still
+      # passes its host pin list, and the self-update handover reruns this
+      # script with those arguments. Consume and ignore; pins move in CI.
+      [ "$#" -ge 2 ] || usage "--pins needs a list of pin names"
+      shift
+      ;;
     --kernel-cache)
       [ "$#" -ge 2 ] || usage "--kernel-cache needs a url"
       shift
