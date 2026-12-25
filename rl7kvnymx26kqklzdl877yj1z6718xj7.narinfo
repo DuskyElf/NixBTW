@@ -1,5 +1,5 @@
 StorePath: /nix/store/rl7kvnymx26kqklzdl877yj1z6718xj7-nvidia-open-595.112.07-7.3.9
-URL: https://github.com/DuskyElf/NixBTW/releases/download/kernel-7.3.9/1idbvfi160liq6mlrbmsf022gbs343f847kyd4237w9fm3ci5rl9.nar.xz
+URL: https://github.com/DuskyElf/NixBTW/releases/download/daily-2026-12-25/1idbvfi160liq6mlrbmsf022gbs343f847kyd4237w9fm3ci5rl9.nar.xz
 Compression: xz
 FileHash: sha256:1idbvfi160liq6mlrbmsf022gbs343f847kyd4237w9fm3ci5rl9
 FileSize: 26906668

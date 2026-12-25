@@ -1,0 +1,10 @@
+StorePath: /nix/store/jzm9czp8ry60a5vslgavs865vd4vkbqy-t3code-unwrapped-0.1.17
+URL: https://github.com/DuskyElf/NixBTW/releases/download/daily-2026-12-25/10b7wiyas861nwfkqpi83cjzpiv5zyniw5in2dlb69xw9vhwrli1.nar.xz
+Compression: xz
+FileHash: sha256:10b7wiyas861nwfkqpi83cjzpiv5zyniw5in2dlb69xw9vhwrli1
+FileSize: 130865556
+NarHash: sha256:024vw5k198m8vr3n69wck6dda4pqmlvsm7lhp593mvn4m3nqw9c4
+NarSize: 597672976
+References: 3r57nrabqka34f0rscv7i167sivz3fly-gcc-16.2.0-lib 6rbmc3cha6plfjlzii95vic5c4xkkcrx-glib-2.90.1 fnbham638axrrfpkmkhrmkhs50d76cyh-glibc-2.44-79 fs0cbcpvy8ab6ihvqcsmzv39dpgxfxyf-libxkbcommon-1.13.2 i2fnvbk2zf0ja5aqqg18gygfkv001y9m-gcc-16.2.0-libgcc jzm9czp8ry60a5vslgavs865vd4vkbqy-t3code-unwrapped-0.1.17 lm2g7ql64x186by46yzbhp73d8sgqy6q-electron-44.13.3 mzclvr4qq63mqjh1xfbvhzwk1h5gmwvc-nodejs-26.15.1 s1vfc8y2v5h20ywgxhm7zhm6bavrah9m-vulkan-loader-1.4.363.0 yvl1aw7c3dd5ypb7gcv77sr8bpy8pdgk-libsecret-0.21.8.2
+Deriver: xabr4zl2582gbafn4drm175nadla4i71-t3code-unwrapped-0.1.17.drv
+Sig: i9-kernel-cache:dIpIm1yA33QUW2VMmayRAMJRQvgfdhd/YTaWgO65nQdcHCIpKPfgCCFQd6TDdCgYmAMDBC5hsSesFWuSmw05CQ==

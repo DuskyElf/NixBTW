@@ -1,0 +1,10 @@
+StorePath: /nix/store/y0kqd9f0ca307i4kxppmckj9m6ax3x0a-wallpaper-guardian-0.1.0
+URL: https://github.com/DuskyElf/NixBTW/releases/download/daily-2026-12-25/0m2hrqxw81bhkzr9329q6zahqsvvqap6hlbc8qkq4zs3lgqr2ff5.nar.xz
+Compression: xz
+FileHash: sha256:0m2hrqxw81bhkzr9329q6zahqsvvqap6hlbc8qkq4zs3lgqr2ff5
+FileSize: 2847660
+NarHash: sha256:11q3zfm2x89s7269cl0qyp6hlgnpmyqbgjylpy523zg3vm4lzqpc
+NarSize: 10649128
+References: 3r57nrabqka34f0rscv7i167sivz3fly-gcc-16.2.0-lib fnbham638axrrfpkmkhrmkhs50d76cyh-glibc-2.44-79
+Deriver: kij4jyfl4yb4yp99xchi4wm94nrr0zl2-wallpaper-guardian-0.1.0.drv
+Sig: i9-kernel-cache:B5heYBHRjDUVWmrCwf4QblO0c9IKF1HfIaDhSKNKTqaoXSJ0VYtbAurKoz00R4UfbcZqRLCaYq3hhBDfwnspAw==

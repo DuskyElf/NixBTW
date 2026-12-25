@@ -1,0 +1,10 @@
+StorePath: /nix/store/yj8f7fxg7rq0m4xzvxy3h19xzkz9l7ng-linux-7.3.11-modules
+URL: https://github.com/DuskyElf/NixBTW/releases/download/daily-2026-12-25/0wk2yn16cyia9b9qgvw46s3r56cgnwprpblbdqrdgi97lj5iwcqh.nar.xz
+Compression: xz
+FileHash: sha256:0wk2yn16cyia9b9qgvw46s3r56cgnwprpblbdqrdgi97lj5iwcqh
+FileSize: 125639356
+NarHash: sha256:1rhnljynj2g5g7bmypq15i3gqsnxk8svz5qn222c70rngvg8119d
+NarSize: 132259544
+References: 
+Deriver: ndzsl8cacv3n75nmv4q621j3gy1falgs-linux-7.3.11.drv
+Sig: i9-kernel-cache:djNYahH5ch04fG7QAOBjtKujzBecxpZyUMtOxEs8jQDJqedYPINva4AuE/HUFdZ5YZyVmT1gHS6QkxT8d2jgBw==

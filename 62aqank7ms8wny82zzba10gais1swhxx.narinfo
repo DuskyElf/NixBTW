@@ -1,5 +1,5 @@
 StorePath: /nix/store/62aqank7ms8wny82zzba10gais1swhxx-linux-7.3.9-modules
-URL: https://github.com/DuskyElf/NixBTW/releases/download/kernel-7.3.9/1zf4wa2s8c4jygpsg7j8bzrvkx0fdy2dv4xl9ii2y5zz9ap0jgm8.nar.xz
+URL: https://github.com/DuskyElf/NixBTW/releases/download/daily-2026-12-25/1zf4wa2s8c4jygpsg7j8bzrvkx0fdy2dv4xl9ii2y5zz9ap0jgm8.nar.xz
 Compression: xz
 FileHash: sha256:1zf4wa2s8c4jygpsg7j8bzrvkx0fdy2dv4xl9ii2y5zz9ap0jgm8
 FileSize: 125593832

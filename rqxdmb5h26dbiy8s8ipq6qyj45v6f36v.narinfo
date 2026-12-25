@@ -1,5 +1,5 @@
 StorePath: /nix/store/rqxdmb5h26dbiy8s8ipq6qyj45v6f36v-linux-7.3.10
-URL: https://github.com/DuskyElf/NixBTW/releases/download/kernel-7.3.10/1j8s0i4a3i1qqc2zyar2wij50ymf38sy35gk54i7m6ifkb5wc8ql.nar.xz
+URL: https://github.com/DuskyElf/NixBTW/releases/download/daily-2026-12-25/1j8s0i4a3i1qqc2zyar2wij50ymf38sy35gk54i7m6ifkb5wc8ql.nar.xz
 Compression: xz
 FileHash: sha256:1j8s0i4a3i1qqc2zyar2wij50ymf38sy35gk54i7m6ifkb5wc8ql
 FileSize: 14189508

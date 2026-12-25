@@ -1,0 +1,10 @@
+StorePath: /nix/store/yvakk41bs5r38smvmijgh02saqgrm3c2-nvidia-x11-595.112.07-modsrc
+URL: https://github.com/DuskyElf/NixBTW/releases/download/daily-2026-12-25/1s6vpxb54247pq0k0k3fjmi924v1xps4r8wf7gbrh5l989khmw96.nar.xz
+Compression: xz
+FileHash: sha256:1s6vpxb54247pq0k0k3fjmi924v1xps4r8wf7gbrh5l989khmw96
+FileSize: 78859520
+NarHash: sha256:02lbmclxw8xzg1xr7azl0l6ar202raxx0hdb59h4p7nmr8xsj5a8
+NarSize: 116397200
+References: 8favl12dxjfxwzgqq5jh53k2kjn19nn9-bash-5.3p9
+Deriver: 79jz2bpys99s5dzzfw79lkfsy9sy5fyc-nvidia-x11-595.112.07.drv
+Sig: i9-kernel-cache:AdxNpu/OH5GI4TRjCNbPF99cBY5tt717q0JFC45WoN8zTluYFTDNouv/tQA1gpbZ4HL93gntRGwkkXLAmGcEAA==

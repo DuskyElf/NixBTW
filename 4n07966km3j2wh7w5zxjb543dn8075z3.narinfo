@@ -1,0 +1,10 @@
+StorePath: /nix/store/4n07966km3j2wh7w5zxjb543dn8075z3-nvidia-x11-595.112.07-bin
+URL: https://github.com/DuskyElf/NixBTW/releases/download/daily-2026-12-25/0rz7l4ww5bns9h99bn46scgkkysg0ri86shvimm2bwck70k27fi4.nar.xz
+Compression: xz
+FileHash: sha256:0rz7l4ww5bns9h99bn46scgkkysg0ri86shvimm2bwck70k27fi4
+FileSize: 3797664
+NarHash: sha256:09bxmify8vwvmib4djs3290inhwpc964srw0j3kaqvhjib01966p
+NarSize: 17528984
+References: 270lhqjk19l9fbq4ya2j6cp39qkw111v-libglvnd-1.7.0 7cdjnly46bz96bzpzzakmxlb7lka3h3k-libxv-1.0.13 8favl12dxjfxwzgqq5jh53k2kjn19nn9-bash-5.3p9 bl11nx3ab1wmg45yr3an85dikv8ns9dr-libx11-1.8.14 c7fkhgdpdnr4xdlxmv68cp6hc05azc9d-libxext-1.3.7 dkbw19cf0p8gmp9icjmjrl63rl53csj7-nvidia-x11-595.112.07 fbdnzm2gaijis1crmkzs60540kcwvvhs-libxcb-1.17.0 fxd9n2781bcgdpx0rfcn3f8jmll2miam-openssl-3.6.5 i1my2r8m86p2y4hj5vsbphn105nq6iaz-libxrandr-1.5.5 jfdbxf08h9l271n5wc362cqn4mjhi1l4-dbus-1.16.2-lib llws48j7qx41vxl0a7xw4k3p2kxvba8k-libdrm-2.4.133 pagq7gjgxqbi09g0091x2cxwq2kwxyx8-glibc-2.42-103 w8j6jw2yg950anw6y68asci0qw0w3ria-mesa-libgbm-26.0.3 z40ci0k5kkb1b9w7hb3lnabr8h6dmjsj-zlib-1.3.2 zsxcf54ml6jr2wjqh29a30lh46h166wi-gcc-15.3.0-lib zxwka44qmnak3j0qsk5miljll0r8h8ly-wayland-1.25.0
+Deriver: 79jz2bpys99s5dzzfw79lkfsy9sy5fyc-nvidia-x11-595.112.07.drv
+Sig: i9-kernel-cache:JLaLp6MTGTZgdSGbSmSuWc6lXtQPeissd3Ds66VSwxTSo69558702pNEI780ZmvWsz+F2EJwlb2KPDcGgH41CQ==

@@ -1,0 +1,10 @@
+StorePath: /nix/store/gsqxw82jkgsgs8jpk73ajawhgzivqnyy-voxtype-1.3.2
+URL: https://github.com/DuskyElf/NixBTW/releases/download/daily-2026-12-25/1smv6n3yk4hyb6vz6r0gi51cbv8cjs5hf0hc93rqnasv8ndwmmbv.nar.xz
+Compression: xz
+FileHash: sha256:1smv6n3yk4hyb6vz6r0gi51cbv8cjs5hf0hc93rqnasv8ndwmmbv
+FileSize: 16309092
+NarHash: sha256:18415mnmhyphdjkr61ng57ynkgkh6m0qm627dsxqiss9ywwg62vi
+NarSize: 87657184
+References: 1cl4ln7zi1hhk2q9g1wqgji29yw87ys0-ydotool-1.0.4 4kj51k0kzrbwx5m4h3fpjkkl5wc2gdbd-alsa-lib-1.2.16.1 4l2ilz3n3n0lzbdx0hb4ymrf02jyvf51-xdotool-4.20260303.1 7a2cjhcgzyym5zaz6m4fksw47qvm150w-gcc-16.2.0-lib 7r4f7r1xv1ssm3kh3518ldgdnp5w3lkf-pulseaudio-17.0 bxaddvz98rw7pn24gcrjix69q6np2gq8-which-2.25 grk7qbr9x9fwqaxli13pdx060xpbprr8-wl-clipboard-2.3.0 gsqxw82jkgsgs8jpk73ajawhgzivqnyy-voxtype-1.3.2 hf9wcn7jhcynf4ihndzbscbknx97in30-libnotify-0.8.8 jax0pd22mdgg2yhz2l29airf8hdifcld-dotool-1.6 l5gbsdwimn6sjcp9618xfd538ghbfw63-wtype-0.5 la62431p5qf1ggr3rdzql9dksv5fhicc-vulkan-loader-1.4.363.0 pqyiidz5mi73wv5f91d48s9plcqyj5bz-glibc-2.44-57 rpx40mp9477v8vd14r6qf3zn2v7adbr1-onnxruntime-1.27.1 s5dlvs8ripp19rc31n55hrrcg7ngfb8c-xclip-0.13 vh1bd92ajxwfavcmqsixyxrbg7mbdjqj-pciutils-3.15.0
+Deriver: qmklz3gd6bhw8r6i51xlvb93w1hilq43-voxtype-1.3.2.drv
+Sig: i9-kernel-cache:XmQpWVBOuTJAc2MdQcb0JGx00fH+8hh+sx963dvcMKDCpX/ScfwwscOFhZEs/dkPh0krhlyJwQTzAzIfw+McCQ==

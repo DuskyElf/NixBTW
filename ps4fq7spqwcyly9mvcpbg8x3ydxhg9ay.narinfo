@@ -1,0 +1,10 @@
+StorePath: /nix/store/ps4fq7spqwcyly9mvcpbg8x3ydxhg9ay-nvidia-x11-595.112.07-lib32
+URL: https://github.com/DuskyElf/NixBTW/releases/download/daily-2026-12-25/0qj1wyl6m200hfvlpxbw15bjlhkwygfsphzmq3xp0hgf1zfcpkm8.nar.xz
+Compression: xz
+FileHash: sha256:0qj1wyl6m200hfvlpxbw15bjlhkwygfsphzmq3xp0hgf1zfcpkm8
+FileSize: 118177424
+NarHash: sha256:1cf6b5scpmih5m1v5w5hgybpa3dvd9axh1b6diqpj675vinjx15g
+NarSize: 576295096
+References: 4g2yc1b0868rsi2xivkyss3la850zydh-wayland-1.25.0 58m5vcsds4b4hjk3dlqbkg846n18bpzi-libdrm-2.4.133 71qfllrvsbh6sp9ayv4xyycmcmxfwlbz-libxcb-1.17.0 7xc41frfj36wm4y4aq0q0d3zj97qw3fl-mesa-libgbm-26.0.3 88rbvkwbs6q1px8lnzgp4l5cf1f0d54g-libglvnd-1.7.0 9dz74653i8pjg209szmmj2cv3kcay6qg-openssl-3.6.5 arvbg3hk4hyyniixikmb6l4y3l45x9g2-dbus-1.16.2-lib k4623midy4sjyy2gh0j6aibvm0car3qw-libxext-1.3.7 kibbji32jwcyyvz9dqsjm7cim5q26vkd-libxrandr-1.5.5 ksyr137q0fdvdcw72npz189ybsjsm5pn-libx11-1.8.14 ps4fq7spqwcyly9mvcpbg8x3ydxhg9ay-nvidia-x11-595.112.07-lib32 w6zyh7mcxwjlp7ljwfr26x3455add702-zlib-1.3.2 xcxq07zj1cbg46z31466sdqz0b468zgc-libxv-1.0.13 zsxcf54ml6jr2wjqh29a30lh46h166wi-gcc-15.3.0-lib
+Deriver: 79jz2bpys99s5dzzfw79lkfsy9sy5fyc-nvidia-x11-595.112.07.drv
+Sig: i9-kernel-cache:vPj4SD8iQRGqlTNrMhTqrXR0bC1sSpekOVz7sLyLbvDkuWePloaTNSBgar7ai+0sc4Bk5EKbxWat6vKXnjSVAA==
