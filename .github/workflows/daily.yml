@@ -44,6 +44,24 @@ jobs:
           submodules: recursive
           fetch-depth: 0
 
+      # The runner lost comms mid-build on 2026-12-25 (3h into Build Both
+      # Closures, log blob gone): ubuntu-latest ships huge preinstalled
+      # toolchains, and a full closure build on the remainder starves the
+      # runner agent. Reclaim that space before Nix starts filling the disk.
+      - name: Free Runner Disk Space
+        run: |
+          set -euo pipefail
+          sudo rm -rf \
+            /usr/share/dotnet \
+            /usr/local/lib/android \
+            /opt/ghc \
+            /usr/local/share/boost \
+            /usr/local/share/powershell \
+            /usr/local/share/swift \
+            /opt/hostedtoolcache \
+            "${AGENT_TOOLSDIRECTORY:-/opt/hostedtoolcache}"
+          df -h .
+
       - name: Load Cache Constants
         run: |
           set -euo pipefail
@@ -62,6 +80,12 @@ jobs:
             # GitHub Pages rate-limits bursts of narinfo lookups (429/503);
             # the default 16 parallel substitution jobs tripped it twice.
             max-substitution-jobs = 4
+            # Bound local compilation too: the defaults (max-jobs = cores,
+            # cores = all vCPUs) let several heavy derivations compile at
+            # once on a 16 GiB runner and starve it into losing comms.
+            # 2 jobs x 2 cores still fills the 4 vCPUs, half the peak RAM.
+            max-jobs = 2
+            cores = 2
             extra-substituters = https://cache.nixos.org ${{ env.CACHE_URL }}
             extra-trusted-public-keys = cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY= ${{ env.CACHE_KEY_NAME }}:${{ env.CACHE_PUBLIC_KEY }}
 

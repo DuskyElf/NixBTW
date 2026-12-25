@@ -128,6 +128,23 @@ PY
 grep -q 'uses: ./.github/workflows/publish-cache.yml' "$workflow" \
   && ok "publish calls the reusable cache deploy" || bad "publish job lost its cache deploy call"
 
+# Resource bounds: a runner that loses comms mid-build (2026-12-25) keeps
+# no log at all, so the disk reclaim and the nix caps stay pinned here.
+grep -q 'name: Free Runner Disk Space' "$workflow" \
+  && ok "runner disk is reclaimed before the build" \
+  || bad "Free Runner Disk Space step missing"
+free_at=$(grep -n 'name: Free Runner Disk Space' "$workflow" | cut -d: -f1)
+nix_at=$(grep -n 'name: Install Nix' "$workflow" | cut -d: -f1)
+[ -n "$free_at" ] && [ -n "$nix_at" ] && [ "$free_at" -lt "$nix_at" ] \
+  && ok "disk reclaim runs before Install Nix" \
+  || bad "disk reclaim is not before Install Nix"
+grep -Eq '^\s+max-jobs = 2$' "$workflow" \
+  && ok "nix local build jobs capped at 2" \
+  || bad "nix max-jobs cap missing"
+grep -Eq '^\s+cores = 2$' "$workflow" \
+  && ok "nix cores per job capped at 2" \
+  || bad "nix cores cap missing"
+
 # The old three daily workflows are gone: one schedule owns the rotation.
 for old in check-kernel-update check-banner-versions compile-kernel; do
   [ ! -f "$repo/.github/workflows/$old.yml" ] \
