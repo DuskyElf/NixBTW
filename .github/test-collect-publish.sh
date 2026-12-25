@@ -264,6 +264,9 @@ rm -f "$work/packaged-fixture"
 
 # --- reuse a complete release ----------------------------------------------
 printf '%s\n' "$rust" >"$work/packaged-fixture"
+# Seed the survivor manifest explicitly: prune must find the carried path
+# already present, so this case does not depend on a previous case's files.
+printf '%s\n%s\n' "$carried" "$rust" | sort -u >"$work/PACKAGED"
 : >"$work/calls"
 (
   cd "$work"
