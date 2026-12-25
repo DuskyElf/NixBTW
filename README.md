@@ -28,16 +28,17 @@ current that week.
 
 ## The cool part
 
-**Kernel bumps build themselves.** The tuned kernel compiles in GitHub
-Actions behind a [merge gate](docs/adr/0005-kernel-built-in-ci-behind-a-merge-gate.md)
-and lands in the [signed cache](docs/adr/0006-publish-the-kernel-and-nvidia-module-to-the-signed-cache.md)
-the laptop substitutes from. The one exception still compiling locally is a
-kernel no cache holds yet.
+**Kernel bumps build themselves.** One daily GitHub Actions run moves the
+pins, builds both closures, publishes heavy compilations to the
+[signed cache](docs/adr/0013-one-daily-ci-workflow-commit-last.md), and only
+then commits the lock to main. The laptop run applies it and builds nothing.
+The one exception still compiling locally is a kernel no cache holds yet.
 
-**Pins with a public face and a private lock.** Channels mix by purpose,
-not by accident. [Tack](docs/adr/0002-tack-pins-public-intent-private-lock.md)
-keeps the intent in public [pins.toml](.tack/pins.toml) and the resolved
-lock out of git, so a clone runs `tack update` once.
+**Pins with a tracked lock.** Channels mix by purpose, not by accident.
+[Tack](docs/adr/0013-one-daily-ci-workflow-commit-last.md) keeps the intent
+in [pins.toml](.tack/pins.toml) and the resolved commits in the tracked
+[pins.lock.json](.tack/pins.lock.json), committed by the daily CI run, so a
+clone evaluates immediately.
 
 | Track | Carries |
 |---|---|

@@ -35,7 +35,7 @@ in
   );
   # Editing this config produces a kernel no cache holds. CI builds and
   # publishes it to the signed cache this machine trusts
-  # (.github/workflows/compile-kernel.yml), so the next switch substitutes
+  # (.github/workflows/daily.yml), so the next switch substitutes
   # instead of compiling here; a run takes roughly two hours. LTO is
   # unavailable, not disabled: the clang LTO knobs cannot be forced on a
   # GCC build.

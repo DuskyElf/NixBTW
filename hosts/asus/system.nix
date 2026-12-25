@@ -191,9 +191,9 @@ in
       # holds. 26.11 ships 620.73.04, which postdates that fix, so the stock
       # driver is back: userspace substitutes from cache.nixos.org and only
       # the kernel module (built against our tuned kernel) still comes from
-      # our cache (.github/workflows/compile-kernel.yml). If a future kernel
-      # jump outruns the stock driver again, CI goes red on the module at
-      # merge time and the mkDriver pin comes back here.
+      # our cache (.github/workflows/daily.yml). If a future kernel
+      # jump outruns the stock driver again, CI goes red on the module in
+      # the daily run and the mkDriver pin comes back here.
 
       modesetting.enable = true;
       powerManagement.enable = true;

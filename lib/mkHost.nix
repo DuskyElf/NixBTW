@@ -14,8 +14,8 @@
 # otherwise apply quietly: an import that works in either configuration, like the
 # daily update's timer, landing in the wrong one.
 #
-# Evaluate a change before switching it. `path:` is required: the pin lock is
-# untracked, so a git flake eval cannot see it and throws.
+# Evaluate a change before switching it. The pin lock is tracked, so an
+# ordinary flake eval works on a committed tree.
 #
 #   nix eval --raw --no-write-lock-file "path:$PWD#nixosConfigurations.asus.config.system.build.toplevel.drvPath"
 #   nix eval --raw --no-write-lock-file "path:$PWD#homeConfigurations.\"duskyelf@asus\".activationPackage.drvPath"

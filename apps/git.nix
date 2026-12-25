@@ -35,16 +35,14 @@ in
     # Plain upstream gh under the jail wrapper, so it substitutes from cache
     # instead of relinking locally. The jail layer's add-pkg-deps puts git on
     # the jailed PATH, which is what gh shells out to at run time.
-    (jail "gh" pkgs.github-cli
-      (
-        c: with c; [
-          network
-          mount-cwd
-          (xdg-app home "gh")
-          (add-pkg-deps [ pkgs.git ])
-        ]
-      )
-    )
+    (jail "gh" pkgs.github-cli (
+      c: with c; [
+        network
+        mount-cwd
+        (xdg-app home "gh")
+        (add-pkg-deps [ pkgs.git ])
+      ]
+    ))
     (jail "worktrunk" pkgs.worktrunk (
       c: with c; [
         (readwrite "${home}/Projects")
