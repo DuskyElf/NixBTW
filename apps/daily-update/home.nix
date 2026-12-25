@@ -71,8 +71,8 @@ in
       # Type=oneshot disables the manager's start timeout, so a wedged run
       # would sit in "activating" and the next elapse would find the unit
       # already started. Twelve hours is a bound, not an expectation: it covers
-      # a kernel that has to compile because the signed cache missed, a
-      # from-scratch static devshell build in the pin.
+      # a wedged run waiting on a switch, a from-scratch static devshell build
+      # in the pin.
       TimeoutStartSec = "12h";
       # No RemainAfterExit: it keeps the unit active after exit, which breaks
       # this timer's re-arm on the laptop (next elapse sticks at infinity).

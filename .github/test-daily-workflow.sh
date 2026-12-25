@@ -118,8 +118,12 @@ print(n.group(1) if n else "")
 PY
 }
 [ "$(needs_of publish)" = "build-publish" ] && ok "publish needs build-publish" || bad "publish job does not need build-publish"
-grep -A8 '^  publish:' "$workflow" | grep -q 'cancelled' \
-  && bad "publish job overrides needs-success with !cancelled()" || ok "publish runs only on build-publish success"
+python3 - "$workflow" <<'PY' && ok "publish job has no if: override, so needs gates it" || bad "publish job overrides the needs gate"
+import re, sys
+text = open(sys.argv[1]).read()
+m = re.search(r"^  publish:\n(.*?)(?=^  [A-Za-z0-9_-]+:\n|\Z)", text, re.M | re.S)
+sys.exit(1 if (m and re.search(r"^\s+if:", m.group(1), re.M)) else 0)
+PY
 [ "$(needs_of commit)" = "publish" ] && ok "commit needs publish" || bad "commit job does not need publish"
 grep -q 'uses: ./.github/workflows/publish-cache.yml' "$workflow" \
   && ok "publish calls the reusable cache deploy" || bad "publish job lost its cache deploy call"

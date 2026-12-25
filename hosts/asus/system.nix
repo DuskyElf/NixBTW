@@ -37,8 +37,9 @@ in
   # builds here instead. This laptop runs a CI kernel and trusts this cache;
   # it is declared here rather than in base/ so a machine that does not use it
   # carries nothing.
-  # A kernel CI has not published yet is one miss: that switch compiles here
-  # for roughly two hours, and the next daily run picks the build up. A rebuild
+  # A kernel CI has not published yet is skipped by the daily run instead of
+  # compiling here; a manual switch still compiles it, for roughly two hours.
+  # A rebuild
   # whose running generation predates this trust is the other, and that one
   # takes the substituter and key as --option.
   nix.settings.substituters = lib.mkAfter [ kernelCache.url ];

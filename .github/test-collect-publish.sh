@@ -130,14 +130,32 @@ if [ "\$1 \$2" = "release download" ]; then
     exit 0
   fi
   # PACKAGED exists only when the test pre-seeded the release directory.
-  [ -f "$work/packaged-fixture" ] || exit 1
+  if [ ! -f "$work/packaged-fixture" ]; then
+    case \$3 in
+      daily-2026-12-2[0-3]|kernel-*)
+        out=
+        prev=
+        for a in "\$@"; do [ "\$prev" = --output ] && out=\$a; prev=\$a; done
+        : >"\$out"; exit 0 ;;
+      *) exit 1 ;;
+    esac
+  fi
   out=
   prev=
   for a in "\$@"; do [ "\$prev" = --output ] && out=\$a; prev=\$a; done
   cp "$work/packaged-fixture" "\$out"
   exit 0
 fi
-if [ "\$1 \$2" = "release view" ]; then exit "\${FAKE_GH_VIEW_RC:-1}"; fi
+if [ "\$1 \$2" = "release view" ]; then
+  tag=\$3
+  if [ -f "$work/view-assets-fixture" ]; then cat "$work/view-assets-fixture"; exit 0; fi
+  if [ -f "$work/packaged-fixture" ]; then echo PACKAGED; exit 0; fi
+  if [ -d "$work/carry-fixtures/\$tag" ]; then ls "$work/carry-fixtures/\$tag"; exit 0; fi
+  case \$tag in
+    daily-2026-12-2[0-3]|kernel-*) echo PACKAGED; exit 0 ;;
+  esac
+  echo "release not found" >&2; exit 1
+fi
 exit 0
 SHIM
 chmod +x "$bin/nix" "$bin/nix-store" "$bin/gh"
@@ -158,8 +176,13 @@ printf 'fake nar\n' >"$work/carry-fixtures/daily-2026-12-20/eeeeeeeeeeeeeeeeeeee
 { printf 'URL: https://github.com/owner/repo/releases/download/daily-2026-12-20/eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.nar.xz\n'
   printf 'Sig: kernel-cache-name:fake\n'; } >"$work/carry-fixtures/daily-2026-12-20/eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.narinfo"
 printf '%s\n' "$rust" >"$work/carry-fixtures/daily-2026-12-21/PACKAGED"
-mkdir -p "$work/carry-fixtures/kernel-7.3.0"
-: >"$work/carry-fixtures/kernel-7.3.0/PACKAGED"
+printf 'fake nar\n' >"$work/carry-fixtures/daily-2026-12-21/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.nar.xz"
+{ printf 'URL: https://github.com/owner/repo/releases/download/daily-2026-12-21/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.nar.xz\n'
+  printf 'Sig: kernel-cache-name:fake\n'; } >"$work/carry-fixtures/daily-2026-12-21/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.narinfo"
+for kt in kernel-7.3.0 kernel-7.3.1 kernel-7.3.2; do
+  mkdir -p "$work/carry-fixtures/$kt"
+  : >"$work/carry-fixtures/$kt/PACKAGED"
+done
 printf '%s\n' "$rust" >"$work/heavy"
 (
   cd "$work"
@@ -190,9 +213,9 @@ grep -q 'release delete daily-2026-12-20' "$work/calls" && grep -q 'release dele
   && ok "prune keeps newest two daily releases" || bad "prune did not drop the two oldest dailies"
 grep -q 'release delete daily-2026-12-22' "$work/calls" && bad "newest daily wrongly pruned" || ok "newest daily kept"
 grep -q 'release delete daily-2026-12-23' "$work/calls" && bad "second-newest daily wrongly pruned" || ok "second-newest daily kept"
-grep -q 'release delete kernel-7.3.0' "$work/calls" \
-  && ok "oldest legacy kernel release pruned under the same retention rule" || bad "legacy kernel releases still never pruned"
-grep -q 'release delete kernel-7.3.1' "$work/calls" && bad "newest legacy kernel release wrongly pruned" || ok "newest legacy kernel releases kept"
+grep -q 'release delete kernel-7.3.0' "$work/calls" && grep -q 'release delete kernel-7.3.1' "$work/calls" \
+  && grep -q 'release delete kernel-7.3.2' "$work/calls" \
+  && ok "all legacy kernel releases retire once a daily survivor exists" || bad "legacy kernel releases were not all retired"
 grep -q 'release delete daily-2026-12-25' "$work/calls" && bad "current release pruned" || ok "current release kept"
 grep -q "release upload daily-2026-12-25 ./carry-daily-2026-12-20/eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.nar.xz" "$work/calls" \
   && ok "doomed release's unique path carried into the survivor" || bad "carried kernel path was not uploaded to the survivor"
@@ -217,7 +240,7 @@ rm -f "$work/PACKAGED" "$work/PACKAGED.published"
 (
   cd "$work"
   PATH="$bin:$PATH" RELEASE_REPO=owner/repo CACHE_URL=https://example.invalid \
-    CACHE_KEY_NAME=kernel-cache-name NIX_SECRET_KEY=fake GH_TOKEN=fake FAKE_GH_VIEW_RC=0 \
+    CACHE_KEY_NAME=kernel-cache-name NIX_SECRET_KEY=fake GH_TOKEN=fake \
     "$here/publish-heavy.sh" daily-2026-12-25 "$work/heavy" >publish4.log 2>&1
 ) || { bad "incomplete-release publish failed"; cat "$work/publish4.log"; }
 grep -qxF "$carried" "$work/PACKAGED" && grep -qxF "$rust" "$work/PACKAGED" \
@@ -251,7 +274,22 @@ printf '%s\n' "$rust" >"$work/packaged-fixture"
 grep -q '^sign ' "$work/calls" && bad "complete release re-signed" || ok "complete release reused without re-signing"
 grep -q 'release upload' "$work/calls" && bad "complete release re-uploaded" || ok "complete release not re-uploaded"
 
+# --- a created-but-empty release does not wedge the rerun -------------------
+: >"$work/view-assets-fixture"
+mkdir -p "$work/noassets-run"
+: >"$work/calls"
+(
+  cd "$work/noassets-run"
+  PATH="$bin:$PATH" RELEASE_REPO=owner/repo CACHE_URL=https://example.invalid \
+    CACHE_KEY_NAME=kernel-cache-name NIX_SECRET_KEY=fake GH_TOKEN=fake \
+    "$here/publish-heavy.sh" daily-2026-12-25 "$work/heavy" >publish6.log 2>&1
+) || { bad "no-assets release publish failed"; cat "$work/noassets-run/publish6.log"; }
+grep -qxF "$rust" "$work/noassets-run/PACKAGED" 2>/dev/null \
+  && ok "release with no assets yet is treated as empty, not fatal" || bad "no-assets release was not handled as empty"
+rm -f "$work/view-assets-fixture"
+
 # --- an empty heavy list is a successful day --------------------------------
+rm -f "$work/packaged-fixture"
 : >"$work/empty-heavy"
 : >"$work/calls"
 mkdir -p "$work/empty-run"
@@ -262,5 +300,7 @@ mkdir -p "$work/empty-run"
     "$here/publish-heavy.sh" daily-2026-12-26 "$work/empty-heavy" >publish5.log 2>&1
 ) || { bad "empty heavy list failed"; cat "$work/empty-run/publish5.log"; }
 grep -q '^sign ' "$work/calls" && bad "empty heavy list signed paths" || ok "empty heavy list publishes nothing and exits 0"
+grep -q 'release delete daily-2026-12-20' "$work/calls" \
+  && ok "empty heavy list still prunes" || bad "empty heavy list did not reach prune"
 
 exit "$fail"

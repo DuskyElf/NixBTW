@@ -203,9 +203,7 @@ pull_merged() {
 }
 
 # The helper is the hand-run command with the password taken out: fixed entry
-# point, fixed attribute, hostConfig.dailyUpdate.cores. A cache hit costs a
-# minute, and a kernel that has to compile is the one case where the count
-# matters.
+# point, fixed attribute, hostConfig.dailyUpdate.cores.
 #
 # Two switches can overlap (the timer's and a hand run that does not take the
 # helper's lock), and both end at switch-to-configuration, which starts as one

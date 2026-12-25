@@ -34,20 +34,36 @@ hash_of() { local h=${1##*/}; printf '%s' "${h%%-*}"; }
 # treating it as empty would let a later write drop paths the release carries.
 MANIFEST_COMPLETE=0
 manifest_for_release() { # <tag> <out>
-  local tag=$1 out=$2 tmpdir
+  local tag=$1 out=$2 tmpdir assets err
   MANIFEST_COMPLETE=0
-  if gh release download "$tag" --repo "$RELEASE_REPO" \
-       --pattern PACKAGED --output "$out" --clobber 2>/dev/null; then
+  err=$(mktemp)
+  if ! assets=$(gh release view "$tag" --repo "$RELEASE_REPO" \
+        --json assets -q '.assets[].name' 2>"$err"); then
+    if grep -qi 'not found' "$err"; then
+      rm -f "$err"
+      : >"$out"
+      return 0
+    fi
+    echo "could not read release $tag: $(cat "$err")" >&2
+    rm -f "$err"
+    exit 1
+  fi
+  rm -f "$err"
+  if printf '%s\n' "$assets" | grep -qx PACKAGED; then
+    gh release download "$tag" --repo "$RELEASE_REPO" \
+      --pattern PACKAGED --output "$out" --clobber || {
+        echo "could not download PACKAGED from $tag" >&2; exit 1; }
     MANIFEST_COMPLETE=1
     return 0
   fi
-  if ! gh release view "$tag" --repo "$RELEASE_REPO" >/dev/null 2>&1; then
+  if ! printf '%s\n' "$assets" | grep -q '\.narinfo$'; then
+    # The release was created but nothing was uploaded yet.
     : >"$out"
     return 0
   fi
   tmpdir=$(mktemp -d)
   gh release download "$tag" --repo "$RELEASE_REPO" \
-    --pattern '*.narinfo' --dir "$tmpdir" --clobber 2>/dev/null || {
+    --pattern '*.narinfo' --dir "$tmpdir" --clobber || {
       echo "could not download the narinfos of incomplete release $tag" >&2
       rm -rf "$tmpdir"; exit 1; }
   sed -n 's|^StorePath: ||p' "$tmpdir"/*.narinfo >"$out" 2>/dev/null || : >"$out"
@@ -66,12 +82,15 @@ prune() {
   gh release list --repo "$RELEASE_REPO" --limit 100 --json tagName \
     -q '.[] | select(.tagName | test("^(daily-|kernel-)")) | .tagName' \
     | sort -Vr > ./all-releases
-  # Each prefix keeps its own newest KEEP_DAILY: legacy kernel- releases
-  # retire under the same rule instead of being served forever.
+  # Daily releases keep their newest KEEP_DAILY. Legacy kernel- releases
+  # retire outright once a daily survivor exists to carry their paths into:
+  # the kernel tag scheme is gone, and top-two-per-prefix would keep the
+  # last two legacy releases served forever.
   : > ./prune-list
-  for prefix in daily- kernel-; do
-    grep "^$prefix" ./all-releases | tail -n "+$((KEEP_DAILY + 1))" >> ./prune-list || true
-  done
+  grep '^daily-' ./all-releases | tail -n "+$((KEEP_DAILY + 1))" >> ./prune-list || true
+  if grep -q '^daily-' ./all-releases || [ -f ./PACKAGED ]; then
+    grep '^kernel-' ./all-releases >> ./prune-list || true
+  fi
   grep -vxF "$tag" ./prune-list > ./prune-list.tmp || true
   mv ./prune-list.tmp ./prune-list
   [ -s ./prune-list ] || return 0
