@@ -59,6 +59,9 @@ jobs:
         with:
           extra_nix_config: |
             experimental-features = nix-command flakes
+            # GitHub Pages rate-limits bursts of narinfo lookups (429/503);
+            # the default 16 parallel substitution jobs tripped it twice.
+            max-substitution-jobs = 4
             extra-substituters = https://cache.nixos.org ${{ env.CACHE_URL }}
             extra-trusted-public-keys = cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY= ${{ env.CACHE_KEY_NAME }}:${{ env.CACHE_PUBLIC_KEY }}
 
@@ -109,10 +112,19 @@ jobs:
             home_key=$(nix eval --json --apply 'builtins.attrNames' "path:$PWD#homeConfigurations" \
               | jq -r --arg suffix "@$host" '.[] | select(endswith($suffix))' | head -n1)
             [ -n "$home_key" ] || { echo "no home configuration for $host" >&2; exit 1; }
-            nix build --no-link --print-out-paths \
+            # A 429 from the cache site is transient and fatal to one nix
+            # invocation, but paths already fetched stay fetched, so retry
+            # in place instead of failing the whole run.
+            attempt=1
+            until nix build --no-link --print-out-paths \
               "path:$PWD#nixosConfigurations.$host.config.system.build.toplevel" \
               "path:$PWD#homeConfigurations.$home_key.config.home.activationPackage" \
-              >> "$RUNNER_TEMP/roots"
+              >> "$RUNNER_TEMP/roots"; do
+              [ "$attempt" -lt 3 ] || exit 1
+              attempt=$((attempt + 1))
+              echo "build failed for $host (attempt $((attempt - 1))); retrying ($attempt/3)"
+              sleep 30
+            done
           done
           sort -u "$RUNNER_TEMP/roots" -o "$RUNNER_TEMP/roots"
           cat "$RUNNER_TEMP/roots"
