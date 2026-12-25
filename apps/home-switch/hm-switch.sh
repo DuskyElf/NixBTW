@@ -1,56 +1,9 @@
 #!/usr/bin/env bash
-# Fast home-manager switch.
-#
-#   hm-switch.sh           build and activate the current tree
-#   hm-switch.sh --force   activate even if that generation is already active
-#
-# `home-manager switch` evaluates the configuration twice (the generation, then
-# its news feed), repeats the whole evaluation on every run even when nothing
-# changed, and prints the news count plus the overridden-lock notice that this
-# script drops. Evaluation is ~20s of single-core work and is the entire cost
-# of a rebuild. This script keys each generation by the content of the tree, so
-# a tree it has already built costs a directory hash and one file read, with no
-# nix invocation at all, and returns in about a second.
-#
-# The key covers every entry under the repo (mode, symlink target and file
-# bytes) except .git, .tmp and result links, .tack/pins.lock.json included, so
-# a moved pin is a new key and a rebuild.
-# Nothing in the tree reads git metadata (no self.rev, no dirtyRev), so the
-# generation is a pure function of those bytes and an equal key means an equal
-# generation. A key whose derivation or output the GC collected falls back to a
-# fresh evaluation.
-#
-# `activated` records the generation whose activation finished. The profile is
-# moved before the activation script runs, so a profile pointing at a
-# generation only means one was attempted; an activation that died (power loss,
-# disk full, killed unit) is retried by the next run instead of skipped. Pass
-# --force after `home-manager test`, which activates without moving the profile.
-#
-# Evaluation reads nix/entry.nix, a plain Nix file, so no flake is involved and
-# nothing is copied to the store: the working tree, untracked files and the
-# gitignored pin lock are read in place. nixos-rebuild does the same for the
-# system half. Because nothing else fingerprints the tree, the key below is
-# what tells this script a generation is current.
-#
-# The plain `home-manager` CLI still runs `home-manager news`, `generations`,
-# and `switch --rollback`, because those read the profile; it cannot switch
-# this configuration, which is an evaluated result rather than a module file.
-#
-# The cores count is the host's dailyUpdate.cores from lib/host.nix, the same
-# value the system helper bakes in. The daily run does not set it: it hands this
-# script NIX_CONFIG='cores = 2', so a rebuild after a pin move stays polite
-# while the machine is in use.
-#
-# `nix build --no-link <drv>^*` builds the generation without activating it,
-# which is how to inspect a change before it lands.
-#
-# State is ~/.local/state/hm-switch (drv-cache, activated, generation, lock):
-# that is where to look when a change seems not to apply, and a second run
-# waits up to 10 minutes for the run holding the lock. `home-manager switch
-# --rollback` followed by this script re-activates the tree's generation, which
-# undoes the rollback. Rolling back across the ~/.config/scripts move needs
-# `rm -rf ~/.config/scripts` first, because a pre-move generation wants that
-# path as a directory link and cannot replace the file link this tree creates.
+# Fast home-manager switch: `home-manager switch` re-evaluates (~20s) every run even when nothing changed.
+# This keys each generation by tree content (mode, symlink target, bytes except .git/.tmp/result),
+# so a built tree costs a hash and one file read. `activated` is written only after activation finishes;
+# the profile moves first, so a torn activation is retried rather than skipped. --force re-activates
+# after `home-manager test`, which activates without moving the profile.
 set -euo pipefail
 
 dots=$(cd -- "$(dirname -- "$(readlink -f -- "$0")")/../.." && pwd)
@@ -94,7 +47,7 @@ mkdir -p "$cache_dir"
 
 # The timer and a hand-run switch must not interleave profile moves or the
 # cache rewrite.
-exec 9>"$cache_dir/lock"
+exec 9> "$cache_dir/lock"
 flock -w 600 9 || {
   echo "${0##*/}: another switch is running" >&2
   exit 1
@@ -126,11 +79,12 @@ evaluate() {
 # whose activation completed.
 is_active() {
   [ "$(readlink -f -- "$profile")" = "$1" ] &&
-    [ "$(cat -- "$activated" 2>/dev/null)" = "$1" ]
+    [ "$(cat -- "$activated" 2> /dev/null)" = "$1" ]
 }
 
 key=$(tree_key)
-drv= out=
+drv=""
+out=""
 if [ -f "$cache" ]; then
   entry=$(awk -v k="$key" '$1 == k { print $2, $3; exit }' "$cache")
   drv=${entry%% *}
@@ -152,7 +106,7 @@ generation=
 if [ -n "$out" ] && [ -e "$out" ]; then
   generation=$out
 elif [ -n "$drv" ] && [ -e "$drv" ]; then
-  if nix build --out-link "$link" "$drv^*" 2>/dev/null; then
+  if nix build --out-link "$link" "$drv^*" 2> /dev/null; then
     generation=$(readlink -f -- "$link")
   else
     echo "${0##*/}: recorded derivation did not build, re-evaluating" >&2
@@ -180,7 +134,7 @@ fi
 if [ "$key" = "$(tree_key)" ]; then
   tmp=$(mktemp "$cache_dir/cache.XXXXXX")
   {
-    awk -v k="$key" '$1 != k' "$cache" 2>/dev/null || true
+    awk -v k="$key" '$1 != k' "$cache" 2> /dev/null || true
     echo "$key $drv $generation"
   } | tail -n 50 > "$tmp"
   mv "$tmp" "$cache"

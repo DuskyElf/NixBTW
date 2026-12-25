@@ -14,19 +14,9 @@ in
     (jail "zen-beta" zen-browser (
       c: with c; [
         gui
-        # The gpu combinator dev-binds all of /dev/dri and every PCI GPU
-        # sysfs dir, so in performance mode (RTX bound) EGL, Vulkan and
-        # WebGPU enumeration in Zen can probe or pick the NVIDIA card.
-        # Env pins alone cannot fix that: they steer the VA-API and Vulkan
-        # loaders, but EGL and dmabuf device selection in WebRender walk
-        # /dev/dri and sysfs themselves. Bind only the Intel device:
-        # its PCI sysfs dir, /sys/dev/char and the opengl driver tree are
-        # the non-device parts of gpu, and its render node is resolved
-        # through the by-path link at launch because the kernel assigns
-        # the renderD number (see render_node in apps/power/power.sh).
-        # Launch fails closed when that link does not resolve to an
-        # existing renderD node, rather than falling back to software
-        # rendering with no GPU device bound.
+        # Bind only Intel: the gpu combinator would expose the RTX, and EGL/
+        # WebRender walk /dev/dri themselves, so env pins alone cannot steer
+        # them. Render node resolved at launch; fail closed if unresolved.
         (set-env "LIBVA_DRIVER_NAME" "iHD")
         (set-env "VK_ICD_FILENAMES" "/run/opengl-driver/share/vulkan/icd.d/intel_icd.x86_64.json")
         (readonly "/sys/dev/char")
@@ -45,12 +35,8 @@ in
         (xdg-app home "zen")
         (readwrite "${home}/Downloads/")
         (dbus {
-          # org.mozilla.zen.* is Zen's remoting name: the running instance
-          # owns org.mozilla.zen.<profile> and a fresh launch talks to it
-          # to open a link in the running window. Without own the server
-          # never gets the name, and without talk the client cannot reach
-          # it, so the launch falls through to the profile lock and shows
-          # "already running but not responding".
+          # Without own/talk on org.mozilla.zen.*, a fresh launch cannot reach
+          # the running instance and dies on the profile lock.
           talk = [
             "org.freedesktop.portal.Desktop"
             "org.freedesktop.portal.Documents"
@@ -66,10 +52,7 @@ in
     ))
   ];
 
-  # The generated mimeinfo.cache lists the desktop files that claim a type in
-  # alphabetical order, and `chromium-browser.desktop` sorts before
-  # `zen-beta.desktop`, so chromium wins every shared type (http, html, xml)
-  # unless they are stated here. base/home.nix owns the file.
+  # Alphabetical mimeinfo.cache would let chromium win shared types.
   xdg.mimeApps.defaultApplications = {
     "x-scheme-handler/http" = "zen-beta.desktop";
     "x-scheme-handler/https" = "zen-beta.desktop";
@@ -79,7 +62,6 @@ in
     "application/xhtml+xml" = "zen-beta.desktop";
   };
 
-  # CSS only: this gates the browser chrome, not light/dark, which comes from
-  # the portal dconf key in base/home-workstation.nix.
+  # Chrome CSS only; light/dark comes from the portal dconf key.
   stylix.targets.zen-browser.enable = false;
 }

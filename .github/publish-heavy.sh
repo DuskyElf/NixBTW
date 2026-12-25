@@ -21,10 +21,16 @@ paths_file=${2:?usage: publish-heavy.sh <tag> <paths-file>}
 : "${CACHE_KEY_NAME:?CACHE_KEY_NAME is needed}"
 KEEP_DAILY=${KEEP_DAILY:-2}
 
-[ -f "$paths_file" ] || { echo "no paths file at $paths_file" >&2; exit 1; }
+[ -f "$paths_file" ] || {
+  echo "no paths file at $paths_file" >&2
+  exit 1
+}
 mapfile -t PATHS < <(grep . "$paths_file" || true)
 
-hash_of() { local h=${1##*/}; printf '%s' "${h%%-*}"; }
+hash_of() {
+  local h=${1##*/}
+  printf '%s' "${h%%-*}"
+}
 
 # The manifest for a release, fetched as one question. A complete release
 # answers with PACKAGED. A release that died mid-upload has narinfos but no
@@ -38,10 +44,10 @@ manifest_for_release() { # <tag> <out>
   MANIFEST_COMPLETE=0
   err=$(mktemp)
   if ! assets=$(gh release view "$tag" --repo "$RELEASE_REPO" \
-        --json assets -q '.assets[].name' 2>"$err"); then
+    --json assets -q '.assets[].name' 2> "$err"); then
     if grep -qi 'not found' "$err"; then
       rm -f "$err"
-      : >"$out"
+      : > "$out"
       return 0
     fi
     echo "could not read release $tag: $(cat "$err")" >&2
@@ -52,21 +58,25 @@ manifest_for_release() { # <tag> <out>
   if printf '%s\n' "$assets" | grep -qx PACKAGED; then
     gh release download "$tag" --repo "$RELEASE_REPO" \
       --pattern PACKAGED --output "$out" --clobber || {
-        echo "could not download PACKAGED from $tag" >&2; exit 1; }
+      echo "could not download PACKAGED from $tag" >&2
+      exit 1
+    }
     MANIFEST_COMPLETE=1
     return 0
   fi
   if ! printf '%s\n' "$assets" | grep -q '\.narinfo$'; then
     # The release was created but nothing was uploaded yet.
-    : >"$out"
+    : > "$out"
     return 0
   fi
   tmpdir=$(mktemp -d)
   gh release download "$tag" --repo "$RELEASE_REPO" \
     --pattern '*.narinfo' --dir "$tmpdir" --clobber || {
-      echo "could not download the narinfos of incomplete release $tag" >&2
-      rm -rf "$tmpdir"; exit 1; }
-  sed -n 's|^StorePath: ||p' "$tmpdir"/*.narinfo >"$out" 2>/dev/null || : >"$out"
+    echo "could not download the narinfos of incomplete release $tag" >&2
+    rm -rf "$tmpdir"
+    exit 1
+  }
+  sed -n 's|^StorePath: ||p' "$tmpdir"/*.narinfo > "$out" 2> /dev/null || : > "$out"
   sort -u "$out" -o "$out"
   rm -rf "$tmpdir"
 }
@@ -80,8 +90,8 @@ manifest_for_release() { # <tag> <out>
 # current and previous locks substitutable.
 prune() {
   gh release list --repo "$RELEASE_REPO" --limit 100 --json tagName \
-    -q '.[] | select(.tagName | test("^(daily-|kernel-)")) | .tagName' \
-    | sort -Vr > ./all-releases
+    -q '.[] | select(.tagName | test("^(daily-|kernel-)")) | .tagName' |
+    sort -Vr > ./all-releases
   # Daily releases keep their newest KEEP_DAILY. Legacy kernel- releases
   # retire outright once a daily survivor exists to carry their paths into:
   # the kernel tag scheme is gone, and top-two-per-prefix would keep the
@@ -101,7 +111,10 @@ prune() {
   if [ ! -f ./PACKAGED ] && [ ! -f ./PACKAGED.published ]; then
     survivor_tag=$(grep '^daily-' ./all-releases | grep -vxF -f ./prune-list | head -n1)
   fi
-  [ -n "$survivor_tag" ] || { echo "no release survives to carry paths into" >&2; exit 1; }
+  [ -n "$survivor_tag" ] || {
+    echo "no release survives to carry paths into" >&2
+    exit 1
+  }
   survivor_manifest=./survivor-PACKAGED
   if [ -f ./PACKAGED ]; then
     cp ./PACKAGED "$survivor_manifest"
@@ -117,10 +130,13 @@ prune() {
     dir="./carry-$old"
     rm -rf "$dir" && mkdir -p "$dir"
     gh release download "$old" --repo "$RELEASE_REPO" \
-      --pattern PACKAGED --dir "$dir" --clobber 2>/dev/null || true
+      --pattern PACKAGED --dir "$dir" --clobber 2> /dev/null || true
     gh release download "$old" --repo "$RELEASE_REPO" \
       --pattern '*.narinfo' --pattern '*.nar.xz' \
-      --dir "$dir" --clobber || { echo "could not download $old to carry its paths" >&2; exit 1; }
+      --dir "$dir" --clobber || {
+      echo "could not download $old to carry its paths" >&2
+      exit 1
+    }
     carried_manifest="$dir/PACKAGED"
     if [ ! -f "$carried_manifest" ]; then
       # An incomplete release: carry what its narinfos still name.
@@ -133,9 +149,15 @@ prune() {
       grep -qxF "$carried" "$survivor_manifest" && continue
       h=$(hash_of "$carried")
       narinfo="$dir/$h.narinfo"
-      [ -f "$narinfo" ] || { echo "$old carries no narinfo for $carried; refusing to prune its only copy" >&2; exit 1; }
+      [ -f "$narinfo" ] || {
+        echo "$old carries no narinfo for $carried; refusing to prune its only copy" >&2
+        exit 1
+      }
       nar=$(sed -n 's|^URL: .*\/||p' "$narinfo")
-      [ -f "$dir/$nar" ] || { echo "$old carries no asset $nar for $carried; refusing to prune its only copy" >&2; exit 1; }
+      [ -f "$dir/$nar" ] || {
+        echo "$old carries no asset $nar for $carried; refusing to prune its only copy" >&2
+        exit 1
+      }
       mkdir -p ./carried-narinfos
       sed "s|^URL: .*|URL: $ASSET_BASE_SURVIVOR/$nar|" "$narinfo" > "./carried-narinfos/$h.narinfo"
       gh release upload "$survivor_tag" "$dir/$nar" --repo "$RELEASE_REPO" --clobber
@@ -172,7 +194,9 @@ fi
 manifest_for_release "$tag" ./PACKAGED.published
 if [ "$MANIFEST_COMPLETE" = 1 ]; then
   missing=$(comm -23 <(sort "$paths_file") <(sort ./PACKAGED.published)) || {
-    echo "could not compare against the published manifest" >&2; exit 1; }
+    echo "could not compare against the published manifest" >&2
+    exit 1
+  }
   if [ -z "$missing" ]; then
     echo "release $tag already carries every planned path"
     prune
@@ -192,7 +216,10 @@ rm -f ./nix-secret-key
 nix copy --to "file://$PWD/public-cache" "${PATHS[@]}"
 
 for p in "${PATHS[@]}"; do
-  [ -e "$p" ] || { echo "planned path $p is missing" >&2; exit 1; }
+  [ -e "$p" ] || {
+    echo "planned path $p is missing" >&2
+    exit 1
+  }
 done
 
 for p in "${PATHS[@]}"; do
@@ -208,24 +235,33 @@ nars=()
 for p in "${PATHS[@]}"; do
   h=$(hash_of "$p")
   nar=$(sed -n 's|^URL: nar/||p' "./public-cache/$h.narinfo")
-  [ -f "./public-cache/nar/$nar" ] \
-    || { echo "narinfo $h points at nar/$nar, which the copy did not write" >&2; exit 1; }
+  [ -f "./public-cache/nar/$nar" ] ||
+    {
+      echo "narinfo $h points at nar/$nar, which the copy did not write" >&2
+      exit 1
+    }
   nars+=("./public-cache/nar/$nar")
   sed "s|^URL: nar/|URL: $ASSET_BASE/|" "./public-cache/$h.narinfo" > "./narinfos/$h.narinfo"
-  grep -q "^URL: $ASSET_BASE/$nar\$" "./narinfos/$h.narinfo" \
-    || { echo "narinfo $h still points at a relative URL" >&2; exit 1; }
+  grep -q "^URL: $ASSET_BASE/$nar\$" "./narinfos/$h.narinfo" ||
+    {
+      echo "narinfo $h still points at a relative URL" >&2
+      exit 1
+    }
 done
 
-gh release view "$tag" --repo "$RELEASE_REPO" >/dev/null 2>&1 \
-  || gh release create "$tag" --repo "$RELEASE_REPO" \
-       --title "Daily cache $tag" \
-       --notes "Nar assets for the signed cache at $CACHE_URL, mirrored as narinfos on gh-pages. Read by .github/workflows/daily.yml. Deleting this while a generation still runs these paths turns its rollback into a local build."
+gh release view "$tag" --repo "$RELEASE_REPO" > /dev/null 2>&1 ||
+  gh release create "$tag" --repo "$RELEASE_REPO" \
+    --title "Daily cache $tag" \
+    --notes "Nar assets for the signed cache at $CACHE_URL, mirrored as narinfos on gh-pages. Read by .github/workflows/daily.yml. Deleting this while a generation still runs these paths turns its rollback into a local build."
 gh release upload "$tag" "${nars[@]}" --repo "$RELEASE_REPO" --clobber
 gh release upload "$tag" ./narinfos/*.narinfo --repo "$RELEASE_REPO" --clobber
 # Union with any manifest this tag already carries: a second run the same
 # day adds paths, it does not replace the earlier ones.
-{ [ -f ./PACKAGED.published ] && cat ./PACKAGED.published; printf '%s\n' "${PATHS[@]}"; } \
-  | sort -u > ./PACKAGED
+{
+  [ -f ./PACKAGED.published ] && cat ./PACKAGED.published
+  printf '%s\n' "${PATHS[@]}"
+} |
+  sort -u > ./PACKAGED
 # PACKAGED last: a half-finished upload never looks complete to the next run.
 gh release upload "$tag" ./PACKAGED --repo "$RELEASE_REPO" --clobber
 echo "uploaded ${#nars[@]} nars to $tag"

@@ -17,20 +17,32 @@ set -euo pipefail
 
 pinned=${1:?usage: kernel-hold.sh <pinned.json> <candidate.json>}
 candidate=${2:?usage: kernel-hold.sh <pinned.json> <candidate.json>}
-[ -f "$pinned" ] && [ -f "$candidate" ] || { echo "kernel version file missing" >&2; exit 1; }
+[ -f "$pinned" ] && [ -f "$candidate" ] || {
+  echo "kernel version file missing" >&2
+  exit 1
+}
 
 hosts=$(jq -r 'keys | join(" ")' "$pinned")
-[ -n "$hosts" ] || { echo "pinned kernelVersions returned no hosts" >&2; exit 1; }
+[ -n "$hosts" ] || {
+  echo "pinned kernelVersions returned no hosts" >&2
+  exit 1
+}
 
 version() { jq -r --arg h "$2" '.[$h] // empty' "$1"; }
 
 # Every host answerable on both sides before any move is printed: a partial
 # answer is a broken run, not a partial bump.
 for host in $hosts; do
-  [ -n "$(version "$pinned" "$host")" ] \
-    || { echo "the pinned side has no kernel version for $host" >&2; exit 1; }
-  [ -n "$(version "$candidate" "$host")" ] \
-    || { echo "the candidate side has no kernel version for $host" >&2; exit 1; }
+  [ -n "$(version "$pinned" "$host")" ] ||
+    {
+      echo "the pinned side has no kernel version for $host" >&2
+      exit 1
+    }
+  [ -n "$(version "$candidate" "$host")" ] ||
+    {
+      echo "the candidate side has no kernel version for $host" >&2
+      exit 1
+    }
 done
 
 held=0

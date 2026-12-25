@@ -1,12 +1,5 @@
-# The system half of the daily update: the root switch helper the user timer
-# calls, the root helper that reboots into a kernel the switch installed, and
-# the root store collection a marker file triggers. The switch installs a new
-# kernel but does not boot it, and nothing in the repo runs the reboot helper
-# on a timer. A host opts in by importing this module and
-# apps/daily-update/home.nix; lib/host.nix `dailyUpdate` shapes the run.
-#
-# The user half is apps/daily-update/home.nix; the run itself is
-# apps/daily-update/daily-update.sh.
+# System half of the daily update; see docs/adr/0010 and 0011. The user half
+# and run itself are apps/daily-update/{home.nix,daily-update.sh}.
 {
   config,
   pkgs,
@@ -16,60 +9,21 @@
 let
   daily = hostConfig.dailyUpdate;
 
-  # The user script (apps/daily-update/daily-update.sh) runs this through sudo.
-  # The sudo rule below names this path, so the body has to be immutable and
-  # every argument fixed: the account can ask for this rebuild and cannot point
-  # nixos-rebuild at another file, attribute, or bootloader operation. What the
-  # rule does not do is make the tree trustworthy, because nixos-rebuild
-  # evaluates the login user's checkout: whoever can write a module can install
-  # a system generation as root on the next run. That is the same power a hand
-  # rebuild has, only without the password, and the reason a password-free root
-  # path exists here at all. Three exist now, this one, apps/power/power.sh, and
-  # the reboot below; do not add another without the same reasoning written
-  # beside it.
-  #
-  # This path is both the timer's own command and the hand-run command: a hand
-  # run and the timer's run go through the same body and the same lock. A host
-  # that has no helper yet runs that body by hand, with the password in front:
-  #
-  #   sudo nixos-rebuild switch \
-  #     --no-flake \
-  #     -f "$HOME/dotfiles/nix/entry.nix" \
-  #     -A nixos.<host> \
-  #     --cores <dailyUpdate.cores>
-  #
-  # The count is the host's dailyUpdate.cores: 16 on this laptop.
-  #
-  # A --target-host run reaches the target's switch-to-configuration directly
-  # and cannot take that host's lock, so it still collides with the host's own
-  # daily run: ssh in and run this helper there instead.
-  #
-  # /run/current-system/sw/bin/nixos-rebuild is the copy PATH resolves for a
-  # hand run, and the running generation's copy is the one that exists while the
-  # next one is being built. The file and attribute are fixed here, so root
-  # never writes anything into the checkout: the pin lock it reads is the one
-  # the login user's daily run wrote.
+  # Runs through sudo, so the body is immutable and file/attribute fixed: the
+  # account can ask for this rebuild but cannot point it elsewhere. It still
+  # evaluates the login user's checkout, same power as a hand rebuild minus the
+  # password (ADR 0010). Do not add another password-free root path without the
+  # same reasoning beside it. A --target-host run cannot take this lock; ssh in.
   systemSwitch = pkgs.writeShellScript "nixos-switch.sh" ''
     set -euo pipefail
-    # sudo keeps the caller's PATH on this system (no secure_path), and the
-    # caller is the login account. Pin it to the system profile, which has
-    # every tool this script and nixos-rebuild's own lookups need.
+    # Pin PATH (sudo keeps the caller's; no secure_path) and stay out of the
+    # checkout being evaluated.
     export PATH=/run/current-system/sw/bin
-    # Keep root's working directory out of the checkout being evaluated.
     cd /root
-    # A hand run and the timer's run can overlap, and both reach
-    # switch-to-configuration as the same transient unit,
-    # nixos-rebuild-switch-to-configuration. The loser aborts after the
-    # activation has already happened, so its caller reports a failure that
-    # did not occur. Serialise instead: the second run waits, then repeats a
-    # switch that changes nothing.
-    #
-    # `>>` and never a recreate: the lock lives on the inode, so a replaced or
-    # deleted file would hand the second run a lock of its own. The file is
-    # created once, 0600, because flock works on a read-only descriptor too and
-    # a world-readable lock lets another account hold it; the tmpfiles rule
-    # below re-asserts that mode at boot, since a switch does not re-run
-    # tmpfiles. Two runs racing on the first creation still land on one inode.
+    # Serialise: overlapping runs share one transient switch unit, and the loser
+    # aborts after activation, reporting a failure that did not occur. `>>`
+    # never recreates (the lock is the inode) and 0600 stops another account
+    # holding it via a read-only descriptor; tmpfiles below re-asserts the mode.
     if [ ! -e /run/nixos-switch.lock ]; then
       (umask 077; : >>/run/nixos-switch.lock)
     fi
@@ -81,9 +35,6 @@ let
         exit 1
       }
     fi
-    # nix/entry.nix is a plain Nix file, so this reads the working tree
-    # directly: uncommitted edits and the pull apply, and the gitignored pin
-    # lock is visible. No flake, no store copy, no lock override.
     exec /run/current-system/sw/bin/nixos-rebuild switch \
       --no-flake \
       --file ${hostConfig.dotsDir}/nix/entry.nix \
@@ -91,16 +42,10 @@ let
       --cores ${toString daily.cores}
   '';
 
-  # Runs as root from the second command in the sudo rule below, so it takes no
-  # arguments and decides everything itself. /run/booted-system is the
-  # generation the running kernel came from, /run/current-system the one the
-  # last switch installed: they differ only after a switch brought a kernel the
-  # box has not booted into. Rebooting there is the end of that update, and the
-  # helper refuses every other case, which is what keeps the grant narrow.
+  # Takes no arguments and decides itself: reboots only when the installed
+  # kernel differs from the booted one, which is what keeps the grant narrow.
   rebootIfNewKernel = pkgs.writeShellScript "reboot-if-new-kernel.sh" ''
     set -euo pipefail
-    # sudo keeps the caller's PATH (no secure_path), and the caller is the login
-    # account. Pin it to the system profile, like the switch helper beside it.
     export PATH=/run/current-system/sw/bin
     if ! booted=$(readlink /run/booted-system/kernel); then
       echo "reboot-if-new-kernel: no /run/booted-system/kernel to compare" >&2
@@ -119,15 +64,10 @@ let
   '';
 in
 {
-  # The user script's last step touches hostConfig.gcRequest, and this path unit
-  # turns that into root's collection. Firing on the marker instead of on a timer
-  # is what keeps the collection right after the switch rather than in the middle
-  # of it, and a boot no longer starts a collection with nothing to collect.
-  # Two days of generations is deliberate: the daily lock update turns over large
-  # package closures every day, so anything older than one spare rollback
-  # generation is dead weight. The GC only drops paths no
-  # generation, profile, or gcroot references, so a devshell pinned by
-  # apps/daily-update/projects.sh survives no matter its age.
+  # Fires on the gcRequest marker, right after the switch, not on a timer. Two
+  # days: daily lock moves turn over large closures, so older than one spare
+  # rollback generation is dead weight. Referenced paths (incl. pinned
+  # devshells) survive regardless of age.
   systemd.services.nix-gc-root = {
     description = "Nix garbage collector for root's profiles";
     serviceConfig = {
@@ -135,8 +75,7 @@ in
       Nice = 19;
       IOSchedulingClass = "idle";
       CPUSchedulingPolicy = "idle";
-      # A first run after a long gap can sweep far more than the daily one
-      # (22s on a normal day); this is a hang guard, not a work limit.
+      # Hang guard for a first run after a long gap, not a work limit.
       TimeoutStartSec = "1h";
     };
     script = ''
@@ -144,30 +83,19 @@ in
     '';
   };
 
-  # There is no store optimiser here, and it should not be added back
-  # without a measurement: the last audit found zero files in the store with a
-  # second hard link and the GC reports hard linking saving nothing, while each
-  # run's .tmp-link-* entries under /nix/store wake auto-cpufreq's config
-  # watcher for that directory.
-  #
-  # The only trigger for root's collection is the marker the user script writes,
-  # so if that ever stops, root's generations stop being pruned.
+  # No store optimiser: measured saving nothing, and its .tmp-link-* entries
+  # wake auto-cpufreq's watcher (ADR 0011). If the marker ever stops, root
+  # generations stop being pruned.
   systemd.paths.nix-gc-root = {
     description = "Root store collection after the daily update";
     wantedBy = [ "multi-user.target" ];
-    # hostConfig.gcRequest is the same value the user unit passes to the script,
-    # so the two halves cannot drift onto separate paths. A user-writable trigger
-    # for a root command is the price of doing this without sudo. It is
-    # repeatable, and each run is idempotent inside the two-day window: what it
-    # adds is the ability to run today's collection a few hours early, on
-    # generations the account cannot touch itself.
+    # Same gcRequest the user half writes, so the halves cannot drift. A
+    # user-writable trigger is the price of no sudo; worst case it runs today's
+    # idempotent collection a few hours early.
     pathConfig.PathChanged = hostConfig.gcRequest;
   };
 
-  # The helper's lock file. The helper creates it 0600 itself the first time it
-  # runs; this rule re-asserts the mode at boot, which is the only time tmpfiles
-  # runs. A world-readable lock would let another local account hold it and
-  # stall the daily switch, because flock(2) works on a read-only descriptor.
+  # Re-asserts the lock's 0600 at boot (the only time tmpfiles runs).
   systemd.tmpfiles.rules = [ "f /run/nixos-switch.lock 0600 root root -" ];
 
   system.activationScripts.sbinHelpers = ''
@@ -181,22 +109,12 @@ in
       users = [ hostConfig.user.name ];
       commands = [
         {
-          # The daily update's system half. The helper ignores its arguments,
-          # and the empty argument string is what makes sudo enforce that: a
-          # rule with a bare path lets any arguments through (sudoers(5)),
-          # while "" allows the command only with none. Both halves are
-          # needed, because the helper is what fixes the file and the
-          # attribute.
+          # "" allows no arguments (a bare path would let any through).
           command = ''${hostConfig.systemSwitchPath} ""'';
           options = [ "NOPASSWD" ];
         }
         {
-          # Narrow on purpose: the helper exits 0 unless the booted kernel
-          # differs from the installed one, so what this grants is "finish an
-          # update that already happened", not a standing "reboot the box".
-          # While a kernel is pending that finish is a passwordless reboot,
-          # which is the window the grant exists for. The empty argument string
-          # keeps sudo from accepting flags or paths as arguments.
+          # Grants only "finish an update" (pending kernel), not a standing reboot.
           command = ''${hostConfig.rebootIfNewKernelPath} ""'';
           options = [ "NOPASSWD" ];
         }

@@ -39,7 +39,7 @@ is_listed() {
 
 # Prints "<rev> <date>" for the nixpkgs input of a lock file, "- -" if none.
 lock_nixpkgs() {
-  python3 - "$1" <<'PY'
+  python3 - "$1" << 'PY'
 import datetime, json, sys
 
 try:
@@ -116,7 +116,7 @@ cmd_list() {
     dir="$projects_dir/$name"
     pinned="-"
     pinned_hash=""
-    [ -f "$root/$name.rev" ] && read -r pinned pinned_hash <"$root/$name.rev"
+    [ -f "$root/$name.rev" ] && read -r pinned pinned_hash < "$root/$name.rev"
 
     if [ ! -d "$dir" ]; then
       printf '%-22s %-8s %-8s %s\n' "$name" "$pinned" "-" "missing directory"
@@ -185,7 +185,7 @@ cmd_pin() {
     # `nix develop` falls back to packages.default when a flake has no
     # devShells, which would pin an unrelated package closure.
     has_shell=$(cd "$dir" && nix eval --json ".#devShells.x86_64-linux" \
-      --apply 'builtins.hasAttr "default"' 2>/dev/null || echo false)
+      --apply 'builtins.hasAttr "default"' 2> /dev/null || echo false)
     if [ "$has_shell" != "true" ]; then
       printf '%-22s %s\n' "$name" "skipped, no devShell"
       continue
@@ -193,10 +193,10 @@ cmd_pin() {
 
     rev=$(pinned_rev "$dir/flake.lock")
     mkdir -p "$root/$(dirname "$name")"
-    if log=$(cd "$dir" && nix print-dev-env --profile "$tmp/env" 2>&1) \
-      && envpath=$(readlink -f "$tmp/env") \
-      && nix build --out-link "$root/$name" "$envpath" >/dev/null 2>&1; then
-      printf '%s %s\n' "$rev" "$(flake_hash "$dir")" >"$root/$name.rev"
+    if log=$(cd "$dir" && nix print-dev-env --profile "$tmp/env" 2>&1) &&
+      envpath=$(readlink -f "$tmp/env") &&
+      nix build --out-link "$root/$name" "$envpath" > /dev/null 2>&1; then
+      printf '%s %s\n' "$rev" "$(flake_hash "$dir")" > "$root/$name.rev"
       printf '%-22s %s\n' "$name" "pinned $rev"
     else
       printf '%-22s %s\n' "$name" "FAILED, kept previous pin"
@@ -222,5 +222,8 @@ case "${1:-list}" in
   find) cmd_find ;;
   list) cmd_list ;;
   pin) cmd_pin ;;
-  *) echo "usage: $(basename "$0") [find|list|pin]" >&2; exit 2 ;;
+  *)
+    echo "usage: $(basename "$0") [find|list|pin]" >&2
+    exit 2
+    ;;
 esac

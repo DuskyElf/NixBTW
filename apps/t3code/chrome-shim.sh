@@ -13,7 +13,7 @@ chromium="$HOME/.nix-profile/bin/chromium"
 
 for bin in "$root"/*/*/chrome-headless-shell; do
   [ -f "$bin" ] || continue
-  if head -c 2 "$bin" 2>/dev/null | grep -q '#!'; then
+  if head -c 2 "$bin" 2> /dev/null | grep -q '#!'; then
     continue
   fi
   printf '#!/bin/sh\nexec %s "$@"\n' "$chromium" > "$bin"

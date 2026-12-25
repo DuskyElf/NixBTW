@@ -14,9 +14,7 @@ let
   # so a rotated key moves in one place.
   kernelCache = builtins.fromJSON (builtins.readFile ../../lib/kernel-cache.json);
 
-  # setup_var.efi version pinned from upstream releases.
-  # Bump version + hash together. Prefetch new hash with:
-  # nix-prefetch-url --type sha256 https://github.com/datasone/setup_var.efi/releases/download/<version>/setup_var.efi
+  # Bump version + hash together; hash via nix-prefetch-url on the release URL.
   setupVarVersion = "0.3.1";
   setupVarEfi = pkgs.fetchurl {
     url = "https://github.com/datasone/setup_var.efi/releases/download/${setupVarVersion}/setup_var.efi";
@@ -32,15 +30,9 @@ in
 {
   networking.useDHCP = lib.mkDefault true;
 
-  # The binary cache CI publishes the tuned kernel to. The key name must match
-  # the NIX_SECRET_KEY signer exactly or lookups miss silently and the kernel
-  # builds here instead. This laptop runs a CI kernel and trusts this cache;
-  # it is declared here rather than in base/ so a machine that does not use it
-  # carries nothing.
-  # A kernel CI has not published yet is skipped by the daily run instead of
-  # compiling here; a manual switch still compiles it, for roughly two hours.
-  # A rebuild whose running generation predates this trust is the other, and
-  # that one takes the substituter and key as --option.
+  # CI kernel cache (ADR 0006): the key name must match the signer exactly or
+  # lookups miss silently and the kernel builds here (~2h). Unpublished kernels
+  # are skipped by the daily run; a manual switch still compiles them.
   nix.settings.substituters = lib.mkAfter [ kernelCache.url ];
   nix.settings.trusted-public-keys = lib.mkAfter [
     "${kernelCache.keyName}:${kernelCache.publicKey}"
@@ -49,9 +41,8 @@ in
   zramSwap = {
     enable = true;
     algorithm = "zstd";
-    # This is the logical size of the swap, not the RAM it costs: only pages
-    # that actually get swapped out are held, compressed. With no disk swap
-    # behind it the real ceiling on total usage is the OOM killer.
+    # Logical size, not RAM cost (only swapped pages held, compressed); with
+    # no disk swap behind it, the OOM killer is the real ceiling.
     memoryPercent = 75;
   };
   boot.kernel.sysctl = {
@@ -59,20 +50,15 @@ in
     "vm.watermark_boost_factor" = 0;
     "vm.watermark_scale_factor" = 125;
     "vm.page-cluster" = 0;
-    # The kernel built here defaults to BBR, and BBR paces through fq. Without
-    # it the link still works, but the pacing that keeps the wifi queue from
-    # bursting is gone.
+    # BBR paces through fq; without it the wifi queue bursts.
     "net.core.default_qdisc" = "fq";
   };
 
-  # Build sandboxes unpack under TMPDIR and a chromium or LLVM derivation needs
-  # several GB there, so /tmp keeps its full size. Pinned rather than left at
-  # the 50% default, so a RAM change does not move it silently.
+  # Full-size /tmp (build sandboxes need several GB there), pinned so a RAM
+  # change does not move it silently.
   boot.tmp.useTmpfs = true;
   boot.tmp.tmpfsSize = "16G";
-  # Names, not UUIDs: a reformat changes every UUID, and disko writes these
-  # labels (see hosts/asus/disko.nix). The running disk already carries them,
-  # which is why /etc/fstab resolves these on this boot.
+  # Labels, not UUIDs: a reformat changes every UUID (disko writes these).
   fileSystems = {
     "/" = {
       device = "/dev/disk/by-label/${disk.labels.root}";
@@ -102,29 +88,21 @@ in
     };
   };
 
-  # The language caches under hostConfig.cacheRoot. Created at boot, owned by
-  # the login user, so the first sccache or npm start finds a writable
-  # directory on disk instead of needing a scratch mount or a root-owned /mnt.
+  # User-owned at boot, so first sccache/npm start finds a writable dir.
   systemd.tmpfiles.rules = [
     "d ${hostConfig.cacheRoot} 0755 ${hostConfig.user.name} users -"
   ];
 
-  # base/core.nix keeps no bootloader: it is hardware. This laptop boots from
-  # systemd-boot on the ESP that hosts/asus/disko.nix creates, and the extra
-  # entries below are the BIOS unlock tools.
+  # Bootloader is per-host hardware (no bootloader in base/core.nix).
   boot.loader = {
     systemd-boot.enable = true;
     efi.canTouchEfiVariables = true;
   };
 
-  # The stable module defaults system.boot.loader.kernelFile to
-  # config.boot.kernelPackages.kernel.target, and this rev's kernel derivation
-  # does not carry `target` in passthru, so evaluation fails before
-  # systemd-boot sees a filename. Name the file the store path carries.
+  # This rev's kernel lacks passthru.target, so name the file explicitly.
   system.boot.loader.kernelFile = "bzImage";
 
-  # systemd-boot entries for unlocking undervolting (UX581GV BIOS v309).
-  # The .efi is pinned above and installed to the ESP, no manual copy needed.
+  # BIOS-unlock entries (UX581GV v309); the .efi is pinned above.
   boot.loader.systemd-boot.extraFiles."EFI/tools/setup_var.efi" = setupVarEfi;
 
   boot.loader.systemd-boot.extraEntries = {
@@ -178,23 +156,13 @@ in
       ];
     };
 
-    # The dGPU is optional. power.sh never removes the PCI device or unloads
-    # the modules: powersave stops GPU holders and unbinds the nvidia driver,
-    # performance reconciles the bound state and reloads any missing module.
-    # A missing nvidia module is a power mode, not a broken config.
+    # dGPU is optional: a missing nvidia module is a power mode, not breakage.
     nvidia = {
       open = true;
 
-      # The driver tracks the kernel: every kernel jump needs a driver release
-      # that knows it. The 26.05 pin (595.x) predated Linux 7.2 and needed a
-      # hand-pinned 615.78.08 via mkDriver, whose userspace closure no cache
-      # holds. 26.11 ships 620.73.04, which postdates that fix, so the stock
-      # driver is back: userspace substitutes from cache.nixos.org and only
-      # the kernel module (built against our tuned kernel) still comes from
-      # our cache (.github/workflows/daily.yml). If a future kernel
-      # jump outruns the stock driver again, CI goes red on the module in
-      # the daily run and the mkDriver pin comes back here.
-
+      # Stock driver again (26.11 postdates the Linux 7.2 fix): userspace from
+      # cache.nixos.org, only the kernel module from our cache. If a kernel
+      # jump outruns it again, CI goes red and the mkDriver pin returns here.
       modesetting.enable = true;
       powerManagement.enable = true;
       powerManagement.finegrained = true;
@@ -215,7 +183,7 @@ in
   ];
 
   environment.systemPackages = with pkgs; [
-    # iGPU tooling for this board. undervolt comes in with the service above.
+    # undervolt comes in with the service above.
     intel-gpu-tools
     cudatoolkit
     #cudaPackages.cudnn
@@ -224,8 +192,7 @@ in
 
   environment.sessionVariables = {
     CUDA_PATH = "${pkgs.cudatoolkit}";
-    # The stock production driver: kernel module and userspace libs must be
-    # the same version or CUDA refuses to load.
+    # Module and userspace must match versions or CUDA refuses to load.
     LD_LIBRARY_PATH = "${config.hardware.nvidia.package}/lib";
     EXTRA_LDFLAGS = "-L/lib -L${config.hardware.nvidia.package}/lib";
 
@@ -235,13 +202,8 @@ in
   boot = {
     kernelParams = [
       "mem_sleep_default=deep"
-      # OLED backlight (2026-07): SOLVED, keep =3.
-      # Intel HDR interface is the ONLY one that works on this panel (eDP 1.3;
-      # VBT lies about PWM; VESA probe fails; PWM register path is a no-op).
-      # Nits-based: max 528 = panel's 528-nit EDID rating. Auto mode gates Intel
-      # HDR on EDID HDR metadata and behaved inconsistently; force keeps it explicit.
-      # Panel-native quirks (not driver-fixable): slight luminance dip above ~440
-      # nits (83%), green cast below ~428 nits (81%).
+      # Intel HDR is the only interface that works on this panel (eDP 1.3);
+      # nits-based, max 528. Keep =3; auto mode was inconsistent.
       "i915.enable_dpcd_backlight=3"
     ];
     initrd = {

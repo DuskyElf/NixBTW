@@ -1,3 +1,4 @@
+# shellcheck shell=bash
 # The screenpad switch, sourced into a writeShellApplication by
 # apps/screenpad/default.nix, which injects every value below: the output, the
 # device, the backlight path, the lit and blanked encodings, and the root power
@@ -24,16 +25,16 @@ blanked=$SCREENPAD_BLANKED
 # A second press is dropped, not queued: a held key would otherwise stack
 # toggles and leave the panel in a random state. The bind also sets
 # repeat = false.
-exec 9>"${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/screenpad-toggle.lock"
+exec 9> "${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/screenpad-toggle.lock"
 flock -n 9 || exit 0
 
-if ! command -v niri >/dev/null; then
+if ! command -v niri > /dev/null; then
   notify-send "Secondary Display" "niri is not on PATH" -t 2000 || true
   exit 1
 fi
 # A binary is not a compositor: without a session this would light the panel
 # and then time out, so refuse before touching the hardware.
-if ! niri msg version >/dev/null 2>&1; then
+if ! niri msg version > /dev/null 2>&1; then
   notify-send "Secondary Display" "niri is not running" -t 2000 || true
   exit 1
 fi
@@ -44,7 +45,7 @@ fi
 
 # niri prints a known but unmapped output without a current mode.
 mapped() {
-  niri msg outputs 2>/dev/null | awk -v tag="($output)" '
+  niri msg outputs 2> /dev/null | awk -v tag="($output)" '
     /^Output / { active = index($0, tag) > 0; next }
     active && /Current mode/ { found = 1 }
     END { exit !found }
@@ -66,7 +67,7 @@ power_state() {
     notify-send "Secondary Display" "power.sh screenpad $1 failed" -t 2000 || true
     return 1
   fi
-  if [ "$(cat "$bl_power" 2>/dev/null)" != "$want" ]; then
+  if [ "$(cat "$bl_power" 2> /dev/null)" != "$want" ]; then
     notify-send "Secondary Display" "power.sh did not change bl_power" -t 2000 || true
     return 1
   fi
@@ -78,13 +79,13 @@ power_on() {
   # losing its race with link training (EINVAL); every `output on` re-runs that
   # scan. Half-second spacing: link training takes several seconds here, and a
   # faster recreate-and-test-commit loop hammers a marginal link.
-  niri msg output "$output" on >/dev/null 2>&1 || true
+  niri msg output "$output" on > /dev/null 2>&1 || true
   if ! power_state on; then
-    niri msg output "$output" off >/dev/null 2>&1 || true
+    niri msg output "$output" off > /dev/null 2>&1 || true
     return 1
   fi
   for _ in {1..20}; do
-    niri msg output "$output" on >/dev/null 2>&1 || true
+    niri msg output "$output" on > /dev/null 2>&1 || true
     sleep 0.5
     if mapped; then
       notify-send "Secondary Display" "Turned ON" -t 1000 || true
@@ -94,10 +95,10 @@ power_on() {
   # Never leave a lit panel with no output behind: blank it and say what
   # actually happened, so the next press is a clean off to on cycle.
   if power_state off; then
-    niri msg output "$output" off >/dev/null 2>&1 || true
+    niri msg output "$output" off > /dev/null 2>&1 || true
     notify-send "Secondary Display" "niri did not attach $output; panel blanked" -t 2000 || true
   else
-    niri msg output "$output" off >/dev/null 2>&1 || true
+    niri msg output "$output" off > /dev/null 2>&1 || true
     notify-send "Secondary Display" "niri did not attach $output; panel still lit" -t 2000 || true
   fi
   return 1
@@ -107,7 +108,7 @@ power_off() {
   # Blank first: if the write fails, keep the output mapped instead of leaving
   # a lit panel that shows nothing.
   power_state off || return 1
-  niri msg output "$output" off >/dev/null 2>&1 || true
+  niri msg output "$output" off > /dev/null 2>&1 || true
   notify-send "Secondary Display" "Turned OFF" -t 1000 || true
 }
 
@@ -116,7 +117,7 @@ case "${1:-toggle}" in
   off) power_off ;;
   toggle)
     # The blanked value means the panel is dark and the next press turns it on.
-    if [ "$(cat "$bl_power" 2>/dev/null)" = "$blanked" ]; then
+    if [ "$(cat "$bl_power" 2> /dev/null)" = "$blanked" ]; then
       power_on
     else
       power_off

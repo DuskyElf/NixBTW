@@ -1,16 +1,5 @@
-# The wallpaper stack: Guardian fetches the pool, rotates it from its timers,
-# moves to a new photo when the session starts, and owns the awww daemon. Its
-# applier probes with `awww query`, spawns `awww-daemon` when no daemon
-# answers, and polls until one does, so every `next` and `apply` run revives
-# a missing daemon. The startup and rotate units let that spawned daemon
-# outlive the oneshot (KillMode=process in the Guardian module).
-#
-# There is no awww-daemon.service any more. The unit and the Guardian spawn
-# raced at session start, the Guardian copy won the socket, and the unit
-# panic-looped on it. Guardian is the only starter now. A daemon that crashes
-# between Guardian runs stays down until the next run (startup, the rotate
-# timer, or a manual next), because nothing restarts it in between.
-# The quickshell overlay sits on top of it and is a separate app.
+# Guardian is the only awww-daemon starter: a daemon unit raced it at session
+# start and panic-looped on the socket. A crash stays down until the next run.
 {
   inputs,
   hostConfig,
@@ -32,12 +21,10 @@
           };
         });
     waylandDisplay = hostConfig.waylandDisplay;
-    # No daemon unit left to order the startup apply after. Guardian waits
-    # for its own spawned daemon instead.
+    # Guardian waits for its own spawned daemon; no unit to order after.
     startup.after = [ ];
   };
 
-  # Guardian finds `awww` and `awww-daemon` on PATH in its units. The module
-  # puts the home profile bin on that PATH.
+  # Guardian finds awww on PATH in its units.
   home.packages = [ pkgs.awww ];
 }

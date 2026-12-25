@@ -1,27 +1,8 @@
-# Builds one machine: the common base, that host's own modules, and the app
-# modules the host imports. This is the only place that knows how a NixOS
-# configuration and its home-manager counterpart are assembled, so flake.nix
-# only declares outputs.
-#
-# A host module list comes from hosts/<name>/default.nix, and its identity from
-# hosts/<name>/config.nix (schema in lib/host.nix). The identity is evaluated
-# once here and reaches every module, base/ and apps/ alike, as `hostConfig`.
-#
-# A host imports each app module into the half it rebuilds. The list an import
-# sits in is what puts it in the system configuration or the home one, and a
-# split app names its halves `home.nix` and `system.nix`, so the import has to
-# sit in the matching list. checkHalf fails eval on the mistake that would
-# otherwise apply quietly: an import that works in either configuration, like the
-# daily update's timer, landing in the wrong one.
-#
-# Evaluate a change before switching it. The pin lock is tracked, so an
-# ordinary flake eval works on a committed tree.
-#
+# Assembles one host's NixOS and home configs; identity from
+# hosts/<name>/config.nix reaches every module as `hostConfig`. checkHalf fails
+# eval when a split app lands in the wrong list, which would otherwise apply
+# quietly. Evaluate with e.g.:
 #   nix eval --raw --no-write-lock-file "path:$PWD#nixosConfigurations.asus.config.system.build.toplevel.drvPath"
-#   nix eval --raw --no-write-lock-file "path:$PWD#homeConfigurations.\"duskyelf@asus\".activationPackage.drvPath"
-#
-# These read the working tree, so a new Nix file needs no `git add`.
-# The rebuild helpers read the live tree, untracked edits included.
 {
   inputs,
   pkgs,
@@ -40,9 +21,7 @@ let
     backlight = hostConfig.hardware.backlight;
   };
 
-  # The half an app import declares, from its own name: `apps/x/home.nix` is a
-  # home module and `apps/x/system.nix` is a system one. Anything else, an app
-  # with a single file or a file outside apps/, declares nothing and passes.
+  # `apps/x/home.nix`/`system.nix` declare their half by name; anything else passes.
   appsDir = "${toString ../apps}/";
   repoDir = "${toString ../.}/";
 
@@ -74,17 +53,12 @@ let
         throw "${hostConfig.hostName}: ${lib.removePrefix repoDir (toString module)} is a ${half} module, imported into the ${kind} list"
     ) modules;
 
-  # The packages CI builds and publishes: the kernel and the nvidia driver
-  # this host selected (named here, at the config values those selections
-  # produce), plus every package in either packages list whose definition
-  # carries passthru.declaredForCache (see the flake's declaredPackages
-  # output). One declaration decides both build and publish; there is no
-  # workflow-side list kept in sync by hand.
+  # Packages CI builds and publishes: selected kernel and nvidia driver,
+  # plus packages marked passthru.declaredForCache (flake declaredPackages).
   isDeclared = pkg: (pkg.passthru.declaredForCache or false) == true;
 
-  # Two host mistakes evaluate clean and install nothing, so they fail here:
-  # the old host.apps block, which nothing reads any more, and an ssh.aliases
-  # entry on a host that does not import the module which renders it.
+  # Mistakes that would evaluate clean yet install nothing fail here: the
+  # old host.apps block, and ssh.aliases without the module rendering it.
   opensshHome = ../apps/openssh/home.nix;
 
   host' =
@@ -107,16 +81,12 @@ let
       pkgs-kernel-update = pkgs.kernel-update;
     };
     modules = [
-      # One nixpkgs instance for the whole flake (lib/pkgs.nix), so the platform
-      # comes from there. Without this, nixpkgs.hostPlatform has no value and
-      # modules that read it fail; lib/pkgs.nix is the single source.
+      # Without this, nixpkgs.hostPlatform has no value; lib/pkgs.nix is the source.
       { nixpkgs.hostPlatform = pkgs.system; }
       ../base/core.nix
     ]
     ++ checkHalf "system" host'.system
-    # The installer layout lives in the host file because only an install reads
-    # it; a host without one is already installed and must not carry a module
-    # that would want to format something.
+    # Only an install reads this; an installed host must not carry it.
     ++ lib.optionals (host ? disko) [
       inputs.disko.nixosModules.disko
       host.disko

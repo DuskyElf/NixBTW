@@ -1,9 +1,4 @@
-# The compositor config: inputs, outputs, layout, startup, and the DRM devices.
-# Keybinds are in binds.nix.
-#
-# Outputs, render nodes, and driver workarounds come from the host config: they
-# describe the panels and the GPU, not the compositor. Everything else here is
-# the same on any machine with niri.
+# Compositor config (keybinds in binds.nix). Outputs/render nodes are host data.
 {
   config,
   hostConfig,
@@ -15,9 +10,7 @@
 let
   screenpad = import ../screenpad/default.nix { inherit lib pkgs hostConfig; };
 
-  # The host's output block carries geometry only; the screenpad contract owns
-  # whether the output is mapped, so the pair cannot drift. A host that
-  # declares a panel but no output block still gets one, forced off.
+  # Screenpad output forced off here; geometry-only host block (ADR 0015).
   outputs =
     hostConfig.niri.outputs
     // lib.optionalAttrs screenpad.enabled {
@@ -26,8 +19,7 @@ let
       };
     };
 
-  # Render nodes are host paths. Only niri's debug block names them, and only
-  # when the host has an opinion; an empty block is not valid KDL.
+  # Empty debug block is invalid KDL.
   debug =
     lib.optionalAttrs (hostConfig.niri.render.primary != null) {
       render-drm-device = hostConfig.niri.render.primary;
@@ -38,10 +30,7 @@ let
 in
 {
   programs.niri = {
-    # The compositor comes from stable 26.11 (niri 26.04). The programs.niri
-    # DSL itself (settings, finalConfig, validation) and the stylix target come
-    # from the niri flake's homeModules, imported in base/home-workstation.nix;
-    # home-manager 26.11 ships no niri module.
+    # Package from stable; the niri module itself comes from the niri flake.
     package = pkgs.niri;
 
     settings = {
@@ -92,10 +81,7 @@ in
         { argv = [ "foot" ]; }
       ]
       ++ lib.optionals screenpad.enabled [
-        # The output config keeps the panel unmapped at every compositor start,
-        # but a niri restart does not run screenpad-off.service, so without
-        # this the backlight would stay lit on a panel nothing is showing.
-        # Blanking here is the same operation as boot; Mod+1 turns it back on.
+        # A niri restart skips screenpad-off.service; blank at startup too.
         { argv = screenpad.blankArgv; }
       ];
     }
@@ -107,8 +93,7 @@ in
     };
   };
 
-  # Override the niri-flake's validated config source to skip validation,
-  # which avoids triggering builtins.fetchGit for the smithay Cargo dependency.
+  # Skips validation's fetchGit for the smithay Cargo dependency.
   xdg.configFile."niri-config".source = lib.mkForce (
     pkgs.writeText "config.kdl" config.programs.niri.finalConfig
   );

@@ -1,18 +1,14 @@
 #!/usr/bin/env python3
-"""Update the VarT banner source strings and build the bump commit message.
+"""Update the VarT banner source strings.
 
   banner-bump.py apply --html <index.html> --versions <json>
-  banner-bump.py message title|body <changes>
 
-`apply` reads the JSON object the pinned flake answers for the banner host,
-validates the version strings in index.html (the fact lines and the stage
-aria-label copies), and writes one atomic replacement when any value moved. It
-prints one "name<TAB>old<TAB>new" line per moved value. Nothing is written when
+Reads the JSON object the pinned flake answers for a host, validates the
+version strings in index.html (the fact lines and the stage aria-label
+copies), and writes one atomic replacement when any value moved. It prints
+one "name<TAB>old<TAB>new" line per moved value. Nothing is written when
 nothing moved, and an unexpected index.html shape or bad flake answer fails
 without touching the file: no partial edits.
-
-`message` turns that changes file into the commit subject and body for the
-record; the daily workflow commits the edit with the lock.
 """
 import argparse
 import json
@@ -23,7 +19,6 @@ import tempfile
 from pathlib import Path
 
 FIELDS = ("release", "codeName", "kernel", "zsh", "tmux")
-KEYS = ("os", "kernel", "zsh", "tmux")
 
 
 def fail(message):
@@ -224,63 +219,6 @@ def cmd_apply(args):
         print(f"{key}\t{old_value}\t{new_value}")
 
 
-def read_changes(path):
-    try:
-        raw = Path(path).read_text(encoding="utf-8")
-    except OSError as exc:
-        fail(f"cannot read {path}: {exc}")
-    lines = [line for line in raw.splitlines() if line.strip()]
-    if not lines:
-        fail(f"no banner changes in {path}")
-    items = []
-    seen = set()
-    for line in lines:
-        parts = line.split("\t")
-        if len(parts) != 3 or not all(parts):
-            fail(f"bad changes line: {line!r}")
-        key, old_value, new_value = parts
-        if key not in KEYS:
-            fail(f"unknown banner key {key!r} in {path}")
-        if key in seen:
-            fail(f"duplicate banner key {key!r} in {path}")
-        seen.add(key)
-        items.append((key, old_value, new_value))
-    return items
-
-
-def display(key, old_value, new_value):
-    label = "NixOS" if key == "os" else key
-    return label, old_value, new_value
-
-
-def cmd_message(args):
-    items = read_changes(args.changes)
-    if args.kind == "title":
-        parts = [
-            f"NixOS {old_value} -> {new_value}" if key == "os" else f"{key} {old_value} -> {new_value}"
-            for key, old_value, new_value in items
-        ]
-        print("chore(banner): bump " + ", ".join(parts))
-        return
-    noun = "version" if len(items) == 1 else "versions"
-    out = [f"The pinned flake moved the {noun} the banner shows:", ""]
-    for key, old_value, new_value in items:
-        label, old_text, new_text = display(key, old_value, new_value)
-        out.append(f"- {label}: {old_text} -> {new_text}")
-    out += [
-        "",
-        "This updates every copy of the moved strings in",
-        "assets/banner-source/index.html (the fact lines and the aria-label copies near",
-        "the top of the stage div). assets/nixbtw-banner.png still shows the old text",
-        "until it is regenerated from the source, from inside assets/banner-source:",
-        "",
-        "    ./shoot.sh index.html stills/varT-1280x640.png 1280 640",
-        "",
-        "The daily run commits this edit together with the pin lock it built and",
-        "published, after the closures build and the cache verifies.",
-    ]
-    print("\n".join(out))
-
 
 def main():
     parser = argparse.ArgumentParser(prog="banner-bump.py")
@@ -289,10 +227,6 @@ def main():
     apply_parser.add_argument("--html", required=True)
     apply_parser.add_argument("--versions", required=True)
     apply_parser.set_defaults(func=cmd_apply)
-    message_parser = sub.add_parser("message")
-    message_parser.add_argument("kind", choices=("title", "body"))
-    message_parser.add_argument("changes")
-    message_parser.set_defaults(func=cmd_message)
     args = parser.parse_args()
     args.func(args)
 

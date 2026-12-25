@@ -20,8 +20,14 @@ set -euo pipefail
 config=${1:?usage: check-kernel-config.sh <configfile> <asserts>}
 asserts=${2:?usage: check-kernel-config.sh <configfile> <asserts>}
 
-[ -f "$config" ] || { echo "no .config at $config" >&2; exit 1; }
-[ -f "$asserts" ] || { echo "no assertion list at $asserts" >&2; exit 1; }
+[ -f "$config" ] || {
+  echo "no .config at $config" >&2
+  exit 1
+}
+[ -f "$asserts" ] || {
+  echo "no assertion list at $asserts" >&2
+  exit 1
+}
 
 if grep -q '^CONFIG_X86_NATIVE_CPU=y' "$config"; then
   echo "X86_NATIVE_CPU leaked into kernel .config" >&2
@@ -41,7 +47,7 @@ while IFS= read -r expected; do
     echo "kernel .config lost a tuned setting: $expected" >&2
     missing=$((missing + 1))
   fi
-done <"$asserts"
+done < "$asserts"
 
 if [ "$missing" -ne 0 ]; then
   echo "$missing assertion(s) failed against $config" >&2

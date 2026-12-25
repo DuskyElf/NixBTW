@@ -4,6 +4,10 @@ This folder holds 77 skills. 59 came from pstack, 12 from Matt Pocock's
 skills repo, 4 are local, 1 is a vendored Ardia module, and 1
 (baseline-ui) is vendored from ibelick/skills with its pin in its own
 folder README.
+Vendored skills ship only runtime material: test suites, corpora, and
+generated outputs upstream carries are dropped (recorded in
+`pstack-upstream.md`).
+
 Poteto-mode is the main mode here.
 Everything poteto carries has model invocation off, so it loads only when
 you invoke it or a worker spec points at the file.

@@ -40,7 +40,7 @@ jobs:
       tag: ${{ steps.tag.outputs.tag }}
     steps:
       - name: Checkout Repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           submodules: recursive
           fetch-depth: 0
@@ -74,7 +74,7 @@ jobs:
           } >> "$GITHUB_ENV"
 
       - name: Install Nix
-        uses: cachix/install-nix-action@v31
+        uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31
         with:
           extra_nix_config: |
             experimental-features = nix-command flakes
@@ -196,24 +196,18 @@ jobs:
           done
 
       - name: Apply Banner Versions
-        id: banner
         env:
-          CHANGES: ${{ runner.temp }}/banner-changes
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          VERSIONS=$(nix eval --json "path:$PWD#nixosConfigurations.asus" --apply \
-            'c: { release = c.config.system.nixos.release; codeName = c.config.system.nixos.codeName; kernel = c.config.boot.kernelPackages.kernel.version; zsh = c.pkgs.zsh.version; tmux = c.pkgs.tmux.version; }')
-          [ -n "$VERSIONS" ] || { echo "the flake returned no banner versions" >&2; exit 1; }
-          MOVED=$(python3 .github/banner-bump.py apply \
-            --html assets/banner-source/index.html --versions "$VERSIONS")
-          if [ -z "$MOVED" ]; then
-            echo "banner versions still current"
-            touch "$CHANGES"
-          else
-            printf '%s\n' "$MOVED" > "$CHANGES"
-            echo "moved=true" >> "$GITHUB_OUTPUT"
-          fi
+          for host in $(nix eval --json "path:$PWD#dailyPins" | jq -r 'keys[]'); do
+            VERSIONS=$(nix eval --json --apply \
+              'c: { release = c.config.system.nixos.release; codeName = c.config.system.nixos.codeName; kernel = c.config.boot.kernelPackages.kernel.version; zsh = c.pkgs.zsh.version; tmux = c.pkgs.tmux.version; }' \
+              "path:$PWD#nixosConfigurations.$host")
+            [ -n "$VERSIONS" ] || { echo "the flake returned no banner versions for $host" >&2; exit 1; }
+            python3 .github/banner-bump.py apply \
+              --html assets/banner-source/index.html --versions "$VERSIONS"
+          done
 
       - name: Collect Declared Paths
         env:
@@ -232,7 +226,7 @@ jobs:
           ./.github/publish-heavy.sh "${{ steps.tag.outputs.tag }}" "$RUNNER_TEMP/heavy"
 
       - name: Stage The Candidate Commit
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: daily-candidate
           path: |
@@ -260,12 +254,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
 
       - name: Download The Candidate
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: daily-candidate
           path: candidate

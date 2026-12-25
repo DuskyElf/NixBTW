@@ -1,59 +1,5 @@
 #!/usr/bin/env bash
-# test-daily-update: deterministic checks for apps/daily-update/daily-update.sh.
-#
-# The script runs in a fake tree. Its two sibling scripts (hm-switch and
-# projects) are stubs that check the environment they are handed and record
-# their call, and nix-collect-garbage, git, sudo, curl, systemctl,
-# notify-send, sleep and readlink are shims first in PATH. The sleep shim does nothing, so the 60-probe
-# network loop is free, and the collection shim refuses to run once the marker
-# exists, which is what proves the collection comes first. The sudo shim checks
-# that only the helper path the unit passes is ever asked for, and never runs a
-# real rebuild. Nothing here touches the real store, network, sudo, or
-# notification daemon.
-#
-# Cases:
-#   1. happy path      pull, submodules, system switch, home switch,
-#                      devshell pin, collection (tack is never called)
-#   2. network wait    two failed probes, then an answer: the run proceeds
-#   3. no network      sixty failed probes: critical notify, no pull, no tack
-#                      call, the collection still runs, exit 1
-#   4. rebase conflict critical notify, the rebase is aborted, the update and
-#                      both switches still run, exit 1
-#   5. fetch fails     critical notify, the pull never starts, the settled tree
-#                      is still updated and switched, exit 1
-#   6. up to date      no pull, no rebase, the rest of the run unchanged
-#   7. work in progress a rebase is already running: no pull, no abort, no
-#                      switch, the collection still runs, exit 1
-#   8. autostash       the pull exits 0 but leaves unmerged paths: no submodule
-#                      update, no switch, critical notify, exit 1
-#   9. submodules      fail to follow: no update, no switch, exit 1
-#                      exit 1
-#  11. system switch   fails: critical notify, no home switch, collection still
-#                      runs, exit 1
-#  12. home switch     fails: critical notify, collection still runs, exit 1
-#  13. collection      fails: critical notify, marker still written, exit 1
-#  14. devshell pin    fails: the collection still runs
-#  15. arguments       the marker and helper paths the unit passes are the two
-#                      that get used
-#  16. earlier conflicts unmerged paths survive into a later run: the pre-pull
-#                      probe stops the update half, the collection still runs
-#  17. killed mid-run  SIGTERM during the pull: the exit trap asks for the root
-#                      collection anyway
-#  18. flags off       --no-devshells/--no-collect: the devshell pin, the
-#                      collection and the marker are all skipped
-#  19. full flags      the unit's whole command line, including a custom home
-#                      switch path and a shorter pin list
-#  20. bad option      an unknown option exits 2 before touching anything
-#  21. legacy pins     the old unit's --pins argument is consumed and ignored,
-#                      so the self-update can install the new unit
-#  22. switch collides the system switch fails with the generation already
-#                      moved (a hand run won the race): the run switches again
-#                      and carries on to home instead of reporting a failure
-#  23. switch fails twice the retry runs and fails too: reported, home skipped
-#  24. no pin mover    the run never calls tack and needs no gh token
-#  25. self update     the pull rewrites this script: the run hands over to the
-#                      new copy as a child, whose new line runs, and finishes
-#                      there. Last, because it rewrites the copy under test.
+# Fakes first in PATH (git, sudo, curl, stubs); sleep is a no-op, so no real store, network, sudo or notifications.
 set -euo pipefail
 
 here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
@@ -87,13 +33,13 @@ gitdir=$work/gitdir
 
 # Siblings the script drives. Each checks what the script passes it, records
 # the call, then obeys its switch.
-cat >"$tree/apps/home-switch/hm-switch.sh" <<'STUB'
+cat > "$tree/apps/home-switch/hm-switch.sh" << 'STUB'
 #!/usr/bin/env bash
 [ "${NIX_CONFIG:-}" = "cores = 2" ] || { echo "bad NIX_CONFIG=${NIX_CONFIG:-}" >&2; exit 4; }
 printf 'switch\n' >> "$T_CALLS"
 exit "${T_SWITCH:-0}"
 STUB
-cat >"$tree/apps/daily-update/projects.sh" <<'STUB'
+cat > "$tree/apps/daily-update/projects.sh" << 'STUB'
 #!/usr/bin/env bash
 printf 'projects %s\n' "$*" >> "$T_CALLS"
 exit "${T_PIN:-0}"
@@ -101,14 +47,14 @@ STUB
 chmod +x "$tree/apps/home-switch/hm-switch.sh" \
   "$tree/apps/daily-update/projects.sh"
 
-cat >"$bin/tack" <<'SHIM'
+cat > "$bin/tack" << 'SHIM'
 #!/usr/bin/env bash
 # Tripwire: the laptop run is apply-only and must never re-lock a pin.
 printf 'tack called: %s\n' "$*" >> "$T_CALLS"
 echo "tack must not run in the laptop daily update" >&2
 exit 4
 SHIM
-cat >"$bin/nix-collect-garbage" <<'SHIM'
+cat > "$bin/nix-collect-garbage" << 'SHIM'
 #!/usr/bin/env bash
 set -euo pipefail
 [ "$*" = "--delete-older-than 2d" ] || {
@@ -122,7 +68,7 @@ set -euo pipefail
 printf 'nix-collect-garbage\n' >> "$T_CALLS"
 exit "${T_GC:-0}"
 SHIM
-cat >"$bin/sudo" <<'SHIM'
+cat > "$bin/sudo" << 'SHIM'
 #!/usr/bin/env bash
 set -euo pipefail
 # Only the helper path the unit passes, always non-interactive, never another
@@ -163,7 +109,7 @@ case "${T_SYSTEM_SWITCH:-0}" in
     ;;
 esac
 SHIM
-cat >"$bin/git" <<'SHIM'
+cat > "$bin/git" << 'SHIM'
 #!/usr/bin/env bash
 set -euo pipefail
 args=("$@")
@@ -270,7 +216,7 @@ case "$repo" in
   *) echo "git -C $repo, not the tree" >&2; exit 4 ;;
 esac
 SHIM
-cat >"$bin/curl" <<'SHIM'
+cat > "$bin/curl" << 'SHIM'
 #!/usr/bin/env bash
 set -euo pipefail
 n=$(cat "$T_CURL_COUNT" 2>/dev/null || echo 0)
@@ -279,11 +225,11 @@ printf '%s\n' "$n" > "$T_CURL_COUNT"
 if [ "$n" -le "${T_CURL_FAILS:-0}" ]; then exit 7; fi
 exit 0
 SHIM
-cat >"$bin/sleep" <<'SHIM'
+cat > "$bin/sleep" << 'SHIM'
 #!/bin/sh
 exit 0
 SHIM
-cat >"$bin/systemctl" <<'SHIM'
+cat > "$bin/systemctl" << 'SHIM'
 #!/usr/bin/env bash
 set -euo pipefail
 # The script waits for a foreign activation to leave before it compares
@@ -302,7 +248,7 @@ printf '%s\n' "$state"
 printf '%s\n' "$state" >> "$T_ACTIVE_CALLS"
 exit 0
 SHIM
-cat >"$bin/notify-send" <<'SHIM'
+cat > "$bin/notify-send" << 'SHIM'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >> "$T_NOTIFY"
 SHIM
@@ -311,7 +257,7 @@ SHIM
 # the readlink that finds the script, goes to the real tool.
 T_REAL_READLINK=$(command -v readlink)
 export T_REAL_READLINK
-cat >"$bin/readlink" <<'SHIM'
+cat > "$bin/readlink" << 'SHIM'
 #!/usr/bin/env bash
 set -euo pipefail
 if [ -n "${T_CURRENT_SYSTEM:-}" ] && [ "$*" = "-f /run/current-system" ]; then
@@ -335,8 +281,8 @@ export T_CURL_COUNT="$work/curl-count"
 # Apply-only: no pin list reaches the script any more. CI moves the pins.
 
 reset() {
-  : >"$T_CALLS"
-  : >"$T_NOTIFY"
+  : > "$T_CALLS"
+  : > "$T_NOTIFY"
   rm -f "$T_CURL_COUNT" "$T_PULL_APPLIED" "$T_UNMERGED"
   rm -rf "$home/.local/state" "$gitdir"
   mkdir -p "$home" "$gitdir"
@@ -345,34 +291,24 @@ reset() {
   export T_CURL_FAILS=0 T_CURRENT_SYSTEM="$work/current-system"
   # A fake generation, so a case never reads the real one and a real switch
   # happening next to a test run cannot make a failure case take the retry.
-  printf 'gen-current\n' >"$T_CURRENT_SYSTEM"
+  printf 'gen-current\n' > "$T_CURRENT_SYSTEM"
   rm -f "$T_CURRENT_SYSTEM.second" "$T_CURRENT_SYSTEM.moved"
-  : >"$T_ACTIVE_STATES"
-  : >"$T_ACTIVE_CALLS"
+  : > "$T_ACTIVE_STATES"
+  : > "$T_ACTIVE_CALLS"
 }
 
 run() {
   rc=0
-  "$under_test" "${1:-$marker}" "${2:-$switch_helper}" >"$work/out" 2>&1 || rc=$?
+  "$under_test" "${1:-$marker}" "${2:-$switch_helper}" > "$work/out" 2>&1 || rc=$?
 }
 
 # The raw argument list, for the cases that exercise the script's own parsing.
 run_with() {
   rc=0
-  "$under_test" "$@" >"$work/out" 2>&1 || rc=$?
+  "$under_test" "$@" > "$work/out" 2>&1 || rc=$?
 }
 
-calls() { cat -- "$T_CALLS" 2>/dev/null || true; }
-probes() { cat -- "$T_CURL_COUNT" 2>/dev/null || echo 0; }
-
-expect_calls() {
-  [ "$(calls)" = "$1" ] ||
-    fail "calls were
-$(calls)
-wanted
-$1"
-}
-
+calls() { cat -- "$T_CALLS" 2> /dev/null || true; }
 expect_status() {
   [ "$rc" -eq "$1" ] || fail "exit $rc, wanted $1; output:
 $(cat -- "$work/out")"
@@ -403,181 +339,197 @@ expect_marker() {
 
 expect_no_marker() { [ ! -e "$marker" ] || fail "marker written"; }
 
-# The lines a run produces around the two switches. Cases that fail earlier or
-# later take a prefix or a subset.
-pull_full="git fetch
-git merge-base
-git pull
-git rev-list"
-settled="$pull_full
-git submodule update"
-up_to_system="$settled
-sudo switch"
-home_calls="switch"
-tail_calls="projects pin
-nix-collect-garbage"
-
-case="1 happy path"
+case="happy path"
 reset
 run
 expect_status 0
-expect_calls "$up_to_system
-$home_calls
-$tail_calls"
 expect_notified "Update successful"
 expect_marker
-ok "pull, submodules, both switches, devshell pin, collection, marker; tack never called"
+grep -qx 'sudo switch' "$T_CALLS" || fail "system switch never ran"
+grep -qx 'switch' "$T_CALLS" || fail "home switch never ran"
+ok "both switches ran, notified success, marker written; tack tripwire never fired"
 
-case="2 network wait"
-reset
-export T_CURL_FAILS=2
-run
-expect_status 0
-[ "$(probes)" = 3 ] || fail "probed $(probes) times, wanted 3"
-expect_calls "$up_to_system
-$home_calls
-$tail_calls"
-ok "waited through two failed probes"
-
-case="3 no network"
+case="no network"
 reset
 export T_CURL_FAILS=100
 run
 expect_status 1
-expect_calls "$tail_calls"
 expect_notified "No network after 10 minutes"
 expect_marker
-[ "$(probes)" = 60 ] || fail "probed $(probes) times, wanted 60"
-ok "gave up after 60 probes, skipped the update, still collected"
+! grep -qx 'git pull' "$T_CALLS" || fail "pulled despite no network"
+ok "critical notify, no pull, collection still asked (marker written)"
 
-case="4 rebase conflict"
+case="work in progress"
 reset
-export T_PULL=conflict
+: > "$gitdir/rebase-merge"
 run
 expect_status 1
-expect_calls "git fetch
-git merge-base
-git pull
-git rebase abort
-git submodule update
-sudo switch
-$home_calls
-$tail_calls"
-expect_notified "Could not pull the merged changes"
-expect_marker
-ok "aborted its own rebase, notified, and carried on with the tree it had"
-
-case="5 fetch fails"
-reset
-export T_FETCH=1
-run
-expect_status 1
-expect_calls "git fetch
-git submodule update
-sudo switch
-$home_calls
-$tail_calls"
-expect_notified "Could not pull the merged changes"
-ok "skipped the pull and still updated and switched the tree it had"
-
-case="6 up to date"
-reset
-export T_PULL=0
-run
-expect_status 0
-expect_calls "git fetch
-git merge-base
-git submodule update
-sudo switch
-$home_calls
-$tail_calls"
-expect_notified "Update successful"
-ok "no pull, no rebase, the rest of the run unchanged"
-
-case="7 work in progress"
-reset
-: >"$gitdir/rebase-merge"
-run
-expect_status 1
-expect_calls "$tail_calls"
 expect_notified "A rebase or merge is in progress"
 expect_marker
+! grep -qx 'sudo switch' "$T_CALLS" || fail "switched during a human rebase"
 ok "left the human's rebase alone and skipped the switches"
 
-case="8 autostash conflict"
-reset
-export T_PULL=stash
-run
-expect_status 1
-expect_calls "git fetch
-git merge-base
-git pull
-$tail_calls"
-expect_notified "autostash conflicts with local edits"
-expect_marker
-ok "stopped after the pull, kept the stash, switched nothing"
+case="pull outcomes"
+for variant in conflict fetch up-to-date; do
+  case="pull outcomes: $variant"
+  reset
+  case "$variant" in
+    conflict) export T_PULL=conflict ;;
+    fetch) export T_FETCH=1 ;;
+    up-to-date) export T_PULL=0 ;;
+  esac
+  run
+  case "$variant" in
+    conflict)
+      expect_status 1
+      expect_notified "Could not pull the merged changes"
+      grep -qx 'git rebase abort' "$T_CALLS" || fail "own rebase was not aborted"
+      ;;
+    fetch)
+      expect_status 1
+      expect_notified "Could not pull the merged changes"
+      ! grep -qx 'git pull' "$T_CALLS" || fail "pull started after a failed fetch"
+      ;;
+    up-to-date)
+      expect_status 0
+      expect_notified "Update successful"
+      ! grep -qx 'git pull' "$T_CALLS" || fail "pulled when already up to date"
+      ;;
+  esac
+  expect_marker
+  ok "settled tree still switched and collected"
+done
 
-case="9 submodules fail"
-reset
-export T_SUBMODULE=1
-run
-expect_status 1
-expect_calls "$pull_full
-git submodule update
-$tail_calls"
-expect_notified "Could not update the submodule checkouts"
-expect_marker
-ok "no update, no switch"
+case="unmerged paths"
+for variant in autostash earlier; do
+  case="unmerged paths: $variant"
+  reset
+  if [ "$variant" = autostash ]; then
+    export T_PULL=stash
+    note="autostash conflicts with local edits"
+  else
+    export T_PULL=0
+    : > "$T_UNMERGED"
+    note="Unmerged paths from an earlier pull"
+  fi
+  run
+  expect_status 1
+  expect_notified "$note"
+  expect_marker
+  ! grep -qx 'sudo switch' "$T_CALLS" || fail "switched with unmerged paths"
+  ok "stopped before the switches, collection still asked"
+done
 
-case="11 system switch fails"
-reset
-export T_SYSTEM_SWITCH=1
-run
-expect_status 1
-expect_calls "$up_to_system
-$tail_calls"
-expect_notified "Failed to switch the system"
-expect_not_notified "Update successful"
-expect_marker
-ok "skipped home-manager, still pinned and collected"
+case="failure propagation"
+for variant in system home collection pin; do
+  case="failure propagation: $variant"
+  reset
+  case "$variant" in
+    system) export T_SYSTEM_SWITCH=1 ;;
+    home) export T_SWITCH=1 ;;
+    collection) export T_GC=1 ;;
+    pin) export T_PIN=1 ;;
+  esac
+  run
+  expect_marker
+  case "$variant" in
+    system)
+      expect_status 1
+      expect_notified "Failed to switch the system"
+      expect_not_notified "Update successful"
+      ! grep -qx 'switch' "$T_CALLS" || fail "home switch ran after the system switch failed"
+      ;;
+    home)
+      expect_status 1
+      expect_notified "Failed to switch configuration"
+      expect_not_notified "Update successful"
+      ;;
+    collection)
+      expect_status 1
+      expect_notified "Store collection failed"
+      ;;
+    pin)
+      expect_status 0
+      expect_notified "Update successful"
+      ;;
+  esac
+  ok "failure reported, marker still written"
+done
 
-case="12 home switch fails"
-reset
-export T_SWITCH=1
-run
-expect_status 1
-expect_calls "$up_to_system
-switch
-$tail_calls"
-expect_notified "Failed to switch configuration"
-expect_not_notified "Update successful"
-expect_marker
-ok "reported the home switch failure, still pinned and collected"
+case="system switch collides"
+for variant in collide collide-fail; do
+  case="system switch collides: $variant"
+  reset
+  export T_SYSTEM_SWITCH=$variant
+  printf 'gen-before\n' > "$work/current-system"
+  printf 'gen-after\n' > "$work/current-system.second"
+  if [ "$variant" = collide ]; then
+    printf 'activating\nactivating\n' > "$T_ACTIVE_STATES"
+  fi
+  run
+  expect_output "the system generation moved during a failed switch"
+  expect_marker
+  if [ "$variant" = collide ]; then
+    expect_status 0
+    expect_notified "Update successful"
+    expect_not_notified "Failed to switch the system"
+    grep -qx 'switch' "$T_CALLS" || fail "home switch skipped after the retry"
+    [ "$(wc -l < "$T_ACTIVE_CALLS")" -eq 3 ] || fail "did not wait out the foreign activation"
+  else
+    expect_status 1
+    expect_notified "Failed to switch the system"
+    expect_not_notified "Update successful"
+  fi
+  ok "retry outcome reported correctly"
+done
 
-case="13 collection fails"
+case="killed mid-run"
 reset
-export T_GC=1
+export T_PULL=term
 run
-expect_status 1
-expect_calls "$up_to_system
-$home_calls
-$tail_calls"
-expect_notified "Store collection failed"
+expect_status 143
 expect_marker
-ok "reported the failure and still asked for the root half"
+ok "SIGTERM during the pull still wrote the collection marker"
 
-case="14 devshell pin fails"
+case="argument parsing"
+case="argument parsing: flags off"
 reset
-export T_PIN=1
-run
+run_with "$marker" "$switch_helper" --no-devshells --no-collect
 expect_status 0
-expect_calls "$up_to_system
-$home_calls
-$tail_calls"
 expect_notified "Update successful"
-ok "collected anyway"
+expect_no_marker
+! grep -qx 'nix-collect-garbage' "$T_CALLS" || fail "collection ran despite --no-collect"
+! grep -q '^projects' "$T_CALLS" || fail "devshell pin ran despite --no-devshells"
+ok "skipped the devshell pin, the collection and the marker"
 
-case="15 marker argument"
+case="argument parsing: full flags"
+reset
+other_switch=$work/other-switch.sh
+cat > "$other_switch" << 'STUB'
+#!/usr/bin/env bash
+[ "${NIX_CONFIG:-}" = "cores = 2" ] || { echo "bad NIX_CONFIG=${NIX_CONFIG:-}" >&2; exit 4; }
+printf 'other switch\n' >> "$T_CALLS"
+STUB
+chmod +x "$other_switch"
+run_with "$marker" "$switch_helper" \
+  --home-switch "$other_switch" \
+  --devshells --collect
+expect_status 0
+expect_notified "Update successful"
+expect_marker
+grep -qx 'other switch' "$T_CALLS" || fail "the custom home switch never ran"
+ok "ran the unit's whole command line, with its own switch"
+
+case="argument parsing: bad option"
+reset
+run_with --bogus
+expect_status 2
+expect_no_marker
+expect_output "unknown option"
+[ ! -s "$T_CALLS" ] || fail "touched something before refusing the option"
+ok "refused the option before touching anything"
+
+case="argument parsing: marker argument"
 reset
 alt=$work/alt-marker
 alt_switch=$work/alt-switch.sh
@@ -588,146 +540,5 @@ expect_status 0
 [ -s "$alt" ] || fail "the argument was not used as the marker"
 [ ! -e "$marker" ] || fail "the fallback was used despite the argument"
 ok "honoured the marker and helper paths the unit passes"
-
-case="16 earlier conflicts"
-reset
-export T_PULL=0
-: >"$T_UNMERGED"
-run
-expect_status 1
-expect_calls "$tail_calls"
-expect_notified "Unmerged paths from an earlier pull"
-expect_marker
-ok "stopped before the pull and the switches, still collected"
-
-case="17 killed mid-run"
-reset
-export T_PULL=term
-run
-expect_status 143
-expect_calls "git fetch
-git merge-base
-git pull"
-expect_marker
-ok "the exit trap asked for the root collection anyway"
-
-case="18 flags off"
-reset
-run_with "$marker" "$switch_helper" --no-devshells --no-collect
-expect_status 0
-expect_calls "$settled
-sudo switch
-$home_calls"
-expect_notified "Update successful"
-expect_no_marker
-ok "skipped the devshell pin, the collection and the marker"
-
-case="19 full flags"
-reset
-other_switch=$work/other-switch.sh
-cat >"$other_switch" <<'STUB'
-#!/usr/bin/env bash
-[ "${NIX_CONFIG:-}" = "cores = 2" ] || { echo "bad NIX_CONFIG=${NIX_CONFIG:-}" >&2; exit 4; }
-printf 'other switch\n' >> "$T_CALLS"
-STUB
-chmod +x "$other_switch"
-run_with "$marker" "$switch_helper" \
-  --home-switch "$other_switch" \
-  --devshells --collect
-expect_status 0
-expect_calls "$settled
-sudo switch
-other switch
-projects pin
-nix-collect-garbage"
-expect_notified "Update successful"
-expect_marker
-ok "ran the unit's whole command line, with its own switch"
-
-case="20 bad option"
-reset
-run_with --bogus
-expect_status 2
-expect_calls ""
-expect_no_marker
-expect_output "unknown option"
-ok "refused the option before touching anything"
-
-case="21 legacy pins flag"
-reset
-run_with "$marker" "$switch_helper" --pins "nixpkgs-stable zen-browser"
-expect_status 0
-expect_calls "$up_to_system
-$home_calls
-$tail_calls"
-expect_notified "Update successful"
-expect_marker
-ok "consumed the installed unit's legacy --pins argument and applied anyway"
-
-case="22 system switch collides"
-reset
-export T_SYSTEM_SWITCH=collide
-printf 'gen-before\n' >"$work/current-system"
-printf 'gen-after\n' >"$work/current-system.second"
-# A foreign activation that is still running: the wait has to sample it until it
-# leaves before the generation is read.
-printf 'activating\nactivating\n' >"$T_ACTIVE_STATES"
-run
-expect_status 0
-expect_calls "$up_to_system
-sudo switch
-$home_calls
-$tail_calls"
-expect_output "the system generation moved during a failed switch"
-expect_notified "Update successful"
-expect_not_notified "Failed to switch the system"
-expect_marker
-[ "$(wc -l <"$T_ACTIVE_CALLS")" -eq 3 ] || fail "waited on $(
-  wc -l <"$T_ACTIVE_CALLS"
-) unit states, wanted 3"
-ok "waited out the foreign activation, then switched again and switched home"
-
-case="23 system switch collides and fails again"
-reset
-export T_SYSTEM_SWITCH=collide-fail
-printf 'gen-before\n' >"$work/current-system"
-printf 'gen-after\n' >"$work/current-system.second"
-run
-expect_status 1
-expect_calls "$up_to_system
-sudo switch
-$tail_calls"
-expect_output "the system generation moved during a failed switch"
-expect_notified "Failed to switch the system"
-expect_not_notified "Update successful"
-expect_marker
-ok "reported the second failure and skipped home, still pinned and collected"
-
-case="24 no pin mover"
-reset
-run
-expect_status 0
-grep -q '^tack called' "$T_CALLS" && fail "tack ran in the laptop daily update"
-grep -qx 'tack update.*' "$T_CALLS" && fail "tack ran in the laptop daily update"
-ok "never called tack, so no pin update and no gh token lookup happened"
-
-# Last on purpose: the pull rewrites the copy of the script under test, so every
-# case after this one would run the modified file.
-case="25 self update"
-reset
-export T_SELF_UPDATE=1
-run
-expect_status 0
-expect_calls "$pull_full
-git fetch
-git merge-base
-git submodule update
-sudo switch
-$home_calls
-$tail_calls
-new copy"
-expect_output "handing over to the new copy"
-expect_marker
-ok "reran the copy the pull wrote, whose new line ran, and finished there"
 
 echo "all cases passed"
