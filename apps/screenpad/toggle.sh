@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 # The screenpad switch, sourced into a writeShellApplication by
 # apps/screenpad/default.nix, which injects every value below: the output, the
-# device, the backlight path, the scale and position, the lit and blanked
+# device, the backlight path, the scale, custom mode and position, the lit and blanked
 # encodings, and the root power helper. Do not spell a number or build the sysfs path here.
 #
 # The root helper is the store copy at /usr/local/sbin/power.sh, so a change
@@ -18,6 +18,7 @@
 output=$SCREENPAD_OUTPUT
 device=$SCREENPAD_DEVICE
 scale=$SCREENPAD_SCALE
+custom_mode=$SCREENPAD_CUSTOM_MODE
 pos_x=$SCREENPAD_POS_X
 pos_y=$SCREENPAD_POS_Y
 power=$POWER_SCRIPT
@@ -93,6 +94,19 @@ power_on() {
     if mapped; then
       # The config carries only `off` for this output, so its configured
       # geometry never reaches niri; apply it now that the panel is mapped.
+      # A custom mode comes first; if the panel rejects it, keep the native
+      # mode and rescale so the logical width (thus alignment) is unchanged.
+      if [ -n "$custom_mode" ]; then
+        niri msg output "$output" custom-mode "$custom_mode" > /dev/null 2>&1 || true
+        mode_w=${custom_mode%%x*}
+        current_w=$(niri msg outputs 2>/dev/null | awk -v tag="($output)" '
+          /^Output / { active = index($0, tag) > 0; next }
+          active && /Current mode:/ { split($3, parts, "x"); print parts[1]; exit }
+        ')
+        if [ -n "$current_w" ] && [ "$current_w" != "$mode_w" ]; then
+          scale=$(awk -v s="$scale" -v w="$current_w" -v mw="$mode_w" 'BEGIN { printf "%.10g", s * w / mw }')
+        fi
+      fi
       niri msg output "$output" scale "$scale" > /dev/null 2>&1 || true
       niri msg output "$output" position set "$pos_x" "$pos_y" > /dev/null 2>&1 || true
       notify-send "Secondary Display" "Turned ON" -t 1000 || true

@@ -25,6 +25,17 @@ let
   padPosX = padPosition.x or 0;
   padPosY = padPosition.y or 864;
 
+  # A custom mode (not offered by the panel) is applied by the toggle at
+  # runtime, since the generated config carries only `off` for this output
+  # and niri would otherwise fall back to the native mode. Empty when the
+  # host mode is offered by the panel.
+  padMode = padOutput.mode or null;
+  padCustomMode =
+    if padMode != null && (padMode.custom or false) then
+      "${toString padMode.width}x${toString padMode.height}@${toString (padMode.refresh or 60.0)}"
+    else
+      "";
+
   lit = 0;
   blanked = 4;
 
@@ -63,6 +74,7 @@ let
           SCREENPAD_DEVICE=${lib.escapeShellArg device}
           SCREENPAD_BL_POWER=${lib.escapeShellArg blPower}
           SCREENPAD_SCALE=${lib.escapeShellArg (toString padScale)}
+          SCREENPAD_CUSTOM_MODE=${lib.escapeShellArg padCustomMode}
           SCREENPAD_POS_X=${lib.escapeShellArg (toString padPosX)}
           SCREENPAD_POS_Y=${lib.escapeShellArg (toString padPosY)}
           SCREENPAD_LIT=${toString lit}

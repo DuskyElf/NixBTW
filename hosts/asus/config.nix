@@ -57,6 +57,11 @@
         mode = {
           width = 2560;
           height = 1440;
+          refresh = 60.0;
+          # Not offered by the panel; apps/niri/settings.nix turns this into
+          # `mode custom=true` in the generated config (the niri module
+          # cannot emit that flag itself).
+          custom = true;
         };
         position = {
           x = 0;
@@ -67,15 +72,21 @@
 
       "DP-2" = {
         # Screenpad: geometry only; apps/screenpad forces it unmapped.
+        # Same 2/3 pixel cut as the main screen (3840x1100 -> 2560x733) at
+        # the same scale 5/3, so the logical size stays 1536x440. The mode
+        # is custom: the toggle applies it at runtime, since this output
+        # is generated as plain `off` (see apps/screenpad).
         mode = {
-          width = 3840;
-          height = 1100;
+          width = 2560;
+          height = 733;
+          refresh = 60.0;
+          custom = true;
         };
         position = {
           x = 0;
           y = 864;
         };
-        scale = 2.5;
+        scale = 5.0 / 3.0;
       };
     };
 
