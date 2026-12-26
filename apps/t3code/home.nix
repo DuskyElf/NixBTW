@@ -1,29 +1,26 @@
-# T3 Code on a desktop: the source-built app, its URL scheme, and the repair
+# T3 Code on a desktop: Numtide's package, its URL scheme, and the repair
 # for its headless browser download.
 {
   config,
-  pkgs,
-  pkgs-unstable-small-daily,
+  llm-agents,
   ...
 }:
 let
-  # The tag and the fixed-output hashes live in pkgs/t3code/lock.nix and move
-  # when the pin moves. Every dependency comes from the stable set, whose
-  # cache carries electron. The recipe comes from
-  # nixpkgs-unstable-small-daily: stable only has a 0.0.x recipe.
-  t3code = import ../../pkgs/t3code {
-    inherit pkgs;
-    recipeSrc = pkgs-unstable-small-daily.path;
-  };
+  # Numtide's llm-agents t3code, built against their pinned nixpkgs and
+  # published to their binary cache: a pin move downloads the 1.2 GB app
+  # instead of compiling it here. The wrapper puts codex, claude-code,
+  # grok, and opencode on its PATH and disables its telemetry by default.
+  # The llm-agents pin moves daily through `dailyUpdate.pins`. This
+  # replaces the local pkgs/t3code recipe (nixpkgs recipe on the stable
+  # set, hand-locked hashes), which is deleted with this switch.
+  t3code = llm-agents.t3code;
 in
 {
   home.packages = [ t3code ];
 
   # T3 Code calls `xdg-mime default` for its own scheme at launch, which does
   # nothing while mimeapps.list is a read-only store link (base/home.nix owns
-  # it), so the scheme is declared here. It points at the packaged entry, not
-  # T3's com.t3tools.T3Code.desktop: that one execs bare electron because the
-  # wrapper sets no T3CODE_DESKTOP_LAUNCHER_PATH.
+  # it), so the scheme is declared here, against the packaged desktop entry.
   xdg.mimeApps.defaultApplications."x-scheme-handler/t3code" = "t3code.desktop";
 
   # T3's downloads are already on disk by the time a switch runs, so this

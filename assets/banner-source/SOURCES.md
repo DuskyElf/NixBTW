@@ -24,7 +24,7 @@ recoloured, traced or redrawn here.
 | tmux | `icons/tmux.svg` | github.com/tmux/tmux `logo/tmux-logomark.svg`, ISC repo |
 | OpenCode | `icons/opencode.svg` | opencode.ai official brand asset `opencode-logo-transparent-dark.svg`, downloaded 2026-12-23 from https://opencode.ai/brand/files/opencode-logo-transparent-dark.svg. OpenCode and the OpenCode logo are trademarks of Anomaly, used for identification only |
 | OpenBot | `icons/openbot.png` | OpenBot 0.94.0 app icon from github.com/openbot-hub/openbot, the same 1600x1600 PNG installed at `~/.local/share/icons/hicolor/256x256/apps/openbot.png`; used for identification, upstream licence "Other" |
-| T3 Code | `icons/t3code.svg` | T3 Code 0.1.17 app icon `share/icons/hicolor/scalable/apps/t3code.svg` from github.com/pingdotgg/t3code (MIT), built by `pkgs/t3code` in this repo |
+| T3 Code | `icons/t3code.svg` | T3 Code app icon `share/icons/hicolor/scalable/apps/t3code.svg` from github.com/pingdotgg/t3code (MIT), via Numtide's llm-agents package |
 
 The marks identify each tool. They are not NixBTW logos.
 

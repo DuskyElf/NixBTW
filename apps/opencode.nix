@@ -2,15 +2,18 @@
 # owns the global config dir (~/.config/opencode); auth and login state
 # stay app-owned, and nothing here logs the owner into anything.
 #
-# nixpkgs-unstable-small-daily rather than stable: this is a fast-moving
-# agent CLI and stable lags (measured at wiring time: stable 2.3.0,
-# unstable-small-daily 2.6.6). The fast pin moves daily through
-# `dailyUpdate.pins`, so OpenCode moves with the daily run.
+# Numtide's llm-agents package rather than nixpkgs: theirs is upstream's
+# own binary, published to the Numtide binary cache, so a daily pin move
+# downloads instead of fetching every npm dependency and compiling here
+# (the nixpkgs source build took about 20 minutes on a cache miss).
+# The llm-agents pin moves daily through `dailyUpdate.pins`, so OpenCode
+# moves with the daily run. Trade: binaryNativeCode provenance instead of
+# a local source build.
 {
   config,
   hostConfig,
   lib,
-  pkgs-unstable-small-daily,
+  llm-agents,
   ...
 }:
 # OpenCode skills live in ./opencode/skills (this repo). Fail evaluation
@@ -22,7 +25,7 @@ assert lib.assertMsg (builtins.pathExists ./opencode/skills) (
 {
   programs.opencode = {
     enable = true;
-    package = pkgs-unstable-small-daily.opencode;
+    package = llm-agents.opencode;
 
     # OpenCode 2 reads cli.json, not tui.json. Stylix's opencode target
     # still sets tui.theme (and generates themes.stylix, which we keep),

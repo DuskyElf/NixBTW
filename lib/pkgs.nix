@@ -42,4 +42,9 @@ in
   };
   # Fast daily tools, moves daily on the laptop.
   unstable-small-daily = inputs.nixpkgs-unstable-small-daily.legacyPackages.${system};
+
+  # Numtide llm-agents packages (opencode, t3code), built against their own
+  # pinned nixpkgs by the llm-agents pin, so their binary cache hits. The
+  # pin excludes the all_follow rule for exactly that reason; see pins.toml.
+  llm-agents = inputs.llm-agents.packages.${system};
 }

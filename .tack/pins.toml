@@ -6,8 +6,9 @@
 # `import ./.tack` returns these as flake-shaped inputs: nix/entry.nix hands them to the switch helpers, flake.nix to anything that asks with --flake.
 #
 # Three tracks. Daily pins float every run: nixpkgs-stable,
-# nixpkgs-unstable-small-daily, zen-browser and nixpkgs-kernel-update (the
-# kernel pin floats on its release branch, held forward-only by CI). Frozen
+# nixpkgs-unstable-small-daily, zen-browser, llm-agents and
+# nixpkgs-kernel-update (the kernel pin floats on its release branch,
+# held forward-only by CI). Frozen
 # moves by hand: nixpkgs-unstable-frozen (tack plus the zen-browser build
 # base), niri, jail-nix. home-manager, stylix and disko track their 26.11
 # refs, voxtype its tag.
@@ -118,3 +119,12 @@ url = "gh:openbot-hub/openbot"
 # obsidian-local-rest-api declaratively via programs.obsidian.
 [inputs.obsidian-extensions]
 url = "gh:karaolidis/nix-obsidian-extensions"
+
+# Numtide's llm-agents packages (opencode, t3code) and their binary cache.
+# Their nixpkgs stays their own pinned unstable: the cache only hits for
+# the exact combination CI built, so all_follow must not point it at
+# nixpkgs-stable. exclude_follow lifts that one global rule for this pin;
+# bun2nix and flake-parts under it keep their own follows from its lock.
+[inputs.llm-agents]
+url = "github:numtide/llm-agents.nix"
+exclude_follow = [ "nixpkgs" ]

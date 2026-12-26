@@ -56,10 +56,12 @@
     substituters = [
       "https://cache.nixos.org"
       "https://cache.nixos-cuda.org"
+      "https://cache.numtide.com"
     ];
 
     trusted-public-keys = [
       "cache.nixos-cuda.org:74DUi4Ye579gUqzH4ziL9IyiJBlDpMRn9MBN8oNan9M="
+      "niks3.numtide.com-1:DTx8wZduET09hRmMtKdQDxNNthLQETkc/yaX7M4qK0g="
     ];
 
     experimental-features = [

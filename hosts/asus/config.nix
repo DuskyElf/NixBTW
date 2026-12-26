@@ -43,6 +43,7 @@
       "nixpkgs-unstable-small-daily"
       "zen-browser"
       "nixpkgs-kernel-update"
+      "llm-agents"
     ];
   };
 

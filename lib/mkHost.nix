@@ -108,6 +108,7 @@ let
         ;
       pkgs-unstable-frozen = pkgs.unstable-frozen;
       pkgs-unstable-small-daily = pkgs.unstable-small-daily;
+      llm-agents = pkgs.llm-agents;
     };
   };
 
