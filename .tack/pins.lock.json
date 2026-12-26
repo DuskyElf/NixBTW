@@ -61,9 +61,9 @@
     "type": "github",
     "owner": "NixOS",
     "repo": "nixpkgs",
-    "rev": "4c705265915aa3e9c8fb6c6367a28a6013b7c1f0",
-    "narHash": "sha256-Hi+I1gQXrIIKZUB0wmtaXPodj4FeqNWKMsKFWxU33tg=",
-    "lastModified": 1798193879,
+    "rev": "bc8e93ee44b5b60c79ab936eb143c674f9dd7b86",
+    "narHash": "sha256-7VdDmKN6wR8Xd7/VghC47Ceuczn1E/uVYslNykFlxow=",
+    "lastModified": 1798266453,
     "public": true
   },
   "nixpkgs-stable": {
@@ -88,9 +88,9 @@
     "type": "github",
     "owner": "NixOS",
     "repo": "nixpkgs",
-    "rev": "6303457f2fb12eb269851596f8f82b0a5997de1d",
-    "narHash": "sha256-Mc6ANAQnCVw3upnHWRe4lQ5E3GE7q3Y3ANIU4fvZTJ0=",
-    "lastModified": 1798086939,
+    "rev": "639da4827192e53f112e920158bb19041ca045b4",
+    "narHash": "sha256-CELxWOxHg/49VR3daXxXuYTRKbwOAohwq0m7MQizS9I=",
+    "lastModified": 1798232758,
     "public": true
   },
   "nixpkgs-voxtype-fork": {
@@ -155,9 +155,9 @@
     "type": "github",
     "owner": "0xc000022070",
     "repo": "zen-browser-flake",
-    "rev": "740861e0cf729d9cde7288bb9d2ab403ba21b989",
-    "narHash": "sha256-kL++s227tJdg7x/pz6OfDANA9kM/Ysgqd8ps+fnCHGg=",
-    "lastModified": 1798070494,
+    "rev": "381367fc438b09f7b01c13d70a459e46ccdf4de5",
+    "narHash": "sha256-Lwo1QngGoScfLQkmcUl9FvT8jxcRMZJuJV9/oeZAXzY=",
+    "lastModified": 1798224762,
     "public": true
   }
 }
