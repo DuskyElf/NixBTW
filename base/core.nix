@@ -66,6 +66,11 @@
       "nix-command"
       "flakes"
     ];
+
+    # Cap parallel downloads so a build cannot starve browsing on
+    # this connection (defaults: 16 jobs / 25 connections).
+    max-substitution-jobs = 2;
+    http-connections = 4;
   };
 
   # Regional formats only; strings stay at the default locale.
