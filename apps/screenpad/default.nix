@@ -14,6 +14,17 @@ let
   device = if enabled then pad.device else "";
   output = if enabled then pad.output else "";
 
+  # Geometry is stated once, in the host niri output block, and read back
+  # here for the toggle: the generated config carries only `off` for this
+  # output, so niri never sees the configured scale/position and would
+  # auto-place the panel beside the main screen. The toggle applies these
+  # at runtime on power-on instead. Fallbacks are the asus values.
+  padOutput = hostConfig.niri.outputs.${output} or { };
+  padScale = padOutput.scale or 2.5;
+  padPosition = padOutput.position or { };
+  padPosX = padPosition.x or 0;
+  padPosY = padPosition.y or 864;
+
   lit = 0;
   blanked = 4;
 
@@ -51,6 +62,9 @@ let
           SCREENPAD_OUTPUT=${lib.escapeShellArg output}
           SCREENPAD_DEVICE=${lib.escapeShellArg device}
           SCREENPAD_BL_POWER=${lib.escapeShellArg blPower}
+          SCREENPAD_SCALE=${lib.escapeShellArg (toString padScale)}
+          SCREENPAD_POS_X=${lib.escapeShellArg (toString padPosX)}
+          SCREENPAD_POS_Y=${lib.escapeShellArg (toString padPosY)}
           SCREENPAD_LIT=${toString lit}
           SCREENPAD_BLANKED=${toString blanked}
           POWER_SCRIPT=${lib.escapeShellArg powerScript}

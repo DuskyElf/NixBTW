@@ -1,8 +1,8 @@
 # shellcheck shell=bash
 # The screenpad switch, sourced into a writeShellApplication by
 # apps/screenpad/default.nix, which injects every value below: the output, the
-# device, the backlight path, the lit and blanked encodings, and the root power
-# helper. Do not spell a number or build the sysfs path here.
+# device, the backlight path, the scale and position, the lit and blanked
+# encodings, and the root power helper. Do not spell a number or build the sysfs path here.
 #
 # The root helper is the store copy at /usr/local/sbin/power.sh, so a change
 # that spans both halves needs the system switch before the home one;
@@ -17,6 +17,9 @@
 # with "effective uid is not 0". Keep inheritPath at its default.
 output=$SCREENPAD_OUTPUT
 device=$SCREENPAD_DEVICE
+scale=$SCREENPAD_SCALE
+pos_x=$SCREENPAD_POS_X
+pos_y=$SCREENPAD_POS_Y
 power=$POWER_SCRIPT
 bl_power=$SCREENPAD_BL_POWER
 lit=$SCREENPAD_LIT
@@ -88,6 +91,10 @@ power_on() {
     niri msg output "$output" on > /dev/null 2>&1 || true
     sleep 0.5
     if mapped; then
+      # The config carries only `off` for this output, so its configured
+      # geometry never reaches niri; apply it now that the panel is mapped.
+      niri msg output "$output" scale "$scale" > /dev/null 2>&1 || true
+      niri msg output "$output" position set "$pos_x" "$pos_y" > /dev/null 2>&1 || true
       notify-send "Secondary Display" "Turned ON" -t 1000 || true
       return 0
     fi

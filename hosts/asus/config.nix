@@ -46,20 +46,22 @@
     ];
   };
 
-  # y=864 is the primary's scaled height (2160/2.5); move scale and it together.
+  # y=864 is the primary's logical height (1440/(5/3)); move scale and it together.
+  # 1440p at scale 5/3 keeps the logical size at 1536x864, so the screenpad
+  # position below stays correct; only sharpness is traded for pixels.
   niri = {
     outputs = {
       "eDP-1" = {
         focus-at-startup = true;
         mode = {
-          width = 3840;
-          height = 2160;
+          width = 2560;
+          height = 1440;
         };
         position = {
           x = 0;
           y = 0;
         };
-        scale = 2.5;
+        scale = 5.0 / 3.0;
       };
 
       "DP-2" = {
