@@ -13,10 +13,19 @@ let
   # The llm-agents pin moves daily through `dailyUpdate.pins`. This
   # replaces the local pkgs/t3code recipe (nixpkgs recipe on the stable
   # set, hand-locked hashes), which is deleted with this switch.
+  #
+  # Two packages: `t3code` is the CLI/server wrapper (bin/t3) and carries
+  # no desktop entry; `t3code-desktop` is the wrapper's desktop output
+  # (the electron app and its t3code.desktop entry). Installing only the
+  # first leaves the scheme handler below pointing at a missing entry.
   t3code = llm-agents.t3code;
+  t3code-desktop = llm-agents.t3code-desktop;
 in
 {
-  home.packages = [ t3code ];
+  home.packages = [
+    t3code
+    t3code-desktop
+  ];
 
   # T3 Code calls `xdg-mime default` for its own scheme at launch, which does
   # nothing while mimeapps.list is a read-only store link (base/home.nix owns
