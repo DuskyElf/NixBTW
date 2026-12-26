@@ -42,8 +42,4 @@ in
   };
   # Fast daily tools, moves daily on the laptop.
   unstable-small-daily = inputs.nixpkgs-unstable-small-daily.legacyPackages.${system};
-
-  # Our nixpkgs fork, only for the packages no channel carries yet
-  # (currently voxtype with the realtime patch). Locked rev, moved by hand.
-  voxtype-fork = inputs.nixpkgs-voxtype-fork.legacyPackages.${system};
 }

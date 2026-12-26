@@ -43,7 +43,9 @@
     ../../apps/screenpad/home.nix
     ../../apps/wallpaper.nix
     ../../apps/quickshell.nix
-    ../../apps/voxtype.nix
+    # Dormant: voxtype stays out until the nixpkgs package and upstream
+    # carry the latest version; see apps/voxtype.nix.
+    # ../../apps/voxtype.nix
     ../../apps/gammarelay.nix
     ../../apps/sunbird.nix
     ../../apps/discord-phoenix/home.nix

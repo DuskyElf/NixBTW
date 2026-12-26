@@ -9,12 +9,11 @@
     "nixpkgs-stable": "github:NixOS/nixpkgs/nixos-26.11",
     "nixpkgs-unstable-frozen": "github:NixOS/nixpkgs/nixos-unstable",
     "nixpkgs-unstable-small-daily": "github:NixOS/nixpkgs/nixos-unstable-small",
-    "nixpkgs-voxtype-fork": "github:DuskyElf/nixpkgs/voxtype-1.3.2-realtime",
     "obsidian-extensions": "github:karaolidis/nix-obsidian-extensions",
     "openbot": "github:openbot-hub/openbot",
     "stylix": "github:nix-community/stylix/release-26.11",
     "sunbird": "github:sunbird-tools/sunbird",
-    "voxtype": "github:peteonrails/voxtype/v1.3.2",
+    "voxtype": "github:peteonrails/voxtype/v1.1.1",
     "wallpaper-guardian": "path:./apps/wallpaper/wallpaper-guardian",
     "zen-browser": "github:0xc000022070/zen-browser-flake/beta"
   },
@@ -93,15 +92,6 @@
     "lastModified": 1798232758,
     "public": true
   },
-  "nixpkgs-voxtype-fork": {
-    "type": "github",
-    "owner": "DuskyElf",
-    "repo": "nixpkgs",
-    "rev": "9798a909bcd3a694e9464d2afbf6588ff2fee54c",
-    "narHash": "sha256-tUaxaBmv9DB9uM6koWtnFwJIBpPmI8QL6MQ0q2kjBxk=",
-    "lastModified": 1797394686,
-    "public": true
-  },
   "obsidian-extensions": {
     "type": "github",
     "owner": "karaolidis",
@@ -142,9 +132,9 @@
     "type": "github",
     "owner": "peteonrails",
     "repo": "voxtype",
-    "rev": "7e856650c75f0a04ca3218be4c3562c85c61fa69",
-    "narHash": "sha256-PtnVXhyOqUb11bmpwGBY9l5e3fDbkPQfDr7/lHaplZ0=",
-    "lastModified": 1795832040,
+    "rev": "014c56105b2f071bb3457c51a95c38be380e5124",
+    "narHash": "sha256-7Djbq7nUIqL3afCEYKnPWtRnx4jXBvhY4iA1m/4w8Ak=",
+    "lastModified": 1792017868,
     "public": true
   },
   "wallpaper-guardian": {

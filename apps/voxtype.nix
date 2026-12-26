@@ -1,33 +1,27 @@
 # Voice-to-text on Mod+Space, transcribed by Parakeet through ONNX on the CPU.
-# Postponed 2026-12-21: service.enable is false and no unit carries a
-# WantedBy, so a switch starts nothing. Package and settings stay so
-# re-enabling is one switch back.
+# Dormant: no host imports this file, so nothing here builds or runs.
+# The settings stay as the record of the intended configuration.
+# Re-enabling is: fix voxtype in nixpkgs and upstream at the latest
+# version, uncomment the package below, and re-add the import in
+# hosts/asus/default.nix.
 #
-# The package is the voxtype-1.3.2-realtime fork pin with vulkanSupport.
-# The fork defaults onnxSupport to vulkanSupport, which carries the ONNX
-# streaming backend (parakeet-load-dynamic); gpu-vulkan alone is batch
-# only and cannot stream. Streaming replaced Whisper's sliding window,
-# which re-transcribed the whole buffer per tick.
+# When re-enabled, the package is plain voxtype from
+# nixpkgs-unstable-small-daily: no fork, no realtime patch, no override.
+# The silent-suffix realtime patch the old fork carried is gone until
+# upstream lands it.
 #
 {
   config,
   lib,
   pkgs,
-  pkgs-voxtype-fork,
+  pkgs-unstable-small-daily,
   hostConfig,
   inputs,
   ...
 }:
 let
-  # vulkanSupport only, on purpose. The fork package defaults
-  # onnxSupport to vulkanSupport, so this override already builds the
-  # ONNX streaming backend. See the header.
-  # Declared for the daily cache: CI builds and publishes this fork build.
-  package = (pkgs-voxtype-fork.voxtype.override { vulkanSupport = true; }).overrideAttrs (old: {
-    passthru = (old.passthru or { }) // {
-      declaredForCache = true;
-    };
-  });
+  # Commented out while dormant: uncommenting this is part of re-enabling.
+  # package = pkgs-unstable-small-daily.voxtype;
 
   # The QML reads the daemon's state file and audio socket, so it has to come
   # from the same release as the binary. The input is pinned to the tag nixpkgs
@@ -39,7 +33,7 @@ let
   promptPrefix = "System context: ";
   template = toString config.xdg.configFile."voxtype/config.toml".source;
 in
-# The fork package and this input must name the same upstream release, so a
+# The small-daily package and this input must name the same upstream release, so a
 # bump on either side is a real version move. Moving one without the other
 # fails the home switch until they match again.
 assert lib.assertMsg (osdVersion == package.version) (
