@@ -72,21 +72,23 @@
 
       "DP-2" = {
         # Screenpad: geometry only; apps/screenpad forces it unmapped.
-        # Same 2/3 pixel cut as the main screen (3840x1100 -> 2560x733) at
-        # the same scale 5/3, so the logical size stays 1536x440. The mode
-        # is custom: the toggle applies it at runtime, since this output
-        # is generated as plain `off` (see apps/screenpad).
+        # Native only: at 2560x733 the panel showed the left part of the
+        # frame repeated down its height, with both niri's auto timings
+        # and the native timings scaled by 2/3. Live-tested 2026-12-27:
+        # 3840x1100 at scale 2.5 fills it correctly at the same logical
+        # 1536x440. Do not flag this mode custom. The refresh is the
+        # panel's other offered rate (preferred is 60.017); the toggle
+        # applies it as a plain mode on power-on.
         mode = {
-          width = 2560;
-          height = 733;
-          refresh = 60.0;
-          custom = true;
+          width = 3840;
+          height = 1100;
+          refresh = 48.018;
         };
         position = {
           x = 0;
           y = 864;
         };
-        scale = 5.0 / 3.0;
+        scale = 2.5;
       };
     };
 
