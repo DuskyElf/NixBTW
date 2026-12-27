@@ -240,16 +240,6 @@ let
         };
 
         gpu = {
-          cuda = mkOption {
-            type = types.bool;
-            default = false;
-            description = "An NVIDIA card ollama can use. Enables the CUDA build and the nvidia-smi probes.";
-          };
-          contextLength = mkOption {
-            type = types.int;
-            default = 4096;
-            description = "OLLAMA_CONTEXT_LENGTH. Raise it only as far as VRAM allows.";
-          };
           pciPath = mkOption {
             type = types.nullOr types.str;
             default = null;

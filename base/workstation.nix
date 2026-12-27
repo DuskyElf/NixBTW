@@ -21,7 +21,6 @@
     # Core six are in base/core.nix; do not repeat them here.
     programs.zsh.enable = true;
     programs.gpu-screen-recorder.enable = true;
-    programs.thunderbird.enable = true;
 
     environment.systemPackages = [
       pkgs.gcc

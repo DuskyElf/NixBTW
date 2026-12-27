@@ -30,14 +30,12 @@
     ../../apps/nvim.nix
     ../../apps/languages.nix
     ../../apps/ffmpeg.nix
-    ../../apps/local-llm.nix
     ../../apps/t3code/home.nix
     ../../apps/opencode.nix
     ../../apps/foot.nix
     ../../apps/zen-browser.nix
     ../../apps/obsidian.nix
     ../../apps/chromium.nix
-    ../../apps/blender.nix
     ../../apps/idle.nix
     ../../apps/niri/home.nix
     ../../apps/screenpad/home.nix
@@ -47,8 +45,6 @@
     # carry the latest version; see apps/voxtype.nix.
     # ../../apps/voxtype.nix
     ../../apps/gammarelay.nix
-    ../../apps/sunbird.nix
-    ../../apps/discord-phoenix/home.nix
     ../../apps/openbot.nix
   ];
 }

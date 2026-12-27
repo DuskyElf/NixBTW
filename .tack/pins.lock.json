@@ -13,7 +13,6 @@
     "obsidian-extensions": "github:karaolidis/nix-obsidian-extensions",
     "openbot": "github:openbot-hub/openbot",
     "stylix": "github:nix-community/stylix/release-26.11",
-    "sunbird": "github:sunbird-tools/sunbird",
     "voxtype": "github:peteonrails/voxtype/v1.1.1",
     "wallpaper-guardian": "path:./apps/wallpaper/wallpaper-guardian",
     "zen-browser": "github:0xc000022070/zen-browser-flake/beta"
@@ -127,15 +126,6 @@
     "rev": "3482216365d1a373c31b5d500a8671ff78f66a10",
     "narHash": "sha256-Mv2wmGmur+kkEF3WdSfqrwrraAbRTnYjMPKVoWHpLd8=",
     "lastModified": 1795894783,
-    "public": true
-  },
-  "sunbird": {
-    "type": "github",
-    "owner": "sunbird-tools",
-    "repo": "sunbird",
-    "rev": "6d4f465473cb4c43996e3ddefa3337e1fa5c9082",
-    "narHash": "sha256-OvbMSr+x5AarOyjpybYNShvOk1EQViOt8rIuJLXfJn4=",
-    "lastModified": 1797968479,
     "public": true
   },
   "voxtype": {

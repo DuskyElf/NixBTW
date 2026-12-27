@@ -99,13 +99,6 @@ follows = { home-manager = "home-manager", nixpkgs = "nixpkgs-unstable-frozen" }
 url = "gh:peteonrails/voxtype/v1.1.1"
 follows = { nixpkgs = "nixpkgs-unstable-small-daily" }
 
-# Sunbird, the Discord Phoenix client mod, from its own flake. Only the asus
-# host imports it (apps/sunbird.nix), and only its patcher package: upstream
-# ships no home-manager or NixOS module, and the desktop loader is fetched by
-# upstream's installer script, not built by the flake.
-[inputs.sunbird]
-url = "gh:sunbird-tools/sunbird"
-
 # OpenBot, a local-first multi-agent desktop workspace, from its own flake.
 # Only the asus host imports it (apps/openbot.nix), and only its openbot
 # package: upstream ships no home-manager or NixOS module, so the pin's
