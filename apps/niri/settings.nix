@@ -21,18 +21,23 @@ let
     else
       out;
 
-  customModes = lib.mapAttrsToList (name: out: {
-    inherit name;
-    mode = out.mode;
-  }) (
-    lib.filterAttrs (_: out: (out.mode or null) != null && (out.mode.custom or false))
-      hostConfig.niri.outputs
-  );
+  customModes =
+    lib.mapAttrsToList
+      (name: out: {
+        inherit name;
+        mode = out.mode;
+      })
+      (
+        lib.filterAttrs (
+          _: out: (out.mode or null) != null && (out.mode.custom or false)
+        ) hostConfig.niri.outputs
+      );
 
   patchCustomModes =
     text:
     lib.foldl' (
-      acc: { mode, ... }:
+      acc:
+      { mode, ... }:
       let
         res = "${toString mode.width}x${toString mode.height}";
       in
@@ -134,7 +139,5 @@ in
   };
 
   # Skips validation's fetchGit for the smithay Cargo dependency.
-  xdg.configFile."niri-config".source = lib.mkForce (
-    pkgs.writeText "config.kdl" patchedFinalConfig
-  );
+  xdg.configFile."niri-config".source = lib.mkForce (pkgs.writeText "config.kdl" patchedFinalConfig);
 }

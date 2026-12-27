@@ -99,7 +99,7 @@ power_on() {
       if [ -n "$custom_mode" ]; then
         niri msg output "$output" custom-mode "$custom_mode" > /dev/null 2>&1 || true
         mode_w=${custom_mode%%x*}
-        current_w=$(niri msg outputs 2>/dev/null | awk -v tag="($output)" '
+        current_w=$(niri msg outputs 2> /dev/null | awk -v tag="($output)" '
           /^Output / { active = index($0, tag) > 0; next }
           active && /Current mode:/ { split($3, parts, "x"); print parts[1]; exit }
         ')
