@@ -46,6 +46,19 @@ in
       "Mod+Shift+H".action = move-column-to-monitor-down;
       "Mod+Shift+L".action = move-column-to-monitor-up;
 
+      # Numbered workspaces 1-5 (upstream default). 6+ stay unbound/power.
+      "Mod+1".action = focus-workspace 1;
+      "Mod+2".action = focus-workspace 2;
+      "Mod+3".action = focus-workspace 3;
+      "Mod+4".action = focus-workspace 4;
+      "Mod+5".action = focus-workspace 5;
+      # Raw form: the pinned module's action namespace lacks this one.
+      "Mod+Ctrl+1".action.move-column-to-workspace = 1;
+      "Mod+Ctrl+2".action.move-column-to-workspace = 2;
+      "Mod+Ctrl+3".action.move-column-to-workspace = 3;
+      "Mod+Ctrl+4".action.move-column-to-workspace = 4;
+      "Mod+Ctrl+5".action.move-column-to-workspace = 5;
+
       "Mod+A".action = move-column-left;
       "Mod+D".action = move-column-right;
       "Mod+W".action = move-window-up-or-to-workspace-up;

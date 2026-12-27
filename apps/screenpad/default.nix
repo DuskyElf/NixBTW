@@ -42,7 +42,7 @@ let
   blPower = if enabled then "/sys/class/backlight/${device}/bl_power" else "";
   powerScript = hostConfig.powerScriptPath;
 
-  # Run by compositor startup and the boot unit; Mod+1 turns it back on.
+  # Run by compositor startup and the boot unit; Mod+I turns it back on.
   blank = [
     "screenpad"
     "off"
@@ -97,7 +97,7 @@ let
     { actions, osdCommand }:
     {
       # repeat=false: a held key must not stack toggles.
-      "Mod+1" = {
+      "Mod+I" = {
         allow-when-locked = true;
         repeat = false;
         action = actions.spawn (lib.getExe toggle);
