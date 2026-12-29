@@ -37,6 +37,13 @@ cat > "$tree/apps/home-switch/hm-switch.sh" << 'STUB'
 #!/usr/bin/env bash
 [ "${NIX_CONFIG:-}" = "cores = 2" ] || { echo "bad NIX_CONFIG=${NIX_CONFIG:-}" >&2; exit 4; }
 printf 'switch\n' >> "$T_CALLS"
+if [ "${T_SWITCH:-0}" = fail-once ]; then
+  # Succeeds on the second call: the one-time network drop after the system
+  # switch, which the retry exists for.
+  if [ -e "$T_CALLS.fail-once-done" ]; then exit 0; fi
+  : > "$T_CALLS.fail-once-done"
+  exit 1
+fi
 exit "${T_SWITCH:-0}"
 STUB
 cat > "$tree/apps/daily-update/projects.sh" << 'STUB'
@@ -283,7 +290,7 @@ export T_CURL_COUNT="$work/curl-count"
 reset() {
   : > "$T_CALLS"
   : > "$T_NOTIFY"
-  rm -f "$T_CURL_COUNT" "$T_PULL_APPLIED" "$T_UNMERGED"
+  rm -f "$T_CURL_COUNT" "$T_PULL_APPLIED" "$T_UNMERGED" "$T_CALLS.fail-once-done"
   rm -rf "$home/.local/state" "$gitdir"
   mkdir -p "$home" "$gitdir"
   export T_SWITCH=0 T_SYSTEM_SWITCH=0 T_PIN=0 T_GC=0
@@ -455,6 +462,17 @@ for variant in system home collection pin; do
   esac
   ok "failure reported, marker still written"
 done
+
+case="home switch retries once"
+reset
+export T_SWITCH=fail-once
+run
+expect_status 0
+expect_notified "Update successful"
+expect_output "waiting for the network and trying once more"
+expect_marker
+[ "$(grep -cx 'switch' "$T_CALLS")" -eq 2 ] || fail "home switch did not run exactly twice"
+ok "a drop during the first home attempt is retried"
 
 case="system switch collides"
 for variant in collide collide-fail; do

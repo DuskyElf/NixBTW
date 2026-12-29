@@ -196,6 +196,22 @@ switch_system() {
   return "$rc"
 }
 
+# The system switch can bounce NetworkManager (2026-12-29: the home eval hit
+# "Could not resolve host: github.com" one second after activation applied,
+# supplicant name lost), so the network answer from the start of the run is
+# stale by home time. Wait again before evaluating, and retry once after
+# waiting again: a drop between the wait and the eval's fetches is the same
+# failure, and a second failure is a real one.
+switch_home() {
+  local rc=0
+  wait_for_network || return 1
+  NIX_CONFIG="cores = 2" "$home_switch" && return 0
+  rc=$?
+  log "the home switch failed, waiting for the network and trying once more"
+  wait_for_network || return 1
+  NIX_CONFIG="cores = 2" "$home_switch" || return $?
+}
+
 # Would the switch have to *build* this host's kernel? A custom kernel is not on
 # cache.nixos.org, so a host that builds one waits for the run that publishes it;
 # compiling it here would take hours of two cores and nothing else in the day
@@ -339,8 +355,7 @@ else
       # The kernel check above already said why. The tail below still runs.
       :
     elif log "switching the system" && switch_system; then
-      # cores = 2 keeps a rebuild polite while the machine is in use.
-      if NIX_CONFIG="cores = 2" "$home_switch"; then
+      if switch_home; then
         notify "Update successful" "Updated, system and home switched"
       else
         notify -u critical "Update failed" "Failed to switch configuration"
