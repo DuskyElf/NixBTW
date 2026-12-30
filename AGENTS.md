@@ -44,7 +44,7 @@ Background work is a systemd unit, never a shell daemon.
 
 Packages are as jailed as possible using `lib/jail.nix`, see each app module to check their perms.
 
-Checks worth running before a switch: `nix-shell --run treefmt`; the tests beside what they cover, which all run against fakes with no network or store access (`apps/home-switch/test-hm-switch.sh`, `apps/daily-update/test-daily-update.sh`, `apps/voxtype/test-config-sync.sh`); and, for a change that only moves files, a before-and-after diff of `home.packages` and `environment.systemPackages` evaluated with `nix eval --json`, because `nix store diff-closures` compares names and versions, so a rebuilt package at the same version is invisible to it.
+Checks worth running before a switch: `nix-shell --run treefmt`; the tests beside what they cover, which all run against fakes with no network or store access (`apps/home-switch/test-hm-switch.sh`, `apps/daily-update/test-daily-update.sh`); and, for a change that only moves files, a before-and-after diff of `home.packages` and `environment.systemPackages` evaluated with `nix eval --json`, because `nix store diff-closures` compares names and versions, so a rebuilt package at the same version is invisible to it.
 
 What belongs in this file (AGENTS.md):
 A line stays only if every task needs it, a new agent would get it wrong without it, and no comment in the code already says it. When you add a line, name the task that breaks without it; when a behavior changes, prune the line that explains it. Everything else is a comment beside the code it describes, kept in sync with the change; install steps and one-off procedures live beside the code that owns them, and `README.md` stays the overview.

@@ -2,7 +2,7 @@
 # power.sh <mode> is the starter (validates, writes "starting", queues power-mode@<mode> with --no-block);
 # power.sh --apply <mode> is the systemd reconciler: it acts only on the GPU difference and verifies
 # by reading state back, failing degraded on a mismatch. screenpad on|off is a short direct backlight write.
-# No mode removes, rescans or unloads the dGPU, and none touches voxtype. The status file (atomic, 0644)
+# No mode removes, rescans or unloads the dGPU, and none touches user processes. The status file (atomic, 0644)
 # is the only feedback path to the desktop; no notification command runs here.
 set -uo pipefail
 
@@ -265,8 +265,8 @@ preflight_holders() {
   log "step start: GPU holder preflight"
   scan_holders
   if [ -n "$OTHER_HOLDERS" ]; then
-    # Refuse unchanged: no CPU change, no power change, voxtype keeps
-    # running, and no process outside the known list is ever signalled.
+    # Refuse unchanged: no CPU change, no power change, and no process
+    # outside the known list is ever signalled.
     HOLDER_DETAIL="other holders:$OTHER_HOLDERS"
     log "step fail: holder preflight refused, other holders:$OTHER_HOLDERS"
     return 1

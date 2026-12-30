@@ -17,7 +17,6 @@ My stack:
 - [foot](apps/foot.nix): terminal
 - [Neovim](apps/nvim.nix): editor
 - [Quickshell](apps/quickshell.nix): shell widgets
-- [voxtype](apps/voxtype.nix): voice typing
 - [tmux](apps/tmux.nix) and [zsh](apps/zsh.nix): shell
 
 It fixed the annoying parts of running a rolling laptop for years. Kernel
@@ -56,7 +55,7 @@ directly](docs/adr/0003-flake-free-entry-evaluates-working-tree.md), so what
 is on disk is what switches. The [one daily run](docs/adr/0011-one-daily-run-system-before-home.md)
 uses the same system helper you run by hand below.
 
-> The niri and voxtype flakes stay for their Home Manager modules.
+> The niri flake stays for its Home Manager module.
 > Decisions live in the [glossary](GLOSSARY.md) and [ADRs](docs/adr/),
 > traced to the commits that earned them.
 

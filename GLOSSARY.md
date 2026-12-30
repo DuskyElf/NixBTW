@@ -17,7 +17,7 @@ The generated `.tack/pins.lock.json` naming exact commits for the **Tack pins**.
 _Avoid_: flake.lock
 
 **Pin track**:
-How a **Tack pin** is allowed to move, on an axis separate from the daily run's pin list. The header of `.tack/pins.toml` names three: daily pins float every run, gated pins move by their own gate, and frozen pins move by hand. Pins.toml also follows home-manager and stylix on their 26.11 refs and voxtype on its tag, pinned to the version `nixpkgs-unstable-small-daily` packages, while the voxtype package itself comes plain from that daily pin (its module is dormant and unimported until nixpkgs and upstream both carry the latest voxtype); those are ref-following pins on their own updaters, not a fourth named track.
+How a **Tack pin** is allowed to move, on an axis separate from the daily run's pin list. The header of `.tack/pins.toml` names three: daily pins float every run, gated pins move by their own gate, and frozen pins move by hand. Pins.toml also follows home-manager and stylix on their 26.11 refs; those are ref-following pins on their own updaters, not a fourth named track.
 _Avoid_: Treating track and daily-list membership as the same fact
 
 **Daily pin**:

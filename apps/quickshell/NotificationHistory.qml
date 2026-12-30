@@ -1,7 +1,7 @@
 // Notification history, opened by Mod+M through
 // `quickshell ipc call notifications toggle`.
 //
-// Same shape as VocabPanel: a dimmed desktop, a centered card, Esc to close.
+// A dimmed desktop, a centered card, Esc to close.
 // The model is owned by NotificationCenter and passed in, so this file only
 // renders and reports the two actions back.
 import QtQuick

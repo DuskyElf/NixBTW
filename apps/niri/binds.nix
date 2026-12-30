@@ -91,7 +91,8 @@ in
 
       # Niri has no GlobalShortcuts portal, so Hex dictation runs as a
       # command; one press toggles. Without the listener it fails silently
-      # through spawn, so say so.
+      # through spawn, so say so. Mod+Space matches Hex's dictation_hotkey
+      # setting, which is what its onboarding shows.
       "Mod+Space" = {
         repeat = false;
         action = spawn "bash" "-c" "hex dictation toggle || notify-send 'Dictation off' 'Start Hex first'";

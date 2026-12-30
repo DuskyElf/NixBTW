@@ -8,8 +8,7 @@ import QtQuick
 // bottom layer, so it renders above the awww wallpaper (background layer)
 // but below windows, only visible on an empty workspace.
 //
-// The same instance hosts VocabPanel, the dictation vocabulary editor that
-// Mod+Shift+Space toggles over IPC, NotificationCenter, the notification
+// The same instance hosts NotificationCenter, the notification
 // daemon, popup stack, and Mod+M history, Osd, the bars the brightness,
 // volume, screenpad, and colour-temperature keys show, and PowerMode, the
 // bottom-center pill watching the root-written power status file. Keeping them
@@ -259,12 +258,6 @@ Scope {
     }
   }
 
-  // The dictation vocabulary editor, opened by Mod+Shift+Space. Hidden until
-  // the bind calls `quickshell ipc call vocab toggle`.
-  VocabPanel {
-    id: vocab
-  }
-
   // Notification daemon, top-right popup stack, and the Mod+M history window.
   NotificationCenter {
     id: notifications
@@ -277,11 +270,4 @@ Scope {
   // Power mode progress and failure detail from /run/power-mode.state, which
   // root's power.sh writes; no IPC is involved.
   PowerMode { }
-
-  IpcHandler {
-    target: "vocab"
-    function toggle(): string {
-      return vocab.toggle()
-    }
-  }
 }
