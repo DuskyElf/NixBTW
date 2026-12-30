@@ -1,7 +1,5 @@
 # NixBTW
 
-![NixBTW banner, a terminal window over the stack list](assets/nixbtw-banner.png)
-
 My NixOS config in one place :P. Everything is declarative, and most of it
 is defined through home-manager. Apps get jailed with
 [jail.nix](https://git.sr.ht/~alexdavid/jail.nix) via bubblewrap wherever

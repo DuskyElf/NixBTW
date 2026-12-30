@@ -188,8 +188,6 @@ for key in url cacheName keyName publicKey; do
 done
 grep -q 'NIX_SECRET_KEY' "$workflow" &&
   bad "old signing key secret still in the workflow" || ok "Pages signing key secret left CI"
-grep -q 'Apply Banner Versions' "$workflow" &&
-  bad "banner step still in the daily workflow" || ok "banner step left the daily workflow"
 grep -q 'publish-cache.yml' "$workflow" &&
   bad "publish-cache still referenced by the workflow" || ok "reusable cache deploy gone from the workflow"
 grep -q 'collect-heavy.sh' "$workflow" &&
@@ -230,7 +228,7 @@ sys.exit(1 if re.search(r"^\s+push:", body, re.M) else 0)
 PY
 
 # The old three daily workflows are gone: one schedule owns the rotation.
-for old in check-kernel-update check-banner-versions compile-kernel; do
+for old in check-kernel-update compile-kernel; do
   [ ! -f "$repo/.github/workflows/$old.yml" ] &&
     ok "$old.yml retired" || bad "$old.yml still exists"
 done

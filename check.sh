@@ -49,7 +49,6 @@ run "== formatting (treefmt.toml)" treefmt --ci
 run "== shell lint" shell_lint
 
 for test in \
-  .github/test-banner-compare.sh \
   .github/test-declared-packages.sh \
   .github/test-daily-workflow.sh \
   .github/test-kernel-hold.sh \
