@@ -1,4 +1,4 @@
-# Caps as an extra control, and control held alone as an escape overload.
+# Swap caps lock and escape; control stays control.
 { ... }:
 {
   services.keyd = {
@@ -12,8 +12,8 @@
             macro_sequence_timeout = 10;
           };
           main = {
-            control = "capslock";
-            capslock = "overload(control, escape)";
+            capslock = "esc";
+            esc = "capslock";
           };
         };
       };
