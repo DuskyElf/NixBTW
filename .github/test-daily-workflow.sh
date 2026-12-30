@@ -142,7 +142,7 @@ grep -q 'cp candidate/pins.lock.json .tack/pins.lock.json' "$workflow" &&
   bad "commit copies the wrong candidate artifact path"
 
 line_of() {
-  grep -n -m1 -F -- "$1" "$workflow" | cut -d: -f1
+  grep -n -m1 -F -- "$1" "$workflow" | cut -d: -f1 || true
 }
 relock_at=$(line_of "name: Relock The Daily Pins")
 eval_at=$(line_of "name: Evaluate Both Top Levels")
@@ -170,8 +170,21 @@ grep -q 'nix-store --realise' "$workflow" &&
   ok "declared build realises derivations (nix build on a drv builds nothing)" || bad "declared build does not realise"
 grep -q 'cachix push "$CACHE_NAME"' "$workflow" &&
   ok "push step uses cachix push" || bad "no cachix push in the workflow"
+grep -q 'for drv in "${DECLARED\[@\]}"; do' "$workflow" &&
+  ok "push runs once per declared derivation to keep order" ||
+  bad "push does not preserve per-derivation order"
 grep -q 'secrets.CACHIX_AUTH_TOKEN' "$workflow" &&
   ok "push step reads the Cachix token secret" || bad "push step lost the Cachix token"
+grep -q 'name: Install Cachix' "$workflow" &&
+  ok "workflow installs cachix" || bad "Cachix CLI install step missing"
+grep -q 'jq -er .cacheName lib/kernel-cache.json' "$workflow" &&
+  ok "workflow fails fast on missing cache constants" ||
+  bad "cache constants loaded without -e"
+for key in url cacheName keyName publicKey; do
+  jq -e --arg k "$key" 'has($k) and (.[$k] | type == "string" and length > 0)' \
+    "$repo/lib/kernel-cache.json" > /dev/null &&
+    ok "cache constants contain $key" || bad "cache constants lack $key"
+done
 grep -q 'NIX_SECRET_KEY' "$workflow" &&
   bad "old signing key secret still in the workflow" || ok "Pages signing key secret left CI"
 grep -q 'Apply Banner Versions' "$workflow" &&

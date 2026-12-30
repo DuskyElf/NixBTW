@@ -25,9 +25,9 @@ for host in $(nix eval --json "path:$PWD#dailyPins" | jq -r 'keys[]'); do
   nvidia=$(nix eval --raw "path:$PWD#nixosConfigurations.$host.config.hardware.nvidia.package.drvPath")
   if jq -e --arg h "$host" --arg k "$kernel" --arg n "$nvidia" '
       .[$h] | type == "array" and length >= 2
-      and (index($k) != null) and (index($n) != null)
+      and .[0] == $k and .[1] == $n
       and all(.[]; endswith(".drv"))' <<< "$declared" > /dev/null; then
-    echo "ok   $host: declaredPackages contains kernel and nvidia driver"
+    echo "ok   $host: declaredPackages starts with kernel and nvidia driver"
   else
     echo "FAIL $host: declaredPackages=$declared kernel=$kernel nvidia=$nvidia"
     fail=1

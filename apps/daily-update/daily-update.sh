@@ -107,9 +107,9 @@ work_in_progress() {
     [ -e "$dir/MERGE_HEAD" ] || [ -e "$dir/CHERRY_PICK_HEAD" ]
 }
 
-# The daily run picks up merged work (pin moves, cache publishes and the lock
-# commit all land on main from CI) instead of waiting for a hand pull. The
-# rebase keeps any local work in the way.
+# The daily run picks up merged work (pin moves and the lock commit all land on
+# main from CI) instead of waiting for a hand pull. The rebase keeps any local
+# work in the way.
 #
 # Returns 0 on a clean pull, 1 when the pull did not happen and the tree is
 # untouched, 2 when work is already in progress and the pull was skipped, 3 when
@@ -213,7 +213,7 @@ switch_home() {
 }
 
 # Would the switch have to *build* this host's kernel? A custom kernel is not on
-# cache.nixos.org, so a host that builds one waits for the run that publishes it;
+# cache.nixos.org, so a host that builds one waits for the run that pushes it;
 # compiling it here would take hours of two cores and nothing else in the day
 # would happen. Either source satisfies it: the substituter, or this machine's
 # own store (a kernel built here by hand, or one a previous switch installed).
@@ -344,7 +344,7 @@ else
         log "$why, skipping the system and home switches"
         notify -u normal "Update skipped" "$why; system and home switches skipped"
         # Status stays nonzero so `systemctl --failed` still shows the day: a
-        # kernel CI never publishes is something to look at, even though a late
+        # kernel CI never pushes is something to look at, even though a late
         # one is not. The tail below still runs.
         status=1
         skip_switch=1

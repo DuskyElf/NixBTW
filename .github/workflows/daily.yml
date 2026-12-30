@@ -41,8 +41,8 @@ jobs:
           submodules: recursive
           fetch-depth: 0
 
-      # The runner lost comms mid-build on 2026-12-25 (3h into Build Both
-      # Closures, log blob gone): ubuntu-latest ships huge preinstalled
+      # The runner lost comms mid-build on 2026-12-25 (3h into the old
+      # full-closure build, log blob gone): ubuntu-latest ships huge preinstalled
       # toolchains, and a full closure build on the remainder starves the
       # runner agent. Reclaim that space before Nix starts filling the disk.
       - name: Free Runner Disk Space
@@ -63,10 +63,10 @@ jobs:
         run: |
           set -euo pipefail
           {
-            echo "CACHE_URL=$(jq -r .url lib/kernel-cache.json)"
-            echo "CACHE_NAME=$(jq -r .cacheName lib/kernel-cache.json)"
-            echo "CACHE_KEY_NAME=$(jq -r .keyName lib/kernel-cache.json)"
-            echo "CACHE_PUBLIC_KEY=$(jq -r .publicKey lib/kernel-cache.json)"
+            echo "CACHE_URL=$(jq -er .url lib/kernel-cache.json)"
+            echo "CACHE_NAME=$(jq -er .cacheName lib/kernel-cache.json)"
+            echo "CACHE_KEY_NAME=$(jq -er .keyName lib/kernel-cache.json)"
+            echo "CACHE_PUBLIC_KEY=$(jq -er .publicKey lib/kernel-cache.json)"
           } >> "$GITHUB_ENV"
 
       - name: Install Nix
@@ -172,19 +172,23 @@ jobs:
             sleep 30
           done
           cat "$RUNNER_TEMP/declared-outputs"
-          : > "$RUNNER_TEMP/push-paths"
-          for drv in "${DECLARED[@]}"; do
-            nix-store -q --outputs "$drv" >> "$RUNNER_TEMP/push-paths"
-          done
 
       - name: Push Declared Outputs To Cachix
         env:
           CACHIX_AUTH_TOKEN: ${{ secrets.CACHIX_AUTH_TOKEN }}
         run: |
           set -euo pipefail
-          mapfile -t PATHS < <(awk '!seen[$0]++' "$RUNNER_TEMP/push-paths")
-          [ "${#PATHS[@]}" -gt 0 ] || { echo "no declared outputs to push" >&2; exit 1; }
-          cachix push "$CACHE_NAME" "${PATHS[@]}"
+          mapfile -t DECLARED < "$RUNNER_TEMP/declared-drvs"
+          [ "${#DECLARED[@]}" -gt 0 ] || { echo "no declared packages to push" >&2; exit 1; }
+          # One push per declared derivation keeps the kernel and graphics
+          # module fully uploaded before later packages; cachix push uploads a
+          # path's closure concurrently and does not preserve argument order.
+          for drv in "${DECLARED[@]}"; do
+            mapfile -t PATHS < <(nix-store -q --outputs "$drv")
+            [ "${#PATHS[@]}" -gt 0 ] || { echo "no outputs for $drv" >&2; exit 1; }
+            echo "pushing outputs of $drv"
+            cachix push "$CACHE_NAME" "${PATHS[@]}"
+          done
 
       - name: Stage The Lock Candidate
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -232,5 +236,5 @@ jobs:
             esac
           done
           git add .tack/pins.lock.json
-          git commit -m "chore(daily): move pins, publish cache, update lock"
+          git commit -m "chore(daily): move pins, push cache, update lock"
           git push origin HEAD:main

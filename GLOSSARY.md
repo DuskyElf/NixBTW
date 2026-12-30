@@ -41,7 +41,7 @@ A sandbox wrapper from `lib/jail.nix` around a package, granting only the paths 
 _Avoid_: Sandbox for the whole machine, unjailed
 
 **Declared package**:
-A derivation named at its definition site: `passthru.declaredForCache` on the package's own definition, or the kernel and nvidia driver a host selected. The flake's `declaredPackages` output lists them per host as derivation paths, the same way `dailyPins` exposes the pin list. One declaration decides both halves: the daily run builds declared packages and only declared packages, and pushes their outputs to the **Signed kernel cache**. Undeclared packages are never built or pushed by CI; a heavy one compiles on the laptop, and that local build is where the next declaration is decided.
+A derivation named at its definition site: `passthru.declaredForCache` on the package's own definition, or the kernel and nvidia driver a host selected. The flake's `declaredPackages` output lists them per host as derivation paths, the same way `dailyPins` exposes the pin list. One declaration decides both halves: the daily run builds declared packages and only declared packages, and pushes their outputs to the **Signed kernel cache**; Cachix may also store runtime dependencies of declared outputs that upstream caches lack. Undeclared packages are never built by CI; a heavy one compiles on the laptop, and that local build is where the next declaration is decided.
 _Avoid_: heavy path, heavy compilation (the retired build-log criterion)
 
 **Signed kernel cache**:

@@ -52,7 +52,7 @@
     # Trusted users can run post-build hooks as root; trust is root-only.
     trusted-users = lib.mkForce [ "root" ];
 
-    # Hosts publishing builds add theirs in their system.nix.
+    # Hosts pushing builds add theirs in their system.nix.
     substituters = [
       "https://cache.nixos.org"
       "https://cache.nixos-cuda.org"
