@@ -10,8 +10,8 @@
 # nixpkgs-kernel-update (the kernel pin floats on its release branch,
 # held forward-only by CI). Frozen
 # moves by hand: nixpkgs-unstable-frozen (tack plus the zen-browser build
-# base), niri, jail-nix. home-manager, stylix and disko track their 26.11
-# refs, voxtype its tag.
+# base), niri, jail-nix, hex (a release tag). home-manager, stylix and
+# disko track their 26.11 refs.
 
 [tack]
 # Set so a tack project that consumes the dotfiles can override these pins.
@@ -86,26 +86,14 @@ follows = { nixpkgs = "nixpkgs-stable" }
 url = "gh:0xc000022070/zen-browser-flake/beta"
 follows = { home-manager = "home-manager", nixpkgs = "nixpkgs-unstable-frozen" }
 
-# The daemon package comes from nixpkgs-unstable-small-daily, plain, with
-# no fork or patch. apps/voxtype.nix is dormant (not imported by any host)
-# until the nixpkgs package and upstream both carry the latest voxtype;
-# the package line there stays commented out until then. The upstream
-# flake stays for its homeManagerModules and the Quickshell OSD tree,
-# which the nixpkgs package does not ship, pinned to the same version
-# small-daily packages (v1.1.1 at the current locked rev). The assert in
-# apps/voxtype.nix fails the switch if the two drift apart when it is
-# re-enabled.
-[inputs.voxtype]
-url = "gh:peteonrails/voxtype/v1.1.1"
-follows = { nixpkgs = "nixpkgs-unstable-small-daily" }
-
-# OpenBot, a local-first multi-agent desktop workspace, from its own flake.
-# Only the asus host imports it (apps/openbot.nix), and only its openbot
-# package: upstream ships no home-manager or NixOS module, so the pin's
-# package (the flake's default) is the install. The tracked URL is the
-# record; the tracked lock names the exact rev.
-[inputs.openbot]
-url = "gh:openbot-hub/openbot"
+# Hex voice dictation, pinned to a stable release tag. Frozen, not a daily
+# pin: upstream's default branch is fast-moving dev, and the package is a
+# from-source Rust build declared for the daily cache in apps/hex.nix, so CI
+# rebuilds it on the runner whenever the tag or nixpkgs-stable moves and
+# publishes to the signed cache, instead of the laptop compiling it. Bump by
+# editing the tag here and running `tack update hex`.
+[inputs.hex]
+url = "gh:anomalyco/hex/v3.9.1"
 
 # Obsidian community plugin and theme packages from the official registry,
 # scraped daily upstream. Only the asus host uses its overlay to install
@@ -113,7 +101,7 @@ url = "gh:openbot-hub/openbot"
 [inputs.obsidian-extensions]
 url = "gh:karaolidis/nix-obsidian-extensions"
 
-# Numtide's llm-agents packages (opencode, t3code) and their binary cache.
+# Numtide's llm-agents packages (opencode, t3code, opencode-browse) and their binary cache.
 # Their nixpkgs stays their own pinned unstable: the cache only hits for
 # the exact combination CI built, so all_follow must not point it at
 # nixpkgs-stable. exclude_follow lifts that one global rule for this pin;

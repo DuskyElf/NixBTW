@@ -30,8 +30,10 @@
     ../../apps/nvim.nix
     ../../apps/languages.nix
     ../../apps/ffmpeg.nix
+    ../../apps/video-editor.nix
     ../../apps/t3code/home.nix
     ../../apps/opencode.nix
+    ../../apps/browse.nix
     ../../apps/foot.nix
     ../../apps/zen-browser.nix
     ../../apps/obsidian.nix
@@ -41,10 +43,7 @@
     ../../apps/screenpad/home.nix
     ../../apps/wallpaper.nix
     ../../apps/quickshell.nix
-    # Dormant: voxtype stays out until the nixpkgs package and upstream
-    # carry the latest version; see apps/voxtype.nix.
-    # ../../apps/voxtype.nix
     ../../apps/gammarelay.nix
-    ../../apps/openbot.nix
+    ../../apps/hex.nix
   ];
 }

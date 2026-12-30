@@ -89,19 +89,12 @@ in
       "Mod+T".action = spawn "foot";
       "Mod+O".action = spawn "fuzzel";
 
-      # No key-release event: one press toggles. Without the daemon it fails
-      # silently through spawn, so say so.
+      # Niri has no GlobalShortcuts portal, so Hex dictation runs as a
+      # command; one press toggles. Without the listener it fails silently
+      # through spawn, so say so.
       "Mod+Space" = {
         repeat = false;
-        action =
-          spawn "bash" "-c"
-            "voxtype record toggle || notify-send 'Dictation off' 'Press Mod+9 first'";
-      };
-
-      # Panel writes the vocabulary file; its .path unit re-renders, no switch.
-      "Mod+Shift+Space" = {
-        repeat = false;
-        action = spawn "quickshell" "ipc" "call" "vocab" "toggle";
+        action = spawn "bash" "-c" "hex dictation toggle || notify-send 'Dictation off' 'Start Hex first'";
       };
 
       "Mod+M" = {

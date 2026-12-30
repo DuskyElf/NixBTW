@@ -1,6 +1,7 @@
 {
   "$declared": {
     "disko": "github:nix-community/disko",
+    "hex": "github:anomalyco/hex/v3.9.1",
     "home-manager": "github:nix-community/home-manager/release-26.11",
     "jail-nix": "git+https://git.sr.ht/~alexdavid/jail.nix",
     "llm-agents": "github:numtide/llm-agents.nix",
@@ -11,9 +12,7 @@
     "nixpkgs-unstable-frozen": "github:NixOS/nixpkgs/nixos-unstable",
     "nixpkgs-unstable-small-daily": "github:NixOS/nixpkgs/nixos-unstable-small",
     "obsidian-extensions": "github:karaolidis/nix-obsidian-extensions",
-    "openbot": "github:openbot-hub/openbot",
     "stylix": "github:nix-community/stylix/release-26.11",
-    "voxtype": "github:peteonrails/voxtype/v1.1.1",
     "wallpaper-guardian": "path:./apps/wallpaper/wallpaper-guardian",
     "zen-browser": "github:0xc000022070/zen-browser-flake/beta"
   },
@@ -24,6 +23,15 @@
     "rev": "b4b178f363e2e301a6137d734414b1c0182690aa",
     "narHash": "sha256-D95UsazXHYGv3cCKoiKAdkWttY+IewbtrCy1IB/b7rQ=",
     "lastModified": 1796026689,
+    "public": true
+  },
+  "hex": {
+    "type": "github",
+    "owner": "anomalyco",
+    "repo": "hex",
+    "rev": "26e54a836bad1398b825bccd436b67eb573004b5",
+    "narHash": "sha256-/ft91arVLUUlNCcN6pXO+CSjQE9Va6NkVre3MqVfjww=",
+    "lastModified": 1797643918,
     "public": true
   },
   "home-manager": {
@@ -110,15 +118,6 @@
     "lastModified": 1798027578,
     "public": true
   },
-  "openbot": {
-    "type": "github",
-    "owner": "openbot-hub",
-    "repo": "openbot",
-    "rev": "e6c7ee7d086041863d76b9601f0375e5ea6be74a",
-    "narHash": "sha256-4LppblrtN3FRxp7/MSrQuZCMG9hLaS+B0kxvikjuIGY=",
-    "lastModified": 1798020053,
-    "public": true
-  },
   "stylix": {
     "type": "github",
     "owner": "nix-community",
@@ -126,15 +125,6 @@
     "rev": "3482216365d1a373c31b5d500a8671ff78f66a10",
     "narHash": "sha256-Mv2wmGmur+kkEF3WdSfqrwrraAbRTnYjMPKVoWHpLd8=",
     "lastModified": 1795894783,
-    "public": true
-  },
-  "voxtype": {
-    "type": "github",
-    "owner": "peteonrails",
-    "repo": "voxtype",
-    "rev": "014c56105b2f071bb3457c51a95c38be380e5124",
-    "narHash": "sha256-7Djbq7nUIqL3afCEYKnPWtRnx4jXBvhY4iA1m/4w8Ak=",
-    "lastModified": 1792017868,
     "public": true
   },
   "wallpaper-guardian": {
