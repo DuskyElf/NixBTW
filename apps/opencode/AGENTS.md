@@ -3,6 +3,8 @@ I'm DuskyElf. Be direct, propose bold ideas when they help, and treat my project
 * Never read secret files directly, including `~/.pi/user/*`, ssh keys, and credential files; use scripts to validate them or use them in tools, never print them.
 * Always clean up your artifacts and temporary files after your work.
 * Prefer targeted reads and grep; do not repeat commands or do meaningless reads.
+* Delegate tasks to one level deep subagents (let them know they are subagents), use parallelism and lean context.
+* Use fresh context Reviewers before calling a substantial work complete.
 
 Working principles:
 
