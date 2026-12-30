@@ -1,19 +1,17 @@
 name: "Daily"
 
 # One daily run owns the whole rotation. It re-locks only the pins the hosts
-# name as daily pins (plus the kernel pin, held forward-only), instantiates
-# every derivation in both closures against the candidate lock, builds only
-# the declared packages, publishes their locally built paths the public
-# caches lack to the signed cache, updates the
-# banner versions, and only then commits the lock and banner edit directly
-# to main. Any failure commits nothing and ends the run red. There is no PR
-# in the daily rotation any more: the build, not a merge, is the gate.
+# name as daily pins (plus the kernel pin, held forward-only), evaluates both
+# top level derivations against the candidate lock, checks the kernel config,
+# builds only the declared packages, pushes their outputs to the Cachix cache,
+# and only then commits the pin lock directly to main. Any failure commits
+# nothing and ends the run red. There is no PR in the daily rotation any more:
+# the build, not a merge, is the gate.
 #
 # Commit last is structural, not a convention the steps could forget:
-# build-publish uploads the release assets, the publish job (publish-cache)
-# deploys and verifies the site, and the commit job needs publish. A push
-# failure after publishing leaves an orphaned daily release that the next
-# run reuses through its PACKAGED manifest.
+# build-push pushes the declared outputs and uploads the candidate lock, and
+# the commit job needs build-push. A push failure leaves no commit, so
+# yesterday's lock keeps running the machine.
 #
 # Every flake reference is an explicit path: reference. A git flake source
 # excludes submodule contents by default, and the home build reads the
@@ -33,11 +31,9 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  build-publish:
+  build-push:
     runs-on: ubuntu-latest
     timeout-minutes: 300
-    outputs:
-      tag: ${{ steps.tag.outputs.tag }}
     steps:
       - name: Checkout Repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -68,7 +64,7 @@ jobs:
           set -euo pipefail
           {
             echo "CACHE_URL=$(jq -r .url lib/kernel-cache.json)"
-            echo "RELEASE_REPO=$(jq -r .releaseRepo lib/kernel-cache.json)"
+            echo "CACHE_NAME=$(jq -r .cacheName lib/kernel-cache.json)"
             echo "CACHE_KEY_NAME=$(jq -r .keyName lib/kernel-cache.json)"
             echo "CACHE_PUBLIC_KEY=$(jq -r .publicKey lib/kernel-cache.json)"
           } >> "$GITHUB_ENV"
@@ -78,9 +74,6 @@ jobs:
         with:
           extra_nix_config: |
             experimental-features = nix-command flakes
-            # GitHub Pages rate-limits bursts of narinfo lookups (429/503);
-            # the default 16 parallel substitution jobs tripped it twice.
-            max-substitution-jobs = 4
             # Bound local compilation too: the defaults (max-jobs = cores,
             # cores = all vCPUs) let several heavy derivations compile at
             # once on a 16 GiB runner and starve it into losing comms.
@@ -93,19 +86,19 @@ jobs:
       - name: Install Tack
         run: nix profile install github:NixOS/nixpkgs/nixos-unstable#tack
 
+      - name: Install Cachix
+        run: nix profile install github:NixOS/nixpkgs/nixos-unstable#cachix
+
       # Seconds, no nix eval between them. These rehearse the shell logic
       # below against fixtures, because a wrong answer there is silent.
       - name: Rehearse The Daily Steps
         run: |
           set -euo pipefail
           ./.github/test-kernel-hold.sh
-          ./.github/test-collect-publish.sh
           ./.github/test-daily-workflow.sh
-          ./.github/test-banner-compare.sh
           ./.github/test-declared-packages.sh
 
-      - name: Name The Daily Pins And Tag
-        id: tag
+      - name: Name The Daily Pins
         run: |
           set -euo pipefail
           # The pins come from the host data through the dailyPins output,
@@ -115,7 +108,6 @@ jobs:
           grep -qx 'nixpkgs-kernel-update' <<<"$PINS" || PINS="$PINS"$'\n'"nixpkgs-kernel-update"
           printf '%s\n' "$PINS" > "$RUNNER_TEMP/daily-pins"
           cat "$RUNNER_TEMP/daily-pins"
-          echo "tag=daily-$(date -u +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
 
       - name: Relock The Daily Pins
         env:
@@ -125,63 +117,22 @@ jobs:
           mapfile -t PINS < "$RUNNER_TEMP/daily-pins"
           ./.github/daily-relock.sh "${PINS[@]}"
 
-      # Full evaluation is the gate: instantiate every derivation path in
-      # both closures against the candidate lock, so a lock that does not
-      # evaluate fails red. A dry run builds nothing; it forces the
-      # instantiation top-level evaluation alone would lazily skip.
-      - name: Instantiate Both Closures
+      # Evaluation is the gate: instantiating both top level derivation paths
+      # fails a lock that does not evaluate, without asking any substituter
+      # about any path.
+      - name: Evaluate Both Top Levels
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          : > "$RUNNER_TEMP/root-drvs"
           for host in $(nix eval --json "path:$PWD#dailyPins" | jq -r 'keys[]'); do
             home_key=$(nix eval --json --apply 'builtins.attrNames' "path:$PWD#homeConfigurations" \
               | jq -r --arg suffix "@$host" '.[] | select(endswith($suffix))' | head -n1)
             [ -n "$home_key" ] || { echo "no home configuration for $host" >&2; exit 1; }
-            for attr in "nixosConfigurations.$host.config.system.build.toplevel" \
-                        "homeConfigurations.$home_key.config.home.activationPackage"; do
-              printf '%s\n' "$(nix eval --raw "path:$PWD#$attr.drvPath")" >> "$RUNNER_TEMP/root-drvs"
-            done
-            # A 429 from the cache site is transient and fatal to one nix
-            # invocation, but paths already fetched stay fetched, so retry
-            # in place instead of failing the whole run.
-            attempt=1
-            until nix build --dry-run --no-link \
-              "path:$PWD#nixosConfigurations.$host.config.system.build.toplevel" \
-              "path:$PWD#homeConfigurations.$home_key.config.home.activationPackage"; do
-              [ "$attempt" -lt 3 ] || exit 1
-              attempt=$((attempt + 1))
-              echo "instantiation failed for $host (attempt $((attempt - 1))); retrying ($attempt/3)"
-              sleep 30
-            done
+            nix eval --raw "path:$PWD#nixosConfigurations.$host.config.system.build.toplevel.drvPath" > /dev/null
+            nix eval --raw "path:$PWD#homeConfigurations.$home_key.config.home.activationPackage.drvPath" > /dev/null
+            echo "evaluated $host (system + $home_key)"
           done
-          sort -u "$RUNNER_TEMP/root-drvs" -o "$RUNNER_TEMP/root-drvs"
-          cat "$RUNNER_TEMP/root-drvs"
-
-      # Only the declared packages build: one declaration (the flake's
-      # declaredPackages output) decides both this build list and the
-      # publish list below, so the two can never drift apart.
-      - name: Build Declared Packages
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -euo pipefail
-          nix eval --json "path:$PWD#declaredPackages" \
-            | jq -r '[.[]] | add | unique | .[]' > "$RUNNER_TEMP/declared-drvs"
-          cat "$RUNNER_TEMP/declared-drvs"
-          mapfile -t DECLARED < "$RUNNER_TEMP/declared-drvs"
-          # --realise, not nix build: a bare derivation path handed to
-          # nix build returns the .drv itself and builds no outputs.
-          attempt=1
-          until nix-store --realise "${DECLARED[@]}" \
-            > "$RUNNER_TEMP/declared-outputs"; do
-            [ "$attempt" -lt 3 ] || exit 1
-            attempt=$((attempt + 1))
-            echo "declared build failed (attempt $((attempt - 1))); retrying ($attempt/3)"
-            sleep 30
-          done
-          cat "$RUNNER_TEMP/declared-outputs"
 
       - name: Check Every Kernel Config
         env:
@@ -195,62 +146,57 @@ jobs:
             ./.github/check-kernel-config.sh "./result-$host" ".github/kernel-asserts/$host.txt"
           done
 
-      - name: Apply Banner Versions
+      # Only the declared packages build: one declaration (the flake's
+      # declaredPackages output) decides both this build list and the push
+      # list below, so the two can never drift apart.
+      - name: Build Declared Packages
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          for host in $(nix eval --json "path:$PWD#dailyPins" | jq -r 'keys[]'); do
-            VERSIONS=$(nix eval --json --apply \
-              'c: { release = c.config.system.nixos.release; codeName = c.config.system.nixos.codeName; kernel = c.config.boot.kernelPackages.kernel.version; zsh = c.pkgs.zsh.version; tmux = c.pkgs.tmux.version; }' \
-              "path:$PWD#nixosConfigurations.$host")
-            [ -n "$VERSIONS" ] || { echo "the flake returned no banner versions for $host" >&2; exit 1; }
-            python3 .github/banner-bump.py apply \
-              --html assets/banner-source/index.html --versions "$VERSIONS"
+          # Preserve declaredPackages' array order: kernel and graphics module
+          # first, then the other declared packages.
+          nix eval --json "path:$PWD#declaredPackages" \
+            | jq -r '[.[]] | add | reduce .[] as $p ([]; if index($p) then . else . + [$p] end) | .[]' \
+            > "$RUNNER_TEMP/declared-drvs"
+          cat "$RUNNER_TEMP/declared-drvs"
+          mapfile -t DECLARED < "$RUNNER_TEMP/declared-drvs"
+          # --realise, not nix build: a bare derivation path handed to
+          # nix build returns the .drv itself and builds no outputs.
+          attempt=1
+          until nix-store --realise "${DECLARED[@]}" \
+            > "$RUNNER_TEMP/declared-outputs"; do
+            [ "$attempt" -lt 3 ] || exit 1
+            attempt=$((attempt + 1))
+            echo "declared build failed (attempt $((attempt - 1))); retrying ($attempt/3)"
+            sleep 30
+          done
+          cat "$RUNNER_TEMP/declared-outputs"
+          : > "$RUNNER_TEMP/push-paths"
+          for drv in "${DECLARED[@]}"; do
+            nix-store -q --outputs "$drv" >> "$RUNNER_TEMP/push-paths"
           done
 
-      - name: Collect Declared Paths
+      - name: Push Declared Outputs To Cachix
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CACHIX_AUTH_TOKEN: ${{ secrets.CACHIX_AUTH_TOKEN }}
         run: |
           set -euo pipefail
-          ./.github/collect-heavy.sh "$RUNNER_TEMP/declared-drvs" "$RUNNER_TEMP/root-drvs" > "$RUNNER_TEMP/heavy"
-          cat "$RUNNER_TEMP/heavy"
+          mapfile -t PATHS < <(awk '!seen[$0]++' "$RUNNER_TEMP/push-paths")
+          [ "${#PATHS[@]}" -gt 0 ] || { echo "no declared outputs to push" >&2; exit 1; }
+          cachix push "$CACHE_NAME" "${PATHS[@]}"
 
-      - name: Publish Heavy Paths
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          NIX_SECRET_KEY: ${{ secrets.NIX_SECRET_KEY }}
-        run: |
-          set -euo pipefail
-          ./.github/publish-heavy.sh "${{ steps.tag.outputs.tag }}" "$RUNNER_TEMP/heavy"
-
-      - name: Stage The Candidate Commit
+      - name: Stage The Lock Candidate
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: daily-candidate
-          path: |
-            .tack/pins.lock.json
-            assets/banner-source/index.html
+          path: .tack/pins.lock.json
           if-no-files-found: error
 
-  # Deploy and verify the signed cache site from every kept release. The
-  # caller declares the gh-pages lock and the write permission; the called
-  # workflow cannot widen its token.
-  publish:
-    needs: build-publish
-    permissions:
-      contents: write
-    concurrency:
-      group: cache-publish
-      cancel-in-progress: false
-    uses: ./.github/workflows/publish-cache.yml
-
-  # Last, and only on a verified site: commit the lock and any banner edit
-  # to main in one atomic commit. Nothing here runs on a failed build,
-  # publish or verify.
+  # Last, and only after the push succeeded: commit the lock to main. Nothing
+  # here runs on a failed evaluation, build or push.
   commit:
-    needs: publish
+    needs: build-push
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Repository
@@ -272,7 +218,6 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           cp candidate/.tack/pins.lock.json .tack/pins.lock.json
-          cp candidate/assets/banner-source/index.html assets/banner-source/index.html
           CHANGED=$(git diff --name-only)
           if [ -z "$CHANGED" ]; then
             echo "nothing moved today, no commit"
@@ -281,10 +226,10 @@ jobs:
           printf '%s\n' "$CHANGED"
           for f in $CHANGED; do
             case $f in
-              .tack/pins.lock.json|assets/banner-source/index.html) ;;
+              .tack/pins.lock.json) ;;
               *) echo "unexpected changed file: $f" >&2; exit 1 ;;
             esac
           done
-          git add .tack/pins.lock.json assets/banner-source/index.html
+          git add .tack/pins.lock.json
           git commit -m "chore(daily): move pins, publish cache, update lock"
           git push origin HEAD:main

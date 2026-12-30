@@ -21,10 +21,10 @@
         }) hosts
       );
 
-      # Packages the daily run builds and publishes, per host, as derivation
+      # Packages the daily run builds and pushes, per host, as derivation
       # paths: selected kernel and nvidia driver, plus every package marked
       # passthru.declaredForCache where defined (lib/mkHost.nix aggregates).
-      # One declaration decides build list and publish list:
+      # One declaration decides build list and push list:
       #   nix eval --json ".#declaredPackages"
       declaredPackages = builtins.listToAttrs (
         map (host: {
