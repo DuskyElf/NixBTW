@@ -1,6 +1,6 @@
 # Development shell, deliberately not a flake: `nix-shell` evaluates this file
 # in place, so entering it copies nothing to the store and works on un-added
-# files. `./check.sh` inside this shell is the push-time check.
+# files. `./check.sh` inside this shell is the local pre-push check.
 let
   pins = import ./.tack { };
   system = builtins.currentSystem;

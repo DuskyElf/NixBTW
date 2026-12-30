@@ -4,7 +4,8 @@ set -euo pipefail
 
 repo=$(cd -- "$(dirname -- "$0")/../.." && pwd)
 shim=$repo/apps/t3code/chrome-shim.sh
-home=$repo/.tmp/chrome-shim-test/home
+tmp=$(mktemp -d)
+home=$tmp/home
 bash_dir=$home/.t3/tools/chrome-headless-shell/linux64/157.0.8103.78
 bin=$bash_dir/chrome-headless-shell
 
@@ -20,9 +21,8 @@ check() {
   fi
 }
 
-cleanup() { rm -rf "$repo/.tmp/chrome-shim-test"; }
+cleanup() { rm -rf "$tmp"; }
 trap cleanup EXIT
-cleanup
 mkdir -p "$home/.nix-profile/bin"
 
 check "no download and no Chromium exits 0" env HOME=$home "$shim"
@@ -41,9 +41,9 @@ check "the shim execs the profile Chromium" \
   grep -qx "exec $home/.nix-profile/bin/chromium \"\$@\"" <(tail -n 1 "$bin")
 check "the shim is executable" test -x "$bin"
 
-cp "$bin" "$repo/.tmp/chrome-shim-test/once"
+cp "$bin" "$tmp/once"
 check "a second run changes nothing" env HOME=$home "$shim"
-check "the shim stayed byte-identical" cmp "$bin" "$repo/.tmp/chrome-shim-test/once"
+check "the shim stayed byte-identical" cmp "$bin" "$tmp/once"
 
 if [ "$fails" -ne 0 ]; then
   echo

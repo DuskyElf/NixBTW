@@ -6,9 +6,8 @@ set -euo pipefail
 repo=$(cd "$(dirname "$0")/.." && pwd)
 helper=$repo/.github/banner-bump.py
 index=$repo/assets/banner-source/index.html
-mkdir -p "$repo/.tmp"
-scratch=$(mktemp -d "$repo/.tmp/test-banner-compare.XXXXXX")
-trap 'rm -rf "$scratch"; rmdir "$repo/.tmp" 2>/dev/null || true' EXIT
+scratch=$(mktemp -d)
+trap 'rm -rf "$scratch"' EXIT
 
 command -v python3 > /dev/null || {
   echo "test-banner-compare: python3 is needed" >&2

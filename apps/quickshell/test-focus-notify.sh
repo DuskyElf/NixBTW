@@ -4,9 +4,7 @@ set -euo pipefail
 
 here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 script=$here/focus-notify.sh
-repo=$(cd -- "$here/../.." && pwd)
-mkdir -p -- "$repo/.tmp"
-work=$(mktemp -d "$repo/.tmp/test-focus-notify.XXXXXX")
+work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
 case=setup

@@ -12,6 +12,11 @@ in
 {
   programs.git = {
     enable = true;
+    # Global hooksPath points at a store wrapper that execs the checkout copy,
+    # so edits to pre-push.sh are live; the script itself ignores other repos.
+    hooks.pre-push = pkgs.writeShellScript "git-pre-push" ''
+      exec ${lib.escapeShellArg "${hostConfig.dotsDir}/apps/git/pre-push.sh"} "$@"
+    '';
   }
   // lib.optionalAttrs (hostConfig.user.git.signingKey != null) {
     signing = {

@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
-# Push-time check: formatting, shell lint, the kept fake-based tests, and
-# evaluation of both halves for every host. One command locally and in CI:
+# Local check: formatting, shell lint, the kept fake-based tests, and
+# evaluation of both halves for every host. One command for the pre-push hook
+# and PR CI:
 #
 #   nix-shell --run ./check.sh
 #
-# Sized to minutes (evaluation only, no closure builds). The daily run
-# stays the declared-build-and-push gate.
+# Independent jobs run in parallel; evaluation only, no closure builds. The
+# daily run stays the declared-build-and-push gate.
 set -euo pipefail
 
 cd "$(dirname "$0")"
@@ -15,45 +16,78 @@ if [ ! -f apps/wallpaper/wallpaper-guardian/flake.nix ] ||
   git submodule update --init --recursive
 fi
 
-echo "== formatting (treefmt.toml)"
-treefmt --ci
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
 
-echo "== shell lint"
-find . -name '*.sh' \
-  -not -path './.git/*' \
-  -not -path './apps/opencode/skills/*' \
-  -not -path './apps/nvim/neovimBTW/*' \
-  -not -path './apps/wallpaper/wallpaper-guardian/*' \
-  -not -path './.tmp/*' |
-  sort |
-  xargs shellcheck -S warning
+labels=()
+pids=()
+run() {
+  local label=$1
+  shift
+  local log="$work/${#labels[@]}.log"
+  labels+=("$label")
+  ("$@") > "$log" 2>&1 &
+  pids+=("$!")
+}
 
-echo "== tests"
+shell_lint() {
+  find . -name '*.sh' \
+    -not -path './.git/*' \
+    -not -path './apps/opencode/skills/*' \
+    -not -path './apps/nvim/neovimBTW/*' \
+    -not -path './apps/wallpaper/wallpaper-guardian/*' \
+    -not -path './.tmp/*' |
+    sort |
+    xargs shellcheck -S warning
+}
+
+eval_drv() {
+  nix eval --raw "$1" > /dev/null
+}
+
+run "== formatting (treefmt.toml)" treefmt --ci
+run "== shell lint" shell_lint
+
 for test in \
   .github/test-banner-compare.sh \
   .github/test-declared-packages.sh \
   .github/test-daily-workflow.sh \
   .github/test-kernel-hold.sh \
+  .github/test-pre-push.sh \
   apps/daily-update/test-daily-update.sh \
   apps/home-switch/test-hm-switch.sh \
   apps/power/test-power.sh \
   apps/quickshell/test-focus-notify.sh \
   apps/t3code/test-chrome-shim.sh; do
-  echo "-- $test"
-  bash "$test"
+  run "-- $test" bash "$test"
 done
 
-echo "== evaluation (both halves, every host)"
-for host in $(nix eval --json "path:$PWD#dailyPins" | jq -r 'keys[]'); do
-  home_key=$(nix eval --json --apply 'builtins.attrNames' "path:$PWD#homeConfigurations" |
-    jq -r --arg suffix "@$host" '.[] | select(endswith($suffix))' | head -n 1)
+hosts=$(nix eval --json "path:$PWD#dailyPins" | jq -r 'keys[]')
+home_keys=$(nix eval --json --apply 'builtins.attrNames' "path:$PWD#homeConfigurations")
+for host in $hosts; do
+  home_key=$(jq -r --arg suffix "@$host" '.[] | select(endswith($suffix))' <<< "$home_keys" | head -n 1)
   [ -n "$home_key" ] || {
     echo "no home configuration for $host" >&2
     exit 1
   }
-  nix eval --raw "path:$PWD#nixosConfigurations.$host.config.system.build.toplevel.drvPath" > /dev/null
-  nix eval --raw "path:$PWD#homeConfigurations.$home_key.config.home.activationPackage.drvPath" > /dev/null
-  echo "evaluated $host (system + $home_key)"
+  run "evaluated $host (system)" eval_drv "path:$PWD#nixosConfigurations.$host.config.system.build.toplevel.drvPath"
+  run "evaluated $host (home $home_key)" eval_drv "path:$PWD#homeConfigurations.$home_key.config.home.activationPackage.drvPath"
 done
 
+status=0
+for i in "${!pids[@]}"; do
+  if ! wait "${pids[$i]}"; then
+    status=1
+  fi
+done
+
+for i in "${!labels[@]}"; do
+  printf '%s\n' "${labels[$i]}"
+  cat "$work/$i.log"
+done
+
+if [ "$status" -ne 0 ]; then
+  echo "check failed" >&2
+  exit 1
+fi
 echo "check passed"

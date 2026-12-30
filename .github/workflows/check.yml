@@ -1,15 +1,20 @@
 name: "Check"
 
-# Push-time gate: the same ./check.sh that runs locally in the dev shell.
+# PR gate: the same ./check.sh that runs locally from the pre-push hook in the
+# dev shell. Pushes from the laptop run the hook, not this workflow.
 # Evaluation and fake-based tests only; the daily run stays the
 # build-and-push gate.
 
 on:
-  push:
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   check:

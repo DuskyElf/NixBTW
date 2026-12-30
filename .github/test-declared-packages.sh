@@ -19,12 +19,28 @@ command -v jq > /dev/null || {
 }
 
 fail=0
-for host in $(nix eval --json "path:$PWD#dailyPins" | jq -r 'keys[]'); do
-  declared=$(nix eval --json "path:$PWD#declaredPackages")
-  kernel=$(nix eval --raw "path:$PWD#nixosConfigurations.$host.config.boot.kernelPackages.kernel.drvPath")
-  nvidia=$(nix eval --raw "path:$PWD#nixosConfigurations.$host.config.hardware.nvidia.package.drvPath")
-  if jq -e --arg h "$host" --arg k "$kernel" --arg n "$nvidia" '
-      .[$h] | type == "array" and length >= 2
+# One evaluator call answers every host's declaration and selected kernel and
+# driver, so the rehearsal does not re-enter the flake four times per host.
+info=$(nix eval --json --impure --expr '
+let
+  flake = builtins.getFlake ("path:" + builtins.getEnv "PWD");
+  hosts = builtins.attrNames flake.dailyPins;
+in
+builtins.listToAttrs (map (host: {
+  name = host;
+  value = {
+    declared = flake.declaredPackages.${host};
+    kernel = flake.nixosConfigurations.${host}.config.boot.kernelPackages.kernel.drvPath;
+    nvidia = flake.nixosConfigurations.${host}.config.hardware.nvidia.package.drvPath;
+  };
+}) hosts)
+')
+for host in $(jq -r 'keys[]' <<< "$info"); do
+  declared=$(jq -c --arg h "$host" '.[$h].declared' <<< "$info")
+  kernel=$(jq -r --arg h "$host" '.[$h].kernel' <<< "$info")
+  nvidia=$(jq -r --arg h "$host" '.[$h].nvidia' <<< "$info")
+  if jq -e --arg k "$kernel" --arg n "$nvidia" '
+      type == "array" and length >= 2
       and .[0] == $k and .[1] == $n
       and all(.[]; endswith(".drv"))' <<< "$declared" > /dev/null; then
     echo "ok   $host: declaredPackages starts with kernel and nvidia driver"

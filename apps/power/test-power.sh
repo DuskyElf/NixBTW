@@ -6,6 +6,12 @@ SELF=$(readlink -f "$0")
 SCRIPT_DIR=${SELF%/*}
 POWER_SH=$SCRIPT_DIR/power.sh
 
+# Keep the real sleep and timeout for the stubs that need them; the namespace
+# PATH below shadows both so power.sh's poll and hang windows run at full
+# speed without changing the script under test.
+REAL_SLEEP=${REAL_SLEEP:-$(command -v sleep)}
+REAL_TIMEOUT=${REAL_TIMEOUT:-$(command -v timeout)}
+
 if [ "${1:-}" = "--inner" ]; then
   # ---- inside the namespace: mount the fakes, then run the script ----
   mount --bind "$SCEN/device" /sys/bus/pci/devices/0000:01:00.0 || exit 99
@@ -136,7 +142,7 @@ if [ "$user" = 1 ]; then
         exit 0
         ;;
     restart | start)
-        if [ -f "$STUB_STATE/hang_systemctl" ]; then exec sleep 60; fi
+        if [ -f "$STUB_STATE/hang_systemctl" ]; then exec "$REAL_SLEEP" 60; fi
         : >"$STUB_STATE/daemon_active"
         exit 0
         ;;
@@ -190,8 +196,8 @@ max=$(cat "$STUB_STATE/cpu.max" 2>/dev/null || echo 0)
 if [ "$cur" -gt "$max" ]; then printf '%s' "$cur" >"$STUB_STATE/cpu.max"; fi
 flock -u 9
 exec 9>&-
-if [ -f "$STUB_STATE/hang_cpu" ]; then exec sleep 60; fi
-sleep "${STUB_CPU_SLEEP:-0}"
+if [ -f "$STUB_STATE/hang_cpu" ]; then exec "$REAL_SLEEP" 60; fi
+"$REAL_SLEEP" "${STUB_CPU_SLEEP:-0}"
 exec 9>>"$STUB_STATE/cpu.lock"
 flock 9
 cur=$(cat "$STUB_STATE/cpu.cur" 2>/dev/null || echo 1)
@@ -279,7 +285,7 @@ STUB
 write_stub modprobe << 'STUB'
 #!/usr/bin/env bash
 printf 'modprobe %s\n' "$*" >>"$STUB_LOG"
-if [ -f "$STUB_STATE/hang_modprobe" ]; then exec sleep 60; fi
+if [ -f "$STUB_STATE/hang_modprobe" ]; then exec "$REAL_SLEEP" 60; fi
 for a in "$@"; do
     case "$a" in
     -*) ;;
@@ -293,6 +299,29 @@ for a in "$@"; do
     esac
 done
 exit 0
+STUB
+
+write_stub sleep << 'STUB'
+#!/usr/bin/env bash
+exit 0
+STUB
+
+write_stub timeout << 'STUB'
+#!/usr/bin/env bash
+seconds=$1
+shift
+case "$seconds ${1:-}" in
+    "30 auto-cpufreq")
+        [ -f "${STUB_STATE:-}/hang_cpu" ] && seconds=0.2
+        ;;
+    "30 modprobe")
+        [ -f "${STUB_STATE:-}/hang_modprobe" ] && seconds=0.2
+        ;;
+    "10 systemctl")
+        [ -f "${STUB_STATE:-}/hang_systemctl" ] && seconds=0.2
+        ;;
+esac
+exec "$REAL_TIMEOUT" "$seconds" "$@"
 STUB
 
 all_modules='nvidia 1 0
@@ -329,6 +358,8 @@ run_scen() {
     STUB_STATE="$SCEN/stubstate" \
     STUB_LOG="$SCEN/stub.log" \
     STUB_CPU_SLEEP="${STUB_CPU_SLEEP:-0}" \
+    REAL_SLEEP="$REAL_SLEEP" \
+    REAL_TIMEOUT="$REAL_TIMEOUT" \
     POWER_SH="$POWER_SH" \
     INNER_ACTION="$action" \
     INNER_MODE="$mode" \
