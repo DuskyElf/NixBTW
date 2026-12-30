@@ -87,7 +87,13 @@ in
         action = close-window;
       };
       "Mod+T".action = spawn "foot";
-      "Mod+O".action = spawn "fuzzel";
+
+      # Niri has no GlobalShortcuts portal, so use upstream's `--toggle`
+      # hotkey for the Switchblade launcher instead of the portal action.
+      "Mod+O" = {
+        repeat = false;
+        action = spawn "switchblade" "--toggle";
+      };
 
       # Niri has no GlobalShortcuts portal, so Hex dictation runs as a
       # command; one press toggles. Without the listener it fails silently

@@ -124,6 +124,13 @@ in
           ];
         }
         { argv = [ "foot" ]; }
+        # Start hidden; Mod+O toggles it (upstream's Linux autostart).
+        {
+          argv = [
+            "switchblade"
+            "--background"
+          ];
+        }
       ]
       ++ lib.optionals screenpad.enabled [
         # A niri restart skips screenpad-off.service; blank at startup too.

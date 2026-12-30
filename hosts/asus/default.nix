@@ -45,5 +45,6 @@
     ../../apps/quickshell.nix
     ../../apps/gammarelay.nix
     ../../apps/hex.nix
+    ../../apps/switchblade/home.nix
   ];
 }
