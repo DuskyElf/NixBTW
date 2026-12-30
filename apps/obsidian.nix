@@ -7,7 +7,7 @@
     enable = true;
     package = pkgs-unstable-frozen.obsidian;
 
-    vaults."Obsidian Vault".target = "Obsidian Vault";
+    vaults."second-brain".target = "Projects/second-brain";
 
     defaultSettings = {
       # Carried over from the manually created vault's appearance.json.
