@@ -48,7 +48,9 @@ jobs:
       - name: Free Runner Disk Space
         run: |
           set -euo pipefail
-          sudo rm -rf \
+          declare -A seen=()
+          dirs=()
+          for dir in \
             /usr/share/dotnet \
             /usr/local/lib/android \
             /opt/ghc \
@@ -56,7 +58,23 @@ jobs:
             /usr/local/share/powershell \
             /usr/local/share/swift \
             /opt/hostedtoolcache \
-            "${AGENT_TOOLSDIRECTORY:-/opt/hostedtoolcache}"
+            "${AGENT_TOOLSDIRECTORY:-/opt/hostedtoolcache}"; do
+            [ -n "${seen[$dir]:-}" ] && continue
+            seen[$dir]=1
+            if [ -e "$dir" ]; then
+              dirs+=("$dir")
+            fi
+          done
+          pids=()
+          for dir in "${dirs[@]}"; do
+            sudo rm -rf -- "$dir" &
+            pids+=("$!")
+          done
+          if [ "${#pids[@]}" -gt 0 ]; then
+            for pid in "${pids[@]}"; do
+              wait "$pid"
+            done
+          fi
           df -h .
 
       - name: Load Cache Constants
@@ -83,11 +101,8 @@ jobs:
             extra-substituters = https://cache.nixos.org ${{ env.CACHE_URL }}
             extra-trusted-public-keys = cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY= ${{ env.CACHE_KEY_NAME }}:${{ env.CACHE_PUBLIC_KEY }}
 
-      - name: Install Tack
-        run: nix profile install github:NixOS/nixpkgs/nixos-unstable#tack
-
-      - name: Install Cachix
-        run: nix profile install github:NixOS/nixpkgs/nixos-unstable#cachix
+      - name: Install Tack And Cachix
+        run: nix profile install github:NixOS/nixpkgs/nixos-unstable#tack github:NixOS/nixpkgs/nixos-unstable#cachix
 
       # Seconds, no nix eval between them. These rehearse the shell logic
       # below against fixtures, because a wrong answer there is silent.
@@ -104,9 +119,12 @@ jobs:
           # The pins come from the host data through the dailyPins output,
           # never a list repeated here. The kernel pin is named explicitly
           # as well, so a host that forgets it still tracks its branch.
-          PINS=$(nix eval --json "path:$PWD#dailyPins" | jq -r '[.[]] | add | unique | .[]')
+          nix eval --json "path:$PWD#dailyPins" > "$RUNNER_TEMP/daily.json"
+          PINS=$(jq -r '[.[]] | add | unique | .[]' "$RUNNER_TEMP/daily.json")
           grep -qx 'nixpkgs-kernel-update' <<<"$PINS" || PINS="$PINS"$'\n'"nixpkgs-kernel-update"
           printf '%s\n' "$PINS" > "$RUNNER_TEMP/daily-pins"
+          nix eval --json --apply 'builtins.attrNames' "path:$PWD#homeConfigurations" \
+            > "$RUNNER_TEMP/home-configs.json"
           cat "$RUNNER_TEMP/daily-pins"
 
       - name: Relock The Daily Pins
@@ -119,32 +137,45 @@ jobs:
 
       # Evaluation is the gate: instantiating both top level derivation paths
       # fails a lock that does not evaluate, without asking any substituter
-      # about any path.
-      - name: Evaluate Both Top Levels
+      # about any path. It runs beside the kernel config check so neither waits
+      # on the other.
+      - name: Evaluate And Check Kernels
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          for host in $(nix eval --json "path:$PWD#dailyPins" | jq -r 'keys[]'); do
-            home_key=$(nix eval --json --apply 'builtins.attrNames' "path:$PWD#homeConfigurations" \
-              | jq -r --arg suffix "@$host" '.[] | select(endswith($suffix))' | head -n1)
-            [ -n "$home_key" ] || { echo "no home configuration for $host" >&2; exit 1; }
-            nix eval --raw "path:$PWD#nixosConfigurations.$host.config.system.build.toplevel.drvPath" > /dev/null
-            nix eval --raw "path:$PWD#homeConfigurations.$home_key.config.home.activationPackage.drvPath" > /dev/null
-            echo "evaluated $host (system + $home_key)"
-          done
+          mapfile -t HOSTS < <(jq -r 'keys[]' "$RUNNER_TEMP/daily.json")
+          eval_log="$RUNNER_TEMP/evaluate.log"
+          kernel_log="$RUNNER_TEMP/kernel-config.log"
 
-      - name: Check Every Kernel Config
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -euo pipefail
-          for host in $(nix eval --json "path:$PWD#dailyPins" | jq -r 'keys[]'); do
-            [ -f ".github/kernel-asserts/$host.txt" ] || { echo "no kernel asserts for $host" >&2; exit 1; }
-            nix build --no-link --out-link "./result-$host" \
-              "path:$PWD#nixosConfigurations.$host.config.boot.kernelPackages.kernel.configfile"
-            ./.github/check-kernel-config.sh "./result-$host" ".github/kernel-asserts/$host.txt"
-          done
+          (
+            for host in "${HOSTS[@]}"; do
+              home_key=$(jq -r --arg suffix "@$host" \
+                '.[] | select(endswith($suffix))' "$RUNNER_TEMP/home-configs.json" | head -n1)
+              [ -n "$home_key" ] || { echo "no home configuration for $host" >&2; exit 1; }
+              nix eval --raw "path:$PWD#nixosConfigurations.$host.config.system.build.toplevel.drvPath" > /dev/null
+              nix eval --raw "path:$PWD#homeConfigurations.$home_key.config.home.activationPackage.drvPath" > /dev/null
+              echo "evaluated $host (system + $home_key)"
+            done
+          ) > "$eval_log" 2>&1 &
+          eval_pid=$!
+
+          (
+            for host in "${HOSTS[@]}"; do
+              [ -f ".github/kernel-asserts/$host.txt" ] || { echo "no kernel asserts for $host" >&2; exit 1; }
+              nix build --no-link --out-link "./result-$host" \
+                "path:$PWD#nixosConfigurations.$host.config.boot.kernelPackages.kernel.configfile"
+              ./.github/check-kernel-config.sh "./result-$host" ".github/kernel-asserts/$host.txt"
+            done
+          ) > "$kernel_log" 2>&1 &
+          kernel_pid=$!
+
+          status=0
+          wait "$eval_pid" || status=1
+          wait "$kernel_pid" || status=1
+          cat "$eval_log"
+          cat "$kernel_log"
+          exit "$status"
 
       # Only the declared packages build: one declaration (the flake's
       # declaredPackages output) decides both this build list and the push

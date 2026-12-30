@@ -11,8 +11,7 @@ set -euo pipefail
 
 here=$(cd -- "$(dirname -- "$0")" && pwd)
 repo=$(cd -- "$here/.." && pwd)
-mkdir -p "$repo/.tmp"
-work=$(mktemp -d "$repo/.tmp/test-daily-workflow.XXXXXX")
+work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 fail=0
 ok() { echo "ok   $1"; }
@@ -145,19 +144,19 @@ line_of() {
   grep -n -m1 -F -- "$1" "$workflow" | cut -d: -f1 || true
 }
 relock_at=$(line_of "name: Relock The Daily Pins")
-eval_at=$(line_of "name: Evaluate Both Top Levels")
-kernel_at=$(line_of "name: Check Every Kernel Config")
+evalcheck_at=$(line_of "name: Evaluate And Check Kernels")
 decl_at=$(line_of "name: Build Declared Packages")
 push_at=$(line_of "name: Push Declared Outputs To Cachix")
 commit_at=$(line_of "name: Commit The Lock To Main")
-if [ -n "$relock_at" ] && [ -n "$eval_at" ] && [ -n "$kernel_at" ] &&
+if [ -n "$relock_at" ] && [ -n "$evalcheck_at" ] &&
   [ -n "$decl_at" ] && [ -n "$push_at" ] && [ -n "$commit_at" ] &&
-  [ "$relock_at" -lt "$eval_at" ] && [ "$eval_at" -lt "$kernel_at" ] &&
-  [ "$kernel_at" -lt "$decl_at" ] && [ "$decl_at" -lt "$push_at" ] &&
+  [ "$relock_at" -lt "$evalcheck_at" ] &&
+  [ "$evalcheck_at" -lt "$decl_at" ] &&
+  [ "$decl_at" -lt "$push_at" ] &&
   [ "$push_at" -lt "$commit_at" ]; then
-  ok "step order is relock, evaluate, kernel checks, declared build, push, commit"
+  ok "step order is relock, evaluate and kernel checks, declared build, push, commit"
 else
-  bad "workflow step order changed: relock=$relock_at eval=$eval_at kernel=$kernel_at declared=$decl_at push=$push_at commit=$commit_at"
+  bad "workflow step order changed: relock=$relock_at evalcheck=$evalcheck_at declared=$decl_at push=$push_at commit=$commit_at"
 fi
 
 grep -q 'name: Build Both Closures' "$workflow" &&
@@ -175,8 +174,10 @@ grep -q 'for drv in "${DECLARED\[@\]}"; do' "$workflow" &&
   bad "push does not preserve per-derivation order"
 grep -q 'secrets.CACHIX_AUTH_TOKEN' "$workflow" &&
   ok "push step reads the Cachix token secret" || bad "push step lost the Cachix token"
-grep -q 'name: Install Cachix' "$workflow" &&
-  ok "workflow installs cachix" || bad "Cachix CLI install step missing"
+grep -q 'name: Install Tack And Cachix' "$workflow" &&
+  grep -q 'github:NixOS/nixpkgs/nixos-unstable#tack github:NixOS/nixpkgs/nixos-unstable#cachix' "$workflow" &&
+  ok "workflow installs tack and cachix in one profile step" ||
+  bad "Tack and Cachix install step missing or split"
 grep -q 'jq -er .cacheName lib/kernel-cache.json' "$workflow" &&
   ok "workflow fails fast on missing cache constants" ||
   bad "cache constants loaded without -e"
@@ -220,6 +221,13 @@ grep -Eq '^\s+max-jobs = 2$' "$workflow" &&
 grep -Eq '^\s+cores = 2$' "$workflow" &&
   ok "nix cores per job capped at 2" ||
   bad "nix cores cap missing"
+python3 - "$repo/.github/workflows/check.yml" << 'PY' && ok "check workflow has no push trigger" || bad "check workflow still runs on push"
+import re, sys
+text = open(sys.argv[1]).read()
+m = re.search(r"^on:\n(.*?)(?=^\S|\Z)", text, re.M | re.S)
+body = m.group(1) if m else ""
+sys.exit(1 if re.search(r"^\s+push:", body, re.M) else 0)
+PY
 
 # The old three daily workflows are gone: one schedule owns the rotation.
 for old in check-kernel-update check-banner-versions compile-kernel; do
