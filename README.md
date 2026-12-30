@@ -8,7 +8,7 @@ is defined through home-manager. Apps get jailed with
 possible, through the shared wrapper in [lib/jail.nix](lib/jail.nix). The
 kernel is fine-tuned for this machine in
 [hosts/asus/system.nix](hosts/asus/system.nix), and GitHub Actions builds
-it into a signed cache the laptop substitutes from.
+it into a Cachix cache the laptop substitutes from.
 
 My stack:
 
@@ -29,9 +29,9 @@ current that week.
 ## The cool part
 
 **Kernel bumps build themselves.** One daily GitHub Actions run moves the
-pins, instantiates both closures, builds and publishes only the
+pins, evaluates both top level derivations, builds and pushes only the
 [declared packages](docs/adr/0014-publish-by-declaration.md) to the
-[signed cache](docs/adr/0013-one-daily-ci-workflow-commit-last.md), and only
+[Cachix cache](docs/adr/0016-cachix-replaces-the-pages-signed-cache.md), and only
 then commits the lock to main. The laptop run applies it and builds nothing.
 The one exception is a kernel no cache holds yet, where the daily run
 skips the switch rather than compiling it here.

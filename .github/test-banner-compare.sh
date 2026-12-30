@@ -4,20 +4,14 @@
 set -euo pipefail
 
 repo=$(cd "$(dirname "$0")/.." && pwd)
-workflow=$repo/.github/workflows/daily.yml
 helper=$repo/.github/banner-bump.py
 index=$repo/assets/banner-source/index.html
 mkdir -p "$repo/.tmp"
 scratch=$(mktemp -d "$repo/.tmp/test-banner-compare.XXXXXX")
 trap 'rm -rf "$scratch"; rmdir "$repo/.tmp" 2>/dev/null || true' EXIT
-mkdir -p "$scratch/fakebin"
 
 command -v python3 > /dev/null || {
   echo "test-banner-compare: python3 is needed" >&2
-  exit 1
-}
-[ -f "$workflow" ] || {
-  echo "test-banner-compare: no $workflow" >&2
   exit 1
 }
 [ -f "$helper" ] || {
@@ -29,66 +23,12 @@ command -v python3 > /dev/null || {
   exit 1
 }
 
-# Print the `run` block of a named step, dedented, and fail if it is missing.
-extract() {
-  python3 - "$workflow" "$1" << 'PY'
-import sys
-
-path, step = sys.argv[1], sys.argv[2]
-lines = open(path).read().split("\n")
-
-def indent_of(line):
-    return len(line) - len(line.lstrip())
-
-start = next(
-    (i for i, line in enumerate(lines) if line.strip() == f"- name: {step}"), None
-)
-if start is None:
-    raise SystemExit(f"no step named {step!r}")
-step_indent = indent_of(lines[start])
-
-end = start + 1
-while end < len(lines) and (lines[end].strip() == "" or indent_of(lines[end]) > step_indent):
-    end += 1
-
-for j in range(start, end):
-    if lines[j].strip() in ("run: |", "run: >"):
-        indent = indent_of(lines[j])
-        body = []
-        for line in lines[j + 1 : end]:
-            if line.strip() == "":
-                body.append("")
-            elif indent_of(line) > indent:
-                body.append(line[indent + 2 :])
-            else:
-                break
-        while body and body[-1].strip() == "":
-            body.pop()
-        print("\n".join(body))
-        break
-else:
-    raise SystemExit(f"step {step!r} has no run block")
-PY
-}
-
-# A nix that names one host for dailyPins and answers versions otherwise.
-cat > "$scratch/fakebin/nix" << 'SH'
+cat > "$scratch/compare.sh" << 'SH'
 #!/usr/bin/env bash
 set -euo pipefail
-if [ "${1:-}" = "eval" ]; then
-  case "$*" in
-    *dailyPins*) printf '%s\n' '{"asus":{}}' ;;
-    *) printf '%s\n' "${FAKE_VERSIONS-}" ;;
-  esac
-  exit 0
-fi
-echo "fake nix: unsupported: $*" >&2
-exit 1
+python3 .github/banner-bump.py apply \
+  --html assets/banner-source/index.html --versions "${FAKE_VERSIONS-}"
 SH
-
-chmod +x "$scratch/fakebin/nix"
-
-extract "Apply Banner Versions" > "$scratch/compare.sh"
 
 fail=0
 
@@ -109,8 +49,7 @@ check_case() {
   (
     set +e
     cd "$dir"
-    PATH=$scratch/fakebin:$PATH \
-      FAKE_VERSIONS="$versions" \
+    FAKE_VERSIONS="$versions" \
       bash "$scratch/compare.sh" > "$dir/log" 2>&1
     echo $? > "$dir/rc"
   )

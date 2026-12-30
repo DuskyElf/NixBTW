@@ -1,5 +1,5 @@
 # This laptop's kernel (ADR 0005, 0007): selection in ./stable-kernel.nix,
-# configuration here; the signed cache is declared in system.nix.
+# configuration here; the cache is declared in system.nix.
 {
   lib,
   pkgs-kernel-update,
@@ -20,7 +20,7 @@ in
 
     }
   );
-  # Editing this produces a kernel no cache holds until CI publishes it
+  # Editing this produces a kernel no cache holds until CI pushes it
   # (ADR 0006); a local build takes roughly two hours.
   boot.kernelPatches = [
     {

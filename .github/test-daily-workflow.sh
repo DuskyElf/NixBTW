@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Rehearse daily-relock.sh against stubbed nix, tack and git, and pin the
-# workflow's job order: publish needs build-publish, commit needs publish,
-# so the lock commit cannot land before the cache deploys and verifies.
+# workflow's job order: build-push evaluates, checks, builds declared packages
+# and pushes, and commit needs build-push, so the lock commit cannot land
+# before the cache push succeeds.
 #
 # Cases: a forward kernel move stands; a backwards candidate holds the
 # kernel pin at its locked rev in the candidate lock while the other pins
@@ -114,7 +115,7 @@ run_case unchanged '{"asus":"7.3.6"}' '{"asus":"7.3.6"}' kernel-new stable-new
 run_case backwards '{"asus":"7.3.7"}' '{"asus":"7.3.6"}' kernel-old stable-new
 
 # The workflow's structure is the commit-last guarantee: check the needs
-# graph rather than trusting step order inside one job.
+# graph and the narrowed step order rather than trusting one job alone.
 workflow=$repo/.github/workflows/daily.yml
 needs_of() {
   python3 - "$workflow" "$1" << 'PY'
@@ -127,35 +128,81 @@ n = re.search(r"^\s+needs:\s*(\S+)", body, re.M)
 print(n.group(1) if n else "")
 PY
 }
-[ "$(needs_of publish)" = "build-publish" ] && ok "publish needs build-publish" || bad "publish job does not need build-publish"
-python3 - "$workflow" << 'PY' && ok "publish job has no if: override, so needs gates it" || bad "publish job overrides the needs gate"
+[ "$(needs_of commit)" = "build-push" ] && ok "commit needs build-push" || bad "commit job does not need build-push"
+python3 - "$workflow" << 'PY' && ok "commit job has no if: override, so needs gates it" || bad "commit job overrides the needs gate"
 import re, sys
 text = open(sys.argv[1]).read()
-m = re.search(r"^  publish:\n(.*?)(?=^  [A-Za-z0-9_-]+:\n|\Z)", text, re.M | re.S)
+m = re.search(r"^  commit:\n(.*?)(?=^  [A-Za-z0-9_-]+:\n|\Z)", text, re.M | re.S)
 sys.exit(1 if (m and re.search(r"^\s+if:", m.group(1), re.M)) else 0)
 PY
-[ "$(needs_of commit)" = "publish" ] && ok "commit needs publish" || bad "commit job does not need publish"
-grep -q 'uses: ./.github/workflows/publish-cache.yml' "$workflow" &&
-  ok "publish calls the reusable cache deploy" || bad "publish job lost its cache deploy call"
+# The upload action flattens a single-file artifact to its basename, so the
+# downloaded lock is candidate/pins.lock.json, not candidate/.tack/...
+grep -q 'cp candidate/pins.lock.json .tack/pins.lock.json' "$workflow" &&
+  ok "commit copies the flattened single-file artifact" ||
+  bad "commit copies the wrong candidate artifact path"
 
-# Publish by declaration: full instantiation first, declared builds only,
-# and no classifier anywhere in the gate.
-inst_at=$(grep -n 'name: Instantiate Both Closures' "$workflow" | cut -d: -f1)
-decl_at=$(grep -n 'name: Build Declared Packages' "$workflow" | cut -d: -f1)
-[ -n "$inst_at" ] && [ -n "$decl_at" ] && [ "$inst_at" -lt "$decl_at" ] &&
-  ok "instantiation precedes declared builds" || bad "instantiation is not before declared builds"
+line_of() {
+  grep -n -m1 -F -- "$1" "$workflow" | cut -d: -f1 || true
+}
+relock_at=$(line_of "name: Relock The Daily Pins")
+eval_at=$(line_of "name: Evaluate Both Top Levels")
+kernel_at=$(line_of "name: Check Every Kernel Config")
+decl_at=$(line_of "name: Build Declared Packages")
+push_at=$(line_of "name: Push Declared Outputs To Cachix")
+commit_at=$(line_of "name: Commit The Lock To Main")
+if [ -n "$relock_at" ] && [ -n "$eval_at" ] && [ -n "$kernel_at" ] &&
+  [ -n "$decl_at" ] && [ -n "$push_at" ] && [ -n "$commit_at" ] &&
+  [ "$relock_at" -lt "$eval_at" ] && [ "$eval_at" -lt "$kernel_at" ] &&
+  [ "$kernel_at" -lt "$decl_at" ] && [ "$decl_at" -lt "$push_at" ] &&
+  [ "$push_at" -lt "$commit_at" ]; then
+  ok "step order is relock, evaluate, kernel checks, declared build, push, commit"
+else
+  bad "workflow step order changed: relock=$relock_at eval=$eval_at kernel=$kernel_at declared=$decl_at push=$push_at commit=$commit_at"
+fi
+
 grep -q 'name: Build Both Closures' "$workflow" &&
   bad "full closure build still in the workflow" || ok "no full closure build step"
+grep -q -- '--dry-run' "$workflow" &&
+  bad "full closure dry run still in the workflow" || ok "no full closure dry run"
 grep -q '#declaredPackages' "$workflow" &&
   ok "declared build reads the declaredPackages output" || bad "declared build does not read declaredPackages"
 grep -q 'nix-store --realise' "$workflow" &&
   ok "declared build realises derivations (nix build on a drv builds nothing)" || bad "declared build does not realise"
-grep -q 'collect-heavy.sh "$RUNNER_TEMP/declared-drvs" "$RUNNER_TEMP/root-drvs"' "$workflow" &&
-  ok "collect takes declared and root derivations" || bad "collect step arguments changed"
+grep -q 'cachix push "$CACHE_NAME"' "$workflow" &&
+  ok "push step uses cachix push" || bad "no cachix push in the workflow"
+grep -q 'for drv in "${DECLARED\[@\]}"; do' "$workflow" &&
+  ok "push runs once per declared derivation to keep order" ||
+  bad "push does not preserve per-derivation order"
+grep -q 'secrets.CACHIX_AUTH_TOKEN' "$workflow" &&
+  ok "push step reads the Cachix token secret" || bad "push step lost the Cachix token"
+grep -q 'name: Install Cachix' "$workflow" &&
+  ok "workflow installs cachix" || bad "Cachix CLI install step missing"
+grep -q 'jq -er .cacheName lib/kernel-cache.json' "$workflow" &&
+  ok "workflow fails fast on missing cache constants" ||
+  bad "cache constants loaded without -e"
+for key in url cacheName keyName publicKey; do
+  jq -e --arg k "$key" 'has($k) and (.[$k] | type == "string" and length > 0)' \
+    "$repo/lib/kernel-cache.json" > /dev/null &&
+    ok "cache constants contain $key" || bad "cache constants lack $key"
+done
+grep -q 'NIX_SECRET_KEY' "$workflow" &&
+  bad "old signing key secret still in the workflow" || ok "Pages signing key secret left CI"
+grep -q 'Apply Banner Versions' "$workflow" &&
+  bad "banner step still in the daily workflow" || ok "banner step left the daily workflow"
+grep -q 'publish-cache.yml' "$workflow" &&
+  bad "publish-cache still referenced by the workflow" || ok "reusable cache deploy gone from the workflow"
+grep -q 'collect-heavy.sh' "$workflow" &&
+  bad "collect step still referenced by the workflow" || ok "collect step gone from the workflow"
+grep -q 'publish-heavy.sh' "$workflow" &&
+  bad "publish step still referenced by the workflow" || ok "publish script gone from the workflow"
 grep -q 'classify-heavy' "$workflow" &&
   bad "classifier still referenced by the workflow" || ok "classifier absent from the workflow"
 [ ! -f "$repo/.github/classify-heavy.sh" ] && [ ! -f "$repo/.github/test-classify-heavy.sh" ] &&
   ok "classifier and its fixtures deleted" || bad "classifier files still exist"
+[ ! -f "$repo/.github/collect-heavy.sh" ] && [ ! -f "$repo/.github/publish-heavy.sh" ] &&
+  ok "collector and publisher scripts deleted" || bad "collector or publisher script still exists"
+[ ! -f "$repo/.github/test-collect-publish.sh" ] && [ ! -f "$repo/.github/workflows/publish-cache.yml" ] &&
+  ok "publishing fixtures and reusable workflow deleted" || bad "publishing fixtures or reusable workflow still exist"
 
 # Resource bounds: a runner that loses comms mid-build (2026-12-25) keeps
 # no log at all, so the disk reclaim and the nix caps stay pinned here.

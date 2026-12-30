@@ -1,5 +1,5 @@
 **/*.swp
-# .tack/pins.lock.json is tracked: CI commits the lock it built and published.
+# .tack/pins.lock.json is tracked: CI commits the lock after the build and push.
 .tmp/
 # A leftover private repo from the flake era. Delete it only after a switch has
 # installed the entry-point nixos-switch.sh: before that the running helper

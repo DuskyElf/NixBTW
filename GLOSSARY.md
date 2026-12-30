@@ -13,7 +13,7 @@ A dependency named in `.tack/pins.toml`, which states intent publicly in this re
 _Avoid_: Flake input for a tack pin outside the `inputs` access shape
 
 **Pin lock**:
-The generated `.tack/pins.lock.json` naming exact commits for the **Tack pins**. It is tracked in this repository and committed by the daily CI run after a successful build and publish, so a fresh clone evaluates immediately once its submodules are initialized (`git submodule update --init --recursive`); the home configuration reads the path:-pinned submodule trees.
+The generated `.tack/pins.lock.json` naming exact commits for the **Tack pins**. It is tracked in this repository and committed by the daily CI run after a successful evaluation, build and cache push, so a fresh clone evaluates immediately once its submodules are initialized (`git submodule update --init --recursive`); the home configuration reads the path:-pinned submodule trees.
 _Avoid_: flake.lock
 
 **Pin track**:
@@ -41,12 +41,12 @@ A sandbox wrapper from `lib/jail.nix` around a package, granting only the paths 
 _Avoid_: Sandbox for the whole machine, unjailed
 
 **Declared package**:
-A derivation named at its definition site: `passthru.declaredForCache` on the package's own definition, or the kernel and nvidia driver a host selected. The flake's `declaredPackages` output lists them per host as derivation paths, the same way `dailyPins` exposes the pin list. One declaration decides both halves: the daily run builds declared packages and only declared packages, and publishes their closure paths that CI actually built (a local build log exists), that no public cache serves, and that are not downloads, wrappers or generated config. A declared derivation in no closure fails the run red. Undeclared packages are never built or published by CI; a heavy one compiles on the laptop, and that local build is where the next declaration is decided.
+A derivation named at its definition site: `passthru.declaredForCache` on the package's own definition, or the kernel and nvidia driver a host selected. The flake's `declaredPackages` output lists them per host as derivation paths, the same way `dailyPins` exposes the pin list. One declaration decides both halves: the daily run builds declared packages and only declared packages, and pushes their outputs to the **Signed kernel cache**; Cachix may also store runtime dependencies of declared outputs that upstream caches lack. Undeclared packages are never built by CI; a heavy one compiles on the laptop, and that local build is where the next declaration is decided.
 _Avoid_: heavy path, heavy compilation (the retired build-log criterion)
 
 **Signed kernel cache**:
-The binary cache that serves declared packages' locally built paths the public caches lack (the tuned kernel, the out-of-tree nvidia module, Rust and Go builds), as one signed daily release, keyed and signed so the laptop substitutes what CI built instead of compiling it. The site serves the newest two daily releases. This is the preferred name; the same cache is called "signed cache" and "binary cache" in adjacent comments and a "substituter" when naming its Nix setting. Narinfos are served from the project page while the nar files themselves live as release assets.
-_Avoid_: Local kernel build, bare substituter for this cache
+The public Cachix cache that serves declared packages' locally built outputs which upstream caches lack (the tuned kernel, the out-of-tree nvidia module, Rust and Go builds), signed by the cache so the laptop substitutes what CI built instead of compiling it. Cachix evicts least recently used entries at its quota, so rollback depth is whatever the quota holds and an evicted path costs a local build, not correctness. This is the preferred name; the same cache is called "Cachix cache", "signed cache" and "cache" in adjacent comments and a "substituter" when naming its Nix setting.
+_Avoid_: Local kernel build, bare substituter for this cache, Pages cache
 
 **Entry point**:
 Unqualified, either of the two files that only wire outputs from `lib/`: `flake.nix` for consumers that ask with `--flake`, and the plain `nix/entry.nix` the switch helpers use. Neither computes a machine of its own. In jail and power comments the same words name the executable invoked (a "jailed entry point", a "keybind entry point"); qualify those readings, because the unqualified term belongs to the wiring files.

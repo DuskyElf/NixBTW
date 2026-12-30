@@ -16,7 +16,7 @@
     installModel = true;
     # Declared for the daily cache at this reference site, like wallpaper:
     # upstream ships no binary cache for its Nix package, so the daily CI
-    # builds this from source and publishes it to the signed cache instead
+    # builds this from source and pushes it to the Cachix cache instead
     # of every switch compiling the Rust workspace on the laptop. The
     # definition lives in the hex pin, which this repo does not edit.
     package = (pkgs.callPackage (inputs.hex.outPath + "/nix/package.nix") { }).overrideAttrs (old: {

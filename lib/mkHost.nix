@@ -53,7 +53,7 @@ let
         throw "${hostConfig.hostName}: ${lib.removePrefix repoDir (toString module)} is a ${half} module, imported into the ${kind} list"
     ) modules;
 
-  # Packages CI builds and publishes: selected kernel and nvidia driver,
+  # Packages CI builds and pushes: selected kernel and nvidia driver,
   # plus packages marked passthru.declaredForCache (flake declaredPackages).
   isDeclared = pkg: (pkg.passthru.declaredForCache or false) == true;
 

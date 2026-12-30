@@ -1,6 +1,6 @@
 # Dependency pins for the dotfiles.
 #
-# pins.toml states what we pull and how it is wired. The lock it produces, .tack/pins.lock.json, names exact commits and is tracked: the daily CI run commits the lock it built and published, so a fresh clone evaluates immediately.
+# pins.toml states what we pull and how it is wired. The lock it produces, .tack/pins.lock.json, names exact commits and is tracked: the daily CI run commits the lock after building and pushing the declared outputs, so a fresh clone evaluates immediately.
 #
 # `tack update` resolves the floating pins and writes the lock.
 # `import ./.tack` returns these as flake-shaped inputs: nix/entry.nix hands them to the switch helpers, flake.nix to anything that asks with --flake.
@@ -90,7 +90,7 @@ follows = { home-manager = "home-manager", nixpkgs = "nixpkgs-unstable-frozen" }
 # pin: upstream's default branch is fast-moving dev, and the package is a
 # from-source Rust build declared for the daily cache in apps/hex.nix, so CI
 # rebuilds it on the runner whenever the tag or nixpkgs-stable moves and
-# publishes to the signed cache, instead of the laptop compiling it. Bump by
+# pushes it to the Cachix cache, instead of the laptop compiling it. Bump by
 # editing the tag here and running `tack update hex`.
 [inputs.hex]
 url = "gh:anomalyco/hex/v3.9.1"

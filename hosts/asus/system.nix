@@ -9,8 +9,8 @@
 let
   disk = import ./disk.nix;
 
-  # The signed cache the CI-built kernel is published to: URL, release repo,
-  # signer name and public key in one file, shared with the publish workflows,
+  # The Cachix cache the CI-built kernel is pushed to: URL, cache name,
+  # signer name and public key in one file, shared with the daily workflow,
   # so a rotated key moves in one place.
   kernelCache = builtins.fromJSON (builtins.readFile ../../lib/kernel-cache.json);
 
@@ -30,8 +30,8 @@ in
 {
   networking.useDHCP = lib.mkDefault true;
 
-  # CI kernel cache (ADR 0006): the key name must match the signer exactly or
-  # lookups miss silently and the kernel builds here (~2h). Unpublished kernels
+  # CI kernel cache (ADR 0016): the key name must match the signer exactly or
+  # lookups miss silently and the kernel builds here (~2h). Unpushed kernels
   # are skipped by the daily run; a manual switch still compiles them.
   nix.settings.substituters = lib.mkAfter [ kernelCache.url ];
   nix.settings.trusted-public-keys = lib.mkAfter [

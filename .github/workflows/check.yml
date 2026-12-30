@@ -2,7 +2,7 @@ name: "Check"
 
 # Push-time gate: the same ./check.sh that runs locally in the dev shell.
 # Evaluation and fake-based tests only; the daily run stays the
-# build-and-publish gate.
+# build-and-push gate.
 
 on:
   push:
