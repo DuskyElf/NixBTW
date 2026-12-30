@@ -135,6 +135,11 @@ text = open(sys.argv[1]).read()
 m = re.search(r"^  commit:\n(.*?)(?=^  [A-Za-z0-9_-]+:\n|\Z)", text, re.M | re.S)
 sys.exit(1 if (m and re.search(r"^\s+if:", m.group(1), re.M)) else 0)
 PY
+# The upload action flattens a single-file artifact to its basename, so the
+# downloaded lock is candidate/pins.lock.json, not candidate/.tack/...
+grep -q 'cp candidate/pins.lock.json .tack/pins.lock.json' "$workflow" &&
+  ok "commit copies the flattened single-file artifact" ||
+  bad "commit copies the wrong candidate artifact path"
 
 line_of() {
   grep -n -m1 -F -- "$1" "$workflow" | cut -d: -f1

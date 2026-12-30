@@ -217,7 +217,8 @@ jobs:
           set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          cp candidate/.tack/pins.lock.json .tack/pins.lock.json
+          # upload-artifact flattens a single-file artifact to its basename.
+          cp candidate/pins.lock.json .tack/pins.lock.json
           CHANGED=$(git diff --name-only)
           if [ -z "$CHANGED" ]; then
             echo "nothing moved today, no commit"
