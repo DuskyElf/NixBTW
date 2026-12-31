@@ -81,6 +81,8 @@ in
     settings = {
       input = {
         touchpad = {
+          accel-profile = "adaptive";
+          accel-speed = 0.2;
           drag = false;
           middle-emulation = true;
         };
