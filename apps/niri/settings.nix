@@ -82,7 +82,7 @@ in
       input = {
         touchpad = {
           accel-profile = "adaptive";
-          accel-speed = 0.2;
+          accel-speed = 0.0;
           drag = false;
           middle-emulation = true;
         };
