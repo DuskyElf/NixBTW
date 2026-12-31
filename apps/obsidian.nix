@@ -10,12 +10,15 @@
     vaults."second-brain".target = "Projects/second-brain";
 
     defaultSettings = {
-      # Carried over from the manually created vault's appearance.json.
-      appearance.showRibbon = false;
+      appearance.showRibbon = true;
 
       communityPlugins = [
         pkgs.obsidianPlugins.obsidian-local-rest-api
       ];
     };
   };
+
+  # Stylix otherwise injects a "Stylix Config" CSS snippet into every vault's
+  # appearance.json, overriding Obsidian's built-in theme colors.
+  stylix.targets.obsidian.enable = false;
 }
