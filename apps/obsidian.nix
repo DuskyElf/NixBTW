@@ -14,6 +14,7 @@
 
       communityPlugins = [
         pkgs.obsidianPlugins.obsidian-local-rest-api
+        pkgs.obsidianPlugins.obsidian-kanban
       ];
     };
   };
