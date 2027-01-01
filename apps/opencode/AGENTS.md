@@ -16,3 +16,6 @@ Working principles:
 * After any bug, add a check that would have caught it, and delete rules that are now stale.
 
 Before a heavy build, check `cat /proc/loadavg; free -m | sed -n 2p;`. Stop and say so if load1 is above 12 or available memory is below 4 GB. Nix defaults take the whole machine, so pass caps on the command line every time, for example `nix build --max-jobs 2 --cores 6 ...`.
+
+* On NixOS, missing tool → `nix shell nixpkgs#<pkg> -c ...`; don't reimplement it.
+* Agent shell is non-interactive zsh, not bash: avoid bashisms (`mapfile`, etc.); use POSIX sh or explicit `bash -c '...'`.
