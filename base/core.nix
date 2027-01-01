@@ -96,6 +96,10 @@
     pkgs.btop
     pkgs.ripgrep
     pkgs.fd
+    pkgs.jq
+    pkgs.file
+    pkgs.sqlite
+    pkgs.bind.dnsutils
   ];
 
   system.stateVersion = hostConfig.stateVersion.system; # Leave it as it is

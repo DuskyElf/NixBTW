@@ -13,6 +13,7 @@ in
     cargo
     clippy
     nodejs
+    ruby
     # The jail-tools extension resolves bwrap by absolute path from the
     # Nix profile bin dirs, and the agent package no longer carries it,
     # so the home profile must carry bubblewrap itself.
