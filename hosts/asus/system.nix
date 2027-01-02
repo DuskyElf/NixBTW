@@ -169,7 +169,9 @@ in
       prime = {
         offload = {
           enable = true;
-          enableOffloadCmd = true;
+          # Replaced below: the stock nvidia-offload cannot undo the Intel
+          # Vulkan/EGL pins in sessionVariables, so it would stay on the iGPU.
+          enableOffloadCmd = false;
         };
         intelBusId = "PCI:0:2:0";
         nvidiaBusId = "PCI:1:0:0";
@@ -188,15 +190,39 @@ in
     cudatoolkit
     #cudaPackages.cudnn
     cudaPackages.cuda_cudart
+
+    # The stock script only sets the PRIME variables; it also has to override
+    # the Intel Vulkan/EGL loaders pinned below so the command actually uses
+    # the dGPU. LD_LIBRARY_PATH is scoped here so NVML/CUDA stay unreachable
+    # elsewhere (btop otherwise dlopens libnvidia-ml and can hold the GPU).
+    (writeShellScriptBin "nvidia-offload" ''
+      export __NV_PRIME_RENDER_OFFLOAD=1
+      export __NV_PRIME_RENDER_OFFLOAD_PROVIDER=NVIDIA-G0
+      export __GLX_VENDOR_LIBRARY_NAME=nvidia
+      export __VK_LAYER_NV_optimus=NVIDIA_only
+      export VK_DRIVER_FILES=/run/opengl-driver/share/vulkan/icd.d/nvidia_icd.json
+      export VK_ICD_FILENAMES="$VK_DRIVER_FILES"
+      # Keep Mesa after NVIDIA: NVIDIA-only EGL never initializes the dGPU on
+      # Wayland, so Electron holds only the Intel render node.
+      export __EGL_VENDOR_LIBRARY_FILENAMES=/run/opengl-driver/share/glvnd/egl_vendor.d/10_nvidia.json:/run/opengl-driver/share/glvnd/egl_vendor.d/50_mesa.json
+      # Module and userspace must match versions or CUDA refuses to load.
+      export LD_LIBRARY_PATH="${config.hardware.nvidia.package}/lib''${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+      exec "$@"
+    '')
   ];
 
   environment.sessionVariables = {
     CUDA_PATH = "${pkgs.cudatoolkit}";
-    # Module and userspace must match versions or CUDA refuses to load.
-    LD_LIBRARY_PATH = "${config.hardware.nvidia.package}/lib";
     EXTRA_LDFLAGS = "-L/lib -L${config.hardware.nvidia.package}/lib";
 
     LIBVA_DRIVER_NAME = "iHD"; # for iGPU support from some applicaptions
+
+    # Default every app to the iGPU. Enumerating the NVIDIA Vulkan ICD alone
+    # opens /dev/nvidiactl and the dGPU render node, which keeps the dGPU
+    # awake and blocks power.sh powersave. nvidia-offload overrides both.
+    VK_DRIVER_FILES = "/run/opengl-driver/share/vulkan/icd.d/intel_icd.x86_64.json";
+    VK_ICD_FILENAMES = "/run/opengl-driver/share/vulkan/icd.d/intel_icd.x86_64.json";
+    __EGL_VENDOR_LIBRARY_FILENAMES = "/run/opengl-driver/share/glvnd/egl_vendor.d/50_mesa.json";
   };
 
   boot = {
