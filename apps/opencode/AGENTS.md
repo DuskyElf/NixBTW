@@ -18,4 +18,4 @@ Working principles:
 Before a heavy build, check `cat /proc/loadavg; free -m | sed -n 2p;`. Stop and say so if load1 is above 12 or available memory is below 4 GB. Nix defaults take the whole machine, so pass caps on the command line every time, for example `nix build --max-jobs 2 --cores 6 ...`.
 
 * On NixOS, missing tool → `nix shell nixpkgs#<pkg> -c ...`; don't reimplement it.
-* Agent shell is non-interactive zsh, not bash: avoid bashisms (`mapfile`, etc.); use POSIX sh or explicit `bash -c '...'`.
+* OpenCode's shell tool runs brush (Rust, Bash/POSIX-compatible); the user's interactive login shell stays zsh. Bashisms (`mapfile`, arrays, `[[ ]]`) work here, zsh-only syntax (`setopt`, `${(j:,:)arr}`) does not: use POSIX sh or Bash, not zshisms.

@@ -13,6 +13,7 @@
   config,
   hostConfig,
   lib,
+  pkgs,
   llm-agents,
   ...
 }:
@@ -33,6 +34,17 @@ assert lib.assertMsg (builtins.pathExists ./opencode/skills) (
     cli.theme.name = "stylix";
     tui = lib.mkForce { };
   };
+
+  # zsh starts too slowly for one-shot agent commands, so OpenCode's shell
+  # tool uses brush (Rust, Bash/POSIX-compatible) from opencode.jsonc;
+  # the interactive login shell stays zsh (hosts/asus/config.nix).
+  home.packages = [ pkgs.brush ];
+
+  # Global config, linked live from the checkout so an edit needs no switch.
+  # Keep this out of programs.opencode.settings: Home Manager would generate
+  # opencode.json, and OpenCode edits to that file would not survive a switch.
+  xdg.configFile."opencode/opencode.jsonc".source =
+    config.lib.file.mkOutOfStoreSymlink "${hostConfig.dotsDir}/apps/opencode/opencode.jsonc";
 
   # Global instructions. OpenCode loads ~/.config/opencode/AGENTS.md in every
   # project. Linked live from the checkout, like tmux.conf in apps/tmux.nix,

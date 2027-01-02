@@ -1,0 +1,5 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  // Stable standalone-Home-Manager user profile path, not a /nix/store hash.
+  "shell": "/home/duskyelf/.nix-profile/bin/brush",
+}
