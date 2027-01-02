@@ -1,5 +1,6 @@
 {
   "$declared": {
+    "bloodym": "github:DuskyElf/bloodym/feat/nix-flake",
     "disko": "github:nix-community/disko",
     "hex": "github:anomalyco/hex/v3.9.1",
     "home-manager": "github:nix-community/home-manager/release-26.11",
@@ -15,6 +16,15 @@
     "stylix": "github:nix-community/stylix/release-26.11",
     "wallpaper-guardian": "path:./apps/wallpaper/wallpaper-guardian",
     "zen-browser": "github:0xc000022070/zen-browser-flake/beta"
+  },
+  "bloodym": {
+    "type": "github",
+    "owner": "DuskyElf",
+    "repo": "bloodym",
+    "rev": "0c6454b4beb048818462085d0ef65e5a68f44828",
+    "narHash": "sha256-+XlGUVyKZkb0ql6ragv1hegUza4WufOIBprUB6YL+Ms=",
+    "lastModified": 1798809030,
+    "public": true
   },
   "disko": {
     "type": "github",

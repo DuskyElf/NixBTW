@@ -109,3 +109,9 @@ url = "gh:karaolidis/nix-obsidian-extensions"
 [inputs.llm-agents]
 url = "github:numtide/llm-agents.nix"
 exclude_follow = [ "nixpkgs" ]
+
+# Workaround pin on our fork's PR branch until https://github.com/gusquadri/bloodym/pull/20
+# lands; then point this at upstream and run `tack update bloodym`. Frozen:
+# update by hand with `tack update bloodym` while the branch moves.
+[inputs.bloodym]
+url = "gh:DuskyElf/bloodym/feat/nix-flake"
